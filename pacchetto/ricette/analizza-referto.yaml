@@ -1,0 +1,26 @@
+version: 1.0.0
+title: Analizza referto
+description: Segnala al medico i valori fuori norma di un referto e le criticità da verificare.
+instructions: |
+  Compito: analisi di un referto di laboratorio o di un esame, che trovi nel messaggio.
+  Riporta i valori esattamente come scritti nel referto.
+prompt: |
+  Referto:
+  ```
+  {{ testo | indent(2) }}
+  ```
+
+  Rispondi con:
+  1. i valori fuori norma, ciascuno con valore, intervallo di riferimento e se è alto o basso;
+  2. le criticità cliniche che questi valori, presi insieme, possono suggerire;
+  3. cosa converrebbe verificare o approfondire.
+  Chiudi ricordando che l'analisi va validata dal medico.
+parameters:
+  - key: testo
+    input_type: string
+    requirement: required
+    description: Il testo del referto (medagent referto FILE lo estrae da .txt, .pdf, .docx, .odt)
+# Nessuno strumento: il testo è già nel messaggio, e senza strumenti il prompt è più corto.
+extensions: []
+settings:
+  temperature: 0.2

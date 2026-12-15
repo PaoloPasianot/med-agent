@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# medagent: avvia il modello locale (Colibri) e goose con il profilo MedAgent.
+set -euo pipefail
+
+MEDAGENT_HOME="${MEDAGENT_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
+# shellcheck source=/dev/null
+. "$MEDAGENT_HOME/medagent.conf"
+COLI="$MEDAGENT_HOME/colibri/c/coli"
+GOOSE="$MEDAGENT_HOME/bin/goose"
+URL="http://127.0.0.1:$PORTA"
+
+attivo() { curl -sf --noproxy '*' "$URL/v1/models" >/dev/null 2>&1; }
+
+avvia() {
+    attivo && return 0
+    echo "Avvio il modello $MODELLO_ID (dopo l'accensione del PC la prima volta può volerci qualche minuto)..."
+    # Il server ascolta solo su 127.0.0.1: dall'esterno del PC non è raggiungibile.
+    nohup "$COLI" serve --model "$DIR_MODELLO" --ctx "$CTX" --port "$PORTA" \
+        --model-id "$MODELLO_ID" >"$MEDAGENT_HOME/log/server.log" 2>&1 &
+    pid=$!
+    for _ in $(seq 1 600); do
+        attivo && { echo "Modello pronto."; return 0; }
+        kill -0 "$pid" 2>/dev/null || {
+            tail -20 "$MEDAGENT_HOME/log/server.log"
+            echo "Il modello non è partito (log: $MEDAGENT_HOME/log/server.log)"; exit 1; }
+        sleep 1
+    done
+    echo "Il modello non risponde dopo 10 minuti (log: $MEDAGENT_HOME/log/server.log)"; exit 1
+}
+
+# L'ambiente di goose: lo prepara solo per goose, il server parte con quello normale.
+prepara_goose() {
+    # Profilo suo (non tocca un goose già installato), niente portachiavi,
+    # niente telemetria, niente titolo di sessione (una chiamata in più al
+    # modello), prompt di sistema italiano e corto.
+    export MEDAGENT_HOME
+    export GOOSE_PATH_ROOT="$MEDAGENT_HOME/goose"
+    export GOOSE_DISABLE_KEYRING=1
+    export GOOSE_TELEMETRY_ENABLED=false
+    export GOOSE_DISABLE_SESSION_NAMING=true
+    export GOOSE_SYSTEM_PROMPT_FILE_PATH="$MEDAGENT_HOME/goose/sistema.md"
+    export GOOSE_CONTEXT_LIMIT="$CTX"
+    export GOOSE_MAX_TOKENS="${GOOSE_MAX_TOKENS:-2048}"
+    export OPENAI_API_KEY=locale
+    # Una home sua: altrimenti goose legge le skill di altri agenti installati
+    # (~/.claude/skills, ~/.agents/skills, ...), che allungano il prompt. I
+    # comandi che lancia usano la home del medico (vedi medagent-shell).
+    export MEDAGENT_HOME_MEDICO="${MEDAGENT_HOME_MEDICO:-$HOME}"
+    export HOME="$MEDAGENT_HOME/goose/casa"
+    export GOOSE_SHELL="$MEDAGENT_HOME/bin/medagent-shell"
+    # Rete: goose e i comandi che lancia passano da un proxy inesistente, quindi
+    # non raggiungono internet; il modello su 127.0.0.1 resta raggiungibile.
+    # Vale per i programmi che rispettano le variabili di proxy (quasi tutti):
+    # un firewall è la protezione vera. MEDAGENT_RETE=si la riapre.
+    if [ "${MEDAGENT_RETE:-no}" != "si" ]; then
+        for v in HTTPS_PROXY HTTP_PROXY ALL_PROXY https_proxy http_proxy all_proxy; do
+            export "$v=http://127.0.0.1:9"
+        done
+        export NO_PROXY=127.0.0.1,localhost no_proxy=127.0.0.1,localhost
+    fi
+}
+
+# goose tiene una copia delle ultime richieste al modello (testo dei documenti
+# compreso) in goose/state/logs: a medagent non servono, le cancella all'uscita.
+pulisci_log() { rm -f "$MEDAGENT_HOME"/goose/state/logs/llm_request.*.jsonl; }
+goose_e_pulisci() { esito=0; "$GOOSE" "$@" || esito=$?; pulisci_log; exit "$esito"; }
+
+comando="${1:-chat}"
+[ $# -gt 0 ] && shift
+case "$comando" in
+chat)
+    avvia; prepara_goose
+    goose_e_pulisci session "$@" ;;
+chiedi)
+    [ $# -ge 1 ] || { echo "Uso: medagent chiedi \"DOMANDA\""; exit 2; }
+    avvia; prepara_goose
+    goose_e_pulisci run --no-session -t "$*" ;;
+referto)
+    { [ $# -ge 1 ] && [ -f "$1" ]; } || { echo "Uso: medagent referto FILE"; exit 2; }
+    testo="$("$MEDAGENT_HOME/strumenti/leggi" "$1")" || { printf '%s\n' "$testo"; exit 1; }
+    avvia
+    # Un compito fisso: una chiamata diretta al modello, senza agente (vedi chiedi).
+    printf '%s\n' "$testo" | python3 -I "$MEDAGENT_HOME/strumenti/chiedi" --porta "$PORTA" \
+        --modello "$MODELLO_ID" --sistema "$MEDAGENT_HOME/compiti/sistema.md" \
+        --compito "$MEDAGENT_HOME/compiti/referto.md" ;;
+ricetta)
+    [ $# -ge 1 ] || { echo "Uso: medagent ricetta NOME [chiave=valore ...]"; ls "$MEDAGENT_HOME/ricette"; exit 2; }
+    nome="$1"; shift
+    params=()
+    for p in "$@"; do params+=(--params "$p"); done
+    avvia; prepara_goose
+    export GOOSE_MODE=auto
+    goose_e_pulisci run --no-session --recipe "$MEDAGENT_HOME/ricette/$nome.yaml" ${params[@]+"${params[@]}"} ;;
+avvia)
+    avvia ;;
+ferma)
+    "$COLI" stop --port "$PORTA" ;;
+pulisci)
+    pulisci_log
+    rm -rf "$MEDAGENT_HOME/goose/data/sessions"
+    echo "Cancellati lo storico delle chat e i log delle richieste di goose." ;;
+stato)
+    if attivo; then echo "Modello $MODELLO_ID attivo su $URL"; else echo "Modello spento"; fi ;;
+*)
+    cat <<EOF
+Uso: medagent [comando]
+  chat                 chat con l'agente (predefinito)
+  chiedi "DOMANDA"     una domanda all'agente, senza aprire la chat
+  referto FILE         analisi di un referto (.txt, .pdf, .docx, .odt)
+  ricetta NOME [k=v]   esegue una ricetta di $MEDAGENT_HOME/ricette
+  pulisci              cancella lo storico delle chat di goose
+  avvia | ferma | stato
+EOF
+    ;;
+esac

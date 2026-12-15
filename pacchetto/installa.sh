@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# MedAgent: installazione di prova su Linux, macOS o Windows con WSL2.
+#
+#   ./pacchetto/installa.sh            MedGemma 2 E4B (5,1 GB su disco, ~4 GB di RAM)
+#   ./pacchetto/installa.sh 26b        MedGemma 2 26B-A4B (17 GB su disco; in RAM da 4,5 GB in su)
+#
+# Mette tutto in ~/medagent (o in $MEDAGENT_HOME): il motore Colibri con Gemma 4,
+# il modello, goose con un profilo suo (non tocca un goose già installato), le
+# ricette e il comando `medagent`. Rilanciarlo aggiorna; i download già fatti e
+# verificati non si ripetono.
+set -euo pipefail
+
+QUI="$(cd "$(dirname "$0")" && pwd)"
+MEDAGENT_HOME="${MEDAGENT_HOME:-$HOME/medagent}"
+SCELTA="${1:-e4b}"
+
+COLIBRI_URL="https://github.com/PaoloPasianot/colibri-gemma"
+COLIBRI_RAMO="claude/determined-ride-jnfe39"
+GOOSE_VERSIONE="v1.63.0"
+PORTA="${MEDAGENT_PORTA:-8000}"
+CTX="${MEDAGENT_CTX:-8192}"
+
+case "$SCELTA" in
+e4b)
+    MODELLO_ID="medgemma-2-e4b"
+    HF_REPO="unsloth/medgemma-2-E4B-it-GGUF"
+    GGUF="medgemma-2-E4B-it-UD-Q4_K_XL.gguf"
+    SHA256="a197e29718b3195847f858c85063a519758ecaf4a1e4ecf549843c05c2b4e551"
+    BYTE=5126245600
+    SERVE_GB=6; RAM_MIN_GB=6 ;;
+26b)
+    MODELLO_ID="medgemma-2-26b"
+    HF_REPO="unsloth/medgemma-2-26B-A4B-it-GGUF"
+    GGUF="medgemma-2-26B-A4B-it-UD-Q4_K_XL.gguf"
+    SHA256="9744ed7f62c5e371355a0ffebb990e23d21c2736faa0ee7a5affa9de50c63956"
+    BYTE=17010980672
+    SERVE_GB=18; RAM_MIN_GB=8 ;;
+*)
+    echo "Uso: $0 [e4b|26b]"; exit 2 ;;
+esac
+
+passo() { printf '\n==> %s\n' "$*"; }
+errore() { printf '\nERRORE: %s\n' "$*" >&2; exit 1; }
+
+# ---------------------------------------------------------------- sistema
+SISTEMA="$(uname -s)"; ARCH="$(uname -m)"
+case "$SISTEMA" in
+Linux)
+    case "$ARCH" in x86_64|aarch64) ;; *) errore "processore $ARCH non supportato" ;; esac
+    GOOSE_PIATTAFORMA="$ARCH-unknown-linux-gnu"
+    INSTALLA_PACCHETTI="sudo apt install git make gcc python3 curl bzip2 poppler-utils"
+    MEM_GB=$(awk '/MemTotal/ {printf "%d", $2/1048576}' /proc/meminfo) ;;
+Darwin)
+    case "$ARCH" in arm64) GOOSE_PIATTAFORMA="aarch64-apple-darwin" ;; x86_64) GOOSE_PIATTAFORMA="x86_64-apple-darwin" ;;
+        *) errore "processore $ARCH non supportato" ;; esac
+    INSTALLA_PACCHETTI="xcode-select --install; brew install libomp git python poppler"
+    MEM_GB=$(( $(sysctl -n hw.memsize) / 1073741824 )) ;;
+*)
+    errore "sistema $SISTEMA non supportato. Su Windows usa WSL2 (vedi docs/installazione.md)." ;;
+esac
+
+passo "Controllo i programmi necessari"
+manca=""
+for p in git make python3 curl tar bzip2; do command -v "$p" >/dev/null || manca="$manca $p"; done
+command -v cc >/dev/null || command -v gcc >/dev/null || command -v clang >/dev/null || manca="$manca compilatore-C"
+[ -z "$manca" ] || errore "mancano:$manca. Installa con: $INSTALLA_PACCHETTI"
+command -v pdftotext >/dev/null || echo "  (consigliato) pdftotext manca: senza, i referti PDF non si leggono. Installa poppler: $INSTALLA_PACCHETTI"
+if command -v sha256sum >/dev/null; then SHA="sha256sum"; else SHA="shasum -a 256"; fi
+
+echo "  RAM: $MEM_GB GB"
+[ "$MEM_GB" -ge "$RAM_MIN_GB" ] || echo "  ATTENZIONE: con meno di $RAM_MIN_GB GB di RAM il modello $SCELTA sarà molto lento o non partirà."
+
+mkdir -p "$MEDAGENT_HOME"/{bin,strumenti,compiti,modelli,log,ricette,goose/config/skills,goose/casa}
+LIBERI_GB=$(df -Pk "$MEDAGENT_HOME" | awk 'NR==2 {printf "%d", $4/1048576}')
+echo "  disco libero in $MEDAGENT_HOME: $LIBERI_GB GB"
+[ -f "$MEDAGENT_HOME/modelli/$GGUF" ] || [ "$LIBERI_GB" -ge "$SERVE_GB" ] \
+    || errore "servono circa $SERVE_GB GB liberi per il modello $SCELTA"
+
+# ---------------------------------------------------------------- Colibri
+passo "Scarico e compilo il motore (Colibri con Gemma 4)"
+COLIBRI="$MEDAGENT_HOME/colibri"
+if [ -d "$COLIBRI/.git" ]; then
+    git -C "$COLIBRI" fetch -q --depth 1 origin "$COLIBRI_RAMO"
+    git -C "$COLIBRI" checkout -q --detach FETCH_HEAD
+else
+    git clone -q --depth 1 --branch "$COLIBRI_RAMO" "$COLIBRI_URL" "$COLIBRI"
+fi
+make -C "$COLIBRI/c" -s gemma4 >"$MEDAGENT_HOME/log/compilazione.log" 2>&1 \
+    || { tail -20 "$MEDAGENT_HOME/log/compilazione.log"; errore "compilazione fallita (log: $MEDAGENT_HOME/log/compilazione.log)"; }
+echo "  motore pronto: $COLIBRI/c/gemma4"
+
+# ---------------------------------------------------------------- modello
+passo "Scarico il modello $GGUF da Hugging Face"
+FILE="$MEDAGENT_HOME/modelli/$GGUF"
+if [ -f "$FILE" ] && [ -f "$FILE.ok" ]; then
+    echo "  già scaricato e verificato"
+else
+    dimensione() { wc -c <"$1" | tr -d ' '; }
+    # Riprende un download interrotto; se il file è già intero non lo richiede.
+    if [ ! -f "$FILE.part" ] || [ "$(dimensione "$FILE.part")" -lt "$BYTE" ]; then
+        curl -L --fail --retry 5 --retry-delay 5 -C - -o "$FILE.part" \
+            "https://huggingface.co/$HF_REPO/resolve/main/$GGUF"
+    fi
+    echo "  verifico l'impronta SHA-256..."
+    calcolata=$($SHA "$FILE.part" | cut -d' ' -f1)
+    [ "$calcolata" = "$SHA256" ] || { rm -f "$FILE.part"; errore "impronta diversa ($calcolata): file corrotto, rilancia l'installazione"; }
+    mv "$FILE.part" "$FILE"; touch "$FILE.ok"
+fi
+DIR_MODELLO="$MEDAGENT_HOME/modelli/$MODELLO_ID"
+"$COLIBRI/c/coli" import --out "$DIR_MODELLO" "$FILE" >"$MEDAGENT_HOME/log/import.log" 2>&1 \
+    || { tail -20 "$MEDAGENT_HOME/log/import.log"; errore "import del modello fallito"; }
+echo "  modello pronto: $DIR_MODELLO"
+
+# ---------------------------------------------------------------- goose
+passo "Scarico goose $GOOSE_VERSIONE"
+GOOSE="$MEDAGENT_HOME/bin/goose"
+if [ -x "$GOOSE" ] && "$GOOSE" --version 2>/dev/null | grep -q "${GOOSE_VERSIONE#v}"; then
+    echo "  già presente"
+else
+    tmp="$(mktemp -d)"
+    curl -L --fail --retry 5 -o "$tmp/goose.tar.bz2" \
+        "https://github.com/aaif-goose/goose/releases/download/$GOOSE_VERSIONE/goose-$GOOSE_PIATTAFORMA.tar.bz2"
+    tar -xjf "$tmp/goose.tar.bz2" -C "$tmp"
+    install -m 755 "$tmp/goose" "$GOOSE"
+    rm -rf "$tmp"
+fi
+
+passo "Configuro goose (profilo separato in $MEDAGENT_HOME/goose)"
+sed -e "s#@PORTA@#$PORTA#g" -e "s#@MODELLO_ID@#$MODELLO_ID#g" \
+    "$QUI/goose/config.yaml" >"$MEDAGENT_HOME/goose/config/config.yaml"
+cp "$QUI/goose/sistema.md" "$MEDAGENT_HOME/goose/sistema.md"
+# Sostituiscono le skill integrate di goose (ricerca web, documentazione di goose).
+cp -R "$QUI"/goose/skills/. "$MEDAGENT_HOME/goose/config/skills/"
+cp "$QUI"/ricette/*.yaml "$MEDAGENT_HOME/ricette/"
+cat >"$MEDAGENT_HOME/medagent.conf" <<EOF
+MODELLO_ID="$MODELLO_ID"
+DIR_MODELLO="$DIR_MODELLO"
+PORTA="$PORTA"
+CTX="$CTX"
+EOF
+install -m 755 "$QUI/medagent" "$MEDAGENT_HOME/bin/medagent"
+install -m 755 "$QUI/medagent-shell" "$MEDAGENT_HOME/bin/medagent-shell"
+install -m 755 "$QUI/leggi" "$MEDAGENT_HOME/strumenti/leggi"
+install -m 755 "$QUI/chiedi" "$MEDAGENT_HOME/strumenti/chiedi"
+cp "$QUI"/compiti/*.md "$MEDAGENT_HOME/compiti/"
+
+passo "Fatto"
+cat <<EOF
+
+MedAgent è installato in $MEDAGENT_HOME, con il modello $MODELLO_ID.
+
+Per usarlo:
+  $MEDAGENT_HOME/bin/medagent                  chat con l'agente
+  $MEDAGENT_HOME/bin/medagent referto FILE     analisi di un referto (.txt, .pdf, .docx, .odt)
+  $MEDAGENT_HOME/bin/medagent ferma            spegne il modello e libera la RAM
+
+Per scrivere solo "medagent", aggiungi questa riga a ~/.bashrc (o ~/.zshrc):
+  export PATH="$MEDAGENT_HOME/bin:\$PATH"
+EOF

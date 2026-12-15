@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Shell dei comandi di goose. goose gira con una home sua (per non leggere le
+# skill e le configurazioni di altri programmi), i comandi con quella del
+# medico; in più trovano gli strumenti di MedAgent (leggi).
+export HOME="${MEDAGENT_HOME_MEDICO:-$HOME}"
+[ -n "${MEDAGENT_HOME:-}" ] && export PATH="$MEDAGENT_HOME/strumenti:$PATH"
+exec bash "$@"

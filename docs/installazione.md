@@ -1,0 +1,163 @@
+# Provare MedAgent sul proprio PC
+
+Questa è una versione di prova: serve a vedere come gira MedGemma 2 dentro goose
+su un PC normale, senza scheda grafica. Non è ancora un prodotto per i medici.
+
+## Cosa si installa
+
+Tutto finisce in una cartella, `~/medagent`:
+
+| Pezzo | Cosa fa |
+|---|---|
+| `colibri/` | il motore che fa girare il modello sulla CPU (il nostro fork di Colibri con Gemma 4) |
+| `modelli/` | MedGemma 2 E4B (5,1 GB), scaricato da Hugging Face e verificato con l'impronta SHA-256 |
+| `bin/goose` | l'agente (goose 1.63.0), con un profilo suo: non tocca un goose già installato |
+| `compiti/`, `ricette/` | i compiti pronti: per ora l'analisi di un referto |
+| `strumenti/` | `leggi` (il testo di un .txt, .pdf, .docx, .odt) e `chiedi` (un compito al modello senza agente) |
+| `bin/medagent` | il comando che avvia tutto |
+
+Per disinstallare basta cancellare `~/medagent`.
+
+## Requisiti
+
+- **RAM:** almeno 8 GB (il modello ne usa circa 4).
+- **Disco:** circa 7 GB liberi.
+- **Internet:** solo per l'installazione. Dopo, MedAgent lavora senza rete.
+
+## Installazione
+
+### Linux (Ubuntu, Debian)
+
+```bash
+sudo apt install git make gcc python3 curl bzip2 poppler-utils
+```
+
+```bash
+git clone -b claude/determined-ride-jnfe39 https://github.com/PaoloPasianot/med-agent
+```
+
+```bash
+./med-agent/pacchetto/installa.sh
+```
+
+### macOS (con [Homebrew](https://brew.sh))
+
+```bash
+xcode-select --install
+```
+
+```bash
+brew install libomp git python poppler
+```
+
+Poi gli stessi `git clone` e `installa.sh` di Linux.
+
+### Windows (con WSL2)
+
+Il motore si compila su Linux, quindi su Windows si usa WSL2, il Linux integrato in
+Windows 10 e 11.
+
+1. Apri PowerShell come amministratore, lancia `wsl --install`, poi riavvia il PC.
+   Al riavvio si apre Ubuntu e chiede un nome utente e una password.
+2. WSL2 usa di default metà della RAM del PC. Con 8 GB conviene dargliene di più:
+   crea il file `C:\Users\<tuo nome>\.wslconfig` con queste due righe:
+   ```
+   [wsl2]
+   memory=6GB
+   ```
+   poi in PowerShell lancia `wsl --shutdown` e riapri Ubuntu.
+3. In Ubuntu segui i passi per Linux. Installa nella home di Linux, non in
+   `/mnt/c`: da lì il disco è molto più lento.
+
+I file di Windows si trovano sotto `/mnt/c`. Per esempio, un referto sul desktop è
+`/mnt/c/Users/<tuo nome>/Desktop/referto.pdf`.
+
+### Il modello più grande (facoltativo)
+
+```bash
+./med-agent/pacchetto/installa.sh 26b
+```
+
+Installa MedGemma 2 26B-A4B: 17 GB su disco. In RAM tiene solo una parte degli
+"esperti" del modello e legge gli altri dal disco quando servono, quindi parte da
+circa 4,5 GB e usa la RAM libera per andare più veloce (con 9 GB circa 3,3 token
+al secondo). Serve un SSD: da un disco meccanico è inutilizzabile. È più accurato
+ma più lento, e diventa il modello attivo. Rilanciando `installa.sh` senza
+argomenti si torna all'E4B (non viene riscaricato).
+
+## Uso
+
+Per comodità aggiungi `~/medagent/bin` al PATH:
+
+```bash
+echo 'export PATH="$HOME/medagent/bin:$PATH"' >> ~/.bashrc
+```
+
+Poi apri un nuovo terminale.
+
+| Comando | Cosa fa |
+|---|---|
+| `medagent referto FILE` | analizza un referto (`.txt`, `.pdf`, `.docx`, `.odt`): valori fuori norma, criticità, cosa approfondire |
+| `medagent` | chat con l'agente goose: puoi chiedergli di leggere file (`leggi "percorso"`) e di lanciare comandi; prima di quelli a rischio chiede conferma |
+| `medagent chiedi "DOMANDA"` | una domanda all'agente, senza aprire la chat (per esempio `medagent chiedi "riassumi lettera.docx"`) |
+| `medagent pulisci` | cancella lo storico delle chat di goose |
+| `medagent stato` | dice se il modello è acceso |
+| `medagent ferma` | spegne il modello e libera la RAM |
+
+Il primo comando accende il modello, che poi resta acceso finché non lo spegni.
+La prima volta dopo l'accensione del PC il caricamento può richiedere un paio di
+minuti; le volte dopo, pochi secondi.
+
+`medagent referto` non passa da goose: è un compito fisso, quindi basta una chiamata
+diretta al modello. È circa due volte più rapido, perché goose offre sempre al modello
+degli strumenti, e quando ci sono strumenti MedGemma ragiona a lungo prima di
+rispondere. Si può fare anche con goose, con la ricetta inclusa:
+
+```bash
+medagent ricetta analizza-referto "testo=$(~/medagent/strumenti/leggi referto.pdf)"
+```
+
+Mentre goose aspetta il modello mostra un'animazione. Per vedere anche il
+ragionamento del modello (in inglese), lancialo con `GOOSE_CLI_SHOW_THINKING=1 medagent`.
+
+## Quanto è lento
+
+Misurato su un server cloud a 4 core senza GPU, con l'E4B:
+
+- il modello legge circa **20 token al secondo** e scrive circa **3,5 token al secondo**;
+- `medagent referto` su un referto di una pagina: circa 30 secondi per leggerlo, poi la
+  risposta (circa 600 token) scorre a schermo in 3 minuti;
+- in chat con goose ogni risposta parte da un prompt di circa 1.400 token (le istruzioni
+  e gli strumenti di goose), più il ragionamento: **5-8 minuti** per una domanda che
+  richiede di leggere un file. Dalla seconda domanda in poi il modello riusa il prompt
+  già letto, quindi la lettura iniziale non si ripete.
+
+Su un PC recente può andare meglio, su uno vecchio peggio. È la prima cosa da
+ottimizzare: llama.cpp, sulla stessa macchina, è 1,5-2,5 volte più veloce, quindi c'è
+margine.
+
+## Privacy
+
+- Il modello gira sul PC e ascolta solo su `127.0.0.1`: dalla rete non è
+  raggiungibile.
+- goose parte con la telemetria spenta.
+- goose salva lo storico delle chat (in `~/medagent/goose/data/sessions`) e una copia
+  delle ultime richieste al modello (in `~/medagent/goose/state/logs`), testo dei
+  documenti compreso. `medagent` cancella le richieste quando goose si chiude;
+  `medagent pulisci` cancella anche lo storico delle chat. `medagent referto` non
+  passa da goose e non salva niente.
+- goose e i comandi che lancia passano da un proxy di rete inesistente, quindi non
+  raggiungono internet. Questo blocca, per esempio, il catalogo dei modelli che
+  goose scaricherebbe da `models.dev` e la sua skill di ricerca web. Funziona con i
+  programmi che rispettano le variabili di proxy (quasi tutti); la protezione vera,
+  per il prodotto, sarà una regola del firewall.
+
+## Avvertenza
+
+MedGemma è un modello di ricerca: sbaglia, e le sue risposte vanno sempre
+verificate dal medico. Nelle prove ha riconosciuto correttamente i valori fuori
+norma, ma un eGFR di 62 l'ha chiamato una volta "stadio 3a" (è G2), e in una
+domanda sui farmaci da rivedere con un eGFR di 35 ha citato il warfarin e
+dimenticato metformina e DOAC.
+
+Per la prova usa referti finti o anonimizzati.

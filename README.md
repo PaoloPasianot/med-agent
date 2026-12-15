@@ -9,7 +9,9 @@ già configurati, strumenti open source esistenti che i medici di solito non con
 - **Un modello per compito**: profili *operativo*, *scrittura* e *clinico*, caricati e scaricati su richiesta da [llama-swap](https://github.com/mostlygeek/llama-swap) in base alla RAM del PC
 - **Azioni nei gestionali**: automazione di Windows tramite accessibilità ([Windows-MCP](https://github.com/CursorTouch/Windows-MCP))
 
-Stato: **ricerca e progettazione**.
+Stato: **prima versione di prova**. MedGemma 2 gira su CPU nel nostro fork di Colibri
+([PaoloPasianot/colibri-gemma](https://github.com/PaoloPasianot/colibri-gemma)) e goose lo usa. Per
+provarlo sul proprio PC: [docs/installazione.md](docs/installazione.md).
 
 - [docs/ricerca-iniziale.md](docs/ricerca-iniziale.md): agenti, modelli, privacy, normativa
 - [docs/modelli-e-medgemma.md](docs/modelli-e-medgemma.md): profili di modello per compito e piano per MedGemma 2 su Colibri

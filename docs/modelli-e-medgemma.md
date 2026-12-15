@@ -275,15 +275,46 @@ Attenzione al template di chat: il turno del modello deve finire con `<|turn>mod
 compreso. Senza, il 26B risponde con frasi senza senso (lo fa anche llama.cpp). Il gateway dovrà applicare
 il template esattamente.
 
+**Server e goose (fatto):** il motore parla il protocollo di `coli serve` (`SERVE=1`) e riusa lo stato del
+turno precedente: nella seconda richiesta di goose ha riusato 1.424 dei 1.785 token del prompt. Il gateway
+rende il template di chat Gemma 4 byte per byte come quello ufficiale (22 casi confrontati con il jinja),
+compresi gli strumenti, il ragionamento e le risposte degli strumenti; i 506 test del gateway passano.
+goose 1.63.0 lo usa come provider OpenAI su `127.0.0.1:8000`: legge un referto con lo strumento shell e
+risponde in italiano con i valori fuori norma corretti.
+
+Cosa abbiamo imparato provando goose con il modello piccolo:
+
+- **Il prompt di goose costa caro.** Prompt di sistema, estensioni e schemi degli strumenti fanno circa
+  1.400 token, cioè più di un minuto di lettura prima di ogni risposta. Il pacchetto usa un prompt di
+  sistema italiano e corto, solo l'estensione developer e una home separata per goose: altrimenti goose
+  legge anche le skill di altri agenti installati sul PC e il prompt sale a oltre 4.000 token.
+- **Con il ragionamento spento, MedGemma ragiona lo stesso** prima di chiamare uno strumento e dopo il suo
+  risultato (circa 300 token). Il gateway, per accorciare, gli metteva davanti un canale di pensiero vuoto:
+  il ragionamento però finiva nella risposta visibile (le istruzioni ripetute, una brutta copia, poi la
+  risposta due volte), e un'analisi costava circa 2.000 token. Senza quel canale, come nel template
+  ufficiale, il ragionamento resta nel suo canale e goose lo nasconde; ora è il comportamento predefinito
+  del fork. Vietare al modello di riaprire il canale non serve: scrive lo stesso ragionamento nella risposta.
+- **Per i compiti fissi conviene saltare l'agente.** goose offre sempre al modello almeno uno strumento
+  (`load_skill`), e con uno strumento presente MedGemma ragiona sempre prima di rispondere (300 token e
+  più). `medagent referto` quindi estrae il testo del referto e chiama il modello direttamente, senza
+  goose: prompt di circa 700 token, risposta diretta di circa 600, **3 minuti** in tutto sul container
+  per un referto PDF di una pagina. Con goose (una domanda che gli fa leggere il file con lo strumento
+  shell) la stessa analisi richiede circa 6 minuti.
+- **Privacy:** goose scarica all'avvio il catalogo dei modelli da `models.dev` e ha una skill di ricerca
+  web integrata; la chat nel browser di Colibri cerca su DuckDuckGo. Il pacchetto blocca la rete di goose
+  con un proxy inesistente e non usa la chat nel browser.
+
+Il pacchetto di prova è in [`pacchetto/`](../pacchetto), la guida in [installazione.md](installazione.md).
+
 **Non ancora fatto (in ordine di priorità):**
 
-1. **Server per il gateway** (`SERVE=1`): il protocollo che usa `coli serve`, il template di chat Gemma 4
-   (`<|turn>`), il canale di ragionamento, il tool calling e le voci nel catalogo di `coli setup`. Senza
-   questo goose non può usarlo.
-2. **Velocità**: attenzione vettorizzata e parallela, kernel delle matrici, lettura degli esperti in
-   anticipo mentre si calcola lo strato precedente (come fa Ergo), cache KV in f16. Obiettivo: raggiungere
-   llama.cpp a parità di RAM.
-3. **Misura su un PC vero da medico** (8-16 GB, SSD SATA), con i due modelli.
+1. **Velocità**: lettura del prompt a blocchi più veloce (oggi 19 token/s contro i 52 di llama.cpp: è il
+   tempo che si aspetta prima che il modello inizi a scrivere), attenzione vettorizzata e parallela, kernel
+   delle matrici, lettura degli esperti in anticipo mentre si calcola lo strato precedente (come fa Ergo),
+   cache KV in f16. Poi: tenere su disco lo stato del prompt di sistema di goose, che è sempre uguale,
+   così da non rileggerlo a ogni sessione.
+2. **Misura su un PC vero da medico** (8-16 GB, SSD SATA), con i due modelli.
+3. Catalogo di `coli setup`, modello operativo veloce (Gemma 4 E2B, stesso motore), goose Desktop.
 4. Immagini (torre visiva di Gemma 4) e percorsi GPU: più avanti.
 
 ### Rischi specifici

@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""chiedi: un compito al modello locale, con il testo di un documento; la risposta
+compare man mano che arriva.
+
+    leggi referto.pdf | chiedi --modello ID --compito compiti/referto.md [--sistema FILE]
+
+Il compito è un testo con {{ testo }} dove va il documento. Una chiamata sola e
+senza strumenti: per un compito fisso è molto più rapido che passare dall'agente
+(goose offre sempre degli strumenti, e con uno strumento il modello ragiona a
+lungo prima di rispondere). Usa solo la libreria standard di Python.
+"""
+import argparse
+import json
+import sys
+import time
+import urllib.request
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--modello", required=True)
+    ap.add_argument("--compito", required=True, help="file con {{ testo }}")
+    ap.add_argument("--sistema", help="file con il prompt di sistema")
+    ap.add_argument("--porta", default="8000")
+    ap.add_argument("--max-token", type=int, default=2048)
+    ap.add_argument("--temperatura", type=float, default=0.2)
+    a = ap.parse_args()
+
+    testo = sys.stdin.read().strip()
+    with open(a.compito, encoding="utf-8") as f:
+        domanda = f.read().replace("{{ testo }}", testo)
+    messaggi = []
+    if a.sistema:
+        with open(a.sistema, encoding="utf-8") as f:
+            messaggi.append({"role": "system", "content": f.read()})
+    messaggi.append({"role": "user", "content": domanda})
+    corpo = json.dumps({"model": a.modello, "messages": messaggi, "stream": True,
+                        "max_tokens": a.max_token, "temperature": a.temperatura}).encode()
+    richiesta = urllib.request.Request(f"http://127.0.0.1:{a.porta}/v1/chat/completions", corpo,
+                                       {"Content-Type": "application/json"})
+    # Il modello è su questo PC: nessun proxy.
+    apri = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
+
+    print("Il modello sta leggendo il documento...", file=sys.stderr, flush=True)
+    inizio, ragiona, scritto, motivo = time.time(), False, False, None
+    with apri(richiesta, timeout=3600) as risposta:
+        for riga in risposta:
+            riga = riga.decode("utf-8", "replace").strip()
+            if not riga.startswith("data: ") or riga == "data: [DONE]":
+                continue
+            dati = json.loads(riga[6:])
+            if "error" in dati:
+                sys.exit(f"Errore dal modello: {dati['error']}")
+            for scelta in dati.get("choices", []):
+                delta = scelta.get("delta", {})
+                if delta.get("reasoning_content") and not ragiona:
+                    print("Il modello sta ragionando...", file=sys.stderr, flush=True)
+                    ragiona = True
+                if delta.get("content"):
+                    if not scritto:
+                        print(file=sys.stderr, flush=True)
+                        scritto = True
+                    sys.stdout.write(delta["content"])
+                    sys.stdout.flush()
+                motivo = scelta.get("finish_reason") or motivo
+    print()
+    if motivo == "length":
+        print("(risposta interrotta: raggiunto il limite di token)", file=sys.stderr)
+    print(f"\n[{time.time() - inizio:.0f} s]", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except OSError as e:
+        sys.exit(f"Il modello non risponde ({e}). È acceso? Prova: medagent avvia")
