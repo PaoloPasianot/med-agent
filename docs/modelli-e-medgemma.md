@@ -290,10 +290,11 @@ il template esattamente.
 
 1. **Licenza HAI-DEF**: i pesi di MedGemma non sono Apache. Redistribuirli dentro il pacchetto impone di
    propagare le restrizioni d'uso e una nota. Su Hugging Face i modelli MedGemma sono di solito "gated":
-   bisogna accettare i termini con un account, il che complica un'installazione da un clic. Per il repository
-   `unsloth/medgemma-2-E4B-it-GGUF` e `unsloth/medgemma-2-26B-A4B-it-GGUF` ho verificato che **non sono
-   gated**: si scaricano senza account. La licenza resta HAI-DEF. In alternativa: download al primo avvio con accettazione esplicita da parte del
-   medico.
+   bisogna accettare i termini con un account, il che complica un'installazione da un clic. I repository
+   `unsloth/medgemma-2-E4B-it-GGUF` e `unsloth/medgemma-2-26B-A4B-it-GGUF` invece **non sono gated**: si
+   scaricano senza account (verificato). La licenza resta HAI-DEF: conviene comunque il download al primo
+   avvio, con l'accettazione esplicita dei termini da parte del medico, invece di includere i pesi nel
+   pacchetto.
 2. **Accettazione della PR**: se Colibri non la prende, resteremmo con un fork da mantenere. La fase 0 con
    llama.cpp è la rete di sicurezza.
 3. **Velocità reale** sui PC più vecchi: le stime vanno confermate prima di promettere qualcosa ai medici.
