@@ -1,0 +1,261 @@
+# Modelli per compito e MedGemma 2 su Colibri
+
+*15 dicembre 2026. Segue [ricerca-iniziale.md](ricerca-iniziale.md). Decisione presa: l'agente è
+**goose**.*
+
+Due domande:
+
+1. Come scegliere **il modello giusto per ogni compito**, invece di usarne uno solo?
+2. Si può **forkare Colibri** per far girare MedGemma 2 sui PC poco potenti dei medici?
+
+Le due risposte si incastrano: lo stesso meccanismo che sceglie il modello per compito permette di usare
+MedGemma 2 **subito**, con llama.cpp, e di passare a Colibri quando il porting è pronto, cambiando una riga
+di configurazione.
+
+---
+
+## Parte 1: un modello per ogni compito
+
+### I profili
+
+Il medico non sceglie "un modello": sceglie (o fa scegliere a un pulsante) **che tipo di lavoro** deve fare.
+Ogni profilo corrisponde a un modello diverso, scelto in base al PC.
+
+| Profilo | Esempi di compiti | Cosa serve al modello | Serve un modello medico? |
+|---|---|---|---|
+| **Operativo** | "Leggi questi PDF e inserisci i dati nella scheda del gestionale"; "apri la ricetta e compila i campi"; "rinomina e archivia questi referti" | Velocità, tool calling affidabile, italiano decente | **No** |
+| **Scrittura** | Bozza di lettera per lo specialista, certificato, email, riassunto di un documento amministrativo | Buon italiano, testi lunghi | No |
+| **Clinico** | "Analizza questi referti e dimmi le criticità"; confronto degli esami nel tempo; possibili interazioni tra farmaci | Conoscenza medica, ragionamento | **Sì** |
+| **Visione clinica** (più avanti) | Immagini: ECG, foto dermatologiche, RX | Modello medico multimodale | Sì (ed è il caso più delicato per l'MDR) |
+
+### Quale modello per profilo, in base al PC
+
+| Profilo | PC da 8 GB | PC da 16 GB | 32 GB o GPU | Server dello studio |
+|---|---|---|---|---|
+| Operativo | Ternary-Bonsai-2-4B (1,2 GB) | Ternary-Bonsai-2-9B (2,6 GB) | Qwen4-35B-A3B IQ3 | Qwen4-35B-A3B |
+| Operativo, con visione (quando il gestionale non è leggibile) | LFM3-VL-2B | LFM3-VL-2B | Qwen4-35B-A3B | Qwen4-35B-A3B |
+| Scrittura | Bonsai-2-4B | Bonsai-2-9B / Flint Q3 | Qwen4-35B-A3B / Flint | Qwen4-35B-A3B |
+| Clinico | MedGemma 2 E4B (lento) o MedPsy-4B | **MedGemma 2 E4B** | **MedGemma 2 26B-A4B** | MedGemma 2 26B-A4B, Baichuan-M3 |
+
+La mappatura si decide all'installazione, misurando RAM, banda, disco e GPU con la sonda che Colibri usa già
+(`setup_hw.py`, `model_fit.py`). Il medico può sempre cambiarla in un secondo momento.
+
+### Come si sceglie il profilo: tre livelli
+
+1. **Pulsanti (recipe di goose) con profilo fisso.** È il caso principale, prevedibile e adatto ai medici.
+   Le recipe di goose possono fissare provider e modello (`settings.goose_provider`, `settings.goose_model`,
+   verificato nel codice: `crates/goose/src/recipe/mod.rs`). Per esempio:
+   - "Copia dati da PDF nel gestionale" → `operativo`
+   - "Analizza referti" → `clinico`
+   - "Lettera per lo specialista" → `scrittura`
+2. **Chat libera con "consulto" del modello clinico.** La chat usa il modello operativo, che è veloce. Quando
+   serve un parere medico chiama uno strumento `consulto_clinico` (un nostro piccolo server MCP), che manda
+   il testo al modello clinico e restituisce una risposta strutturata. Così un compito misto ("leggi questi
+   referti, trova le criticità e annotale nella cartella del paziente") usa il modello piccolo per leggere e
+   cliccare e quello medico solo per il ragionamento medico. goose supporta anche sottoagenti con un modello
+   proprio (`GOOSE_SUBAGENT_PROVIDER` / `GOOSE_SUBAGENT_MODEL`).
+3. **Scelta manuale**: un selettore nell'interfaccia, limitato ai nostri profili.
+
+### Chi carica e scarica i modelli: llama-swap
+
+Su un PC da 8-16 GB non si possono tenere tre modelli in memoria. Colibri esegue un modello per processo, e il
+cambio di modello dalla sua interfaccia funziona solo su Linux. Serve quindi un **gestore** davanti ai motori.
+
+**[llama-swap](https://github.com/mostlygeek/llama-swap)** (MIT, ultimo commit 14/12/2026, un solo binario Go,
+build per Windows) fa esattamente questo:
+
+- espone **un solo indirizzo** OpenAI/Anthropic (es. `127.0.0.1:8080/v1`) e avvia o ferma il motore giusto in
+  base al nome del modello richiesto. Funziona con qualunque server compatibile: `coli serve`, `llama-server`
+  di llama.cpp e altri;
+- ha un router a **capacità**: ogni modello dichiara quanta RAM occupa, il PC dichiara quanta ne ha, e
+  llama-swap scarica i modelli inattivi per fare spazio;
+- ha **gruppi persistenti** (il modello operativo resta sempre caricato) e un `ttl` (il modello clinico si scarica
+  dopo N minuti di inattività);
+- **goose ha già un provider llama-swap incluso** (`llama_swap.json`): il collegamento non richiede codice.
+
+Da disattivare: l'"helpagent" dell'interfaccia web (`helpagent.disable: true`).
+
+```
+goose (recipe / chat)  ──►  llama-swap :8080  ──►  operativo → coli serve  Bonsai-9B      (sempre attivo)
+     profilo = nome                         ├──►  scrittura → coli serve  Bonsai-9B/Flint (condiviso)
+     del modello                            └──►  clinico   → llama-server MedGemma 2     (oggi)
+                                                            → coli serve  MedGemma 2      (dopo il porting)
+```
+
+Esempio di configurazione (indicativo, da validare):
+
+```yaml
+# llama-swap: config.yaml generato dall'installer in base all'hardware
+helpagent: { disable: true }
+models:
+  operativo:
+    cmd: coli serve --model ${MODELS}/bonsai-9b --port ${PORT} --host 127.0.0.1
+    proxy: http://127.0.0.1:${PORT}
+  clinico:
+    # fase 0: llama.cpp; fase 2: "coli serve --model ${MODELS}/medgemma-2-e4b"
+    cmd: llama-server -m ${MODELS}/medgemma-2-e4b-it-UD-Q4_K_XL.gguf --port ${PORT} --host 127.0.0.1
+    proxy: http://127.0.0.1:${PORT}
+    ttl: 600
+routing:
+  router:
+    use: capacity
+    settings:
+      capacity:
+        pools: { ram: 12000 }   # MB, misurati all'installazione
+```
+
+### Una nota su System One con il modello clinico
+
+Colibri ha `/v1/systemone`: domande chiuse con la probabilità di ogni risposta ammessa e una confidenza. Il
+modello non può rispondere fuori dalla lista. Con un modello medico diventa interessante per le segnalazioni,
+per esempio "Il referto contiene un valore che richiede di contattare il paziente entro 24 ore? sì/no".
+Si ottiene una probabilità su cui mettere una soglia, invece di un testo libero che può inventare. Resta
+comunque una funzione da dispositivo medico (vedi ricerca-iniziale.md, §8).
+
+---
+
+## Parte 2: MedGemma 2 su Colibri
+
+### Risposta breve
+
+**Sì, è fattibile.** Lo farei come **fork da cui si manda una pull request a Colibri**, non come fork da mantenere
+in proprio. Colibri accetta PR sul branch `dev`, purché passino la compilazione senza warning e il confronto
+"oracle" con l'implementazione di riferimento (`CONTRIBUTING.md`). Una volta accettato, il motore Gemma 4 lo
+mantiene il progetto.
+
+Nel frattempo **MedGemma 2 gira già oggi** con llama.cpp: llama.cpp supporta Gemma 4 (`src/models/gemma4.cpp`)
+e Unsloth pubblica i GGUF di MedGemma 2 E4B e 26B-A4B. Con llama-swap davanti, il passaggio da llama.cpp a
+Colibri è una riga di configurazione. **Possiamo partire subito e fare il porting in parallelo.**
+
+### MedGemma 2 in breve
+
+| | E4B | 26B-A4B |
+|---|---|---|
+| Base | Gemma 4 E4B (denso) | Gemma 4 26B-A4B (MoE) |
+| Parametri | ~4,5 miliardi "effettivi", ~8 totali con le *per-layer embeddings* | ~26 totali, ~3,8 attivi per token (128 esperti, 8 per token) |
+| Peso in 4 bit | ~4,5-5 GB | ~14-16 GB |
+| Contesto | 128K | 256K |
+| Licenza | HAI-DEF (Google), non Apache | HAI-DEF |
+| Novità | tool calling medico nativo | idem |
+
+Fonti: report tecnico di Gemma 4, Google Research, guida Unsloth. Le cifre esatte dei MedGemma vanno
+verificate sui `config.json`.
+
+### Perché conviene proprio Colibri per i PC deboli
+
+- **26B-A4B su 8-16 GB di RAM**: è un MoE. Colibri tiene in RAM la parte densa e legge dal disco solo gli 8
+  esperti su 128 che servono a ogni token, con una cache che impara quali esperti usa il medico. È esattamente
+  il caso per cui Colibri esiste. llama.cpp con mmap ci prova anche lui, ma senza la gestione degli esperti.
+- **E4B**: le *per-layer embeddings* (una grossa tabella da cui si legge una riga per token) possono restare
+  sul disco. Qui il vantaggio su llama.cpp è minore: lo vale soprattutto per avere **un solo motore** e le
+  funzioni di Colibri (System One, riuso del prefisso, KV persistente).
+
+### Cosa ha già Colibri e cosa manca
+
+Ho confrontato il codice di riferimento di Gemma 4 (`transformers` 5.27.1, `models/gemma4/modeling_gemma4.py`)
+con il motore `qwen36` di Colibri, che ospita già architetture non-Qwen come LFM3, Flint e Muse Spark:
+
+| Componente di Gemma 4 | In Colibri? | Lavoro |
+|---|---|---|
+| Attenzione a finestra scorrevole (512) alternata a globale, schema 5:1 | ✅ (anello KV di Flint e Muse Spark) | riuso |
+| QK-norm, RMSNorm "a sandwich" (pre e post attenzione e MLP) | ✅ (Qwen3, LFM3, Muse) | riuso |
+| Softcap finale dei logit | ✅ (Muse Spark) | riuso |
+| Router softmax top-k rinormalizzato | ✅ | piccolo: Gemma aggiunge una norma senza peso, un vettore di scala e una scala per esperto |
+| MLP denso **in parallelo** agli esperti, con norme separate per i due rami | ≈ (lo "shared expert" esiste, ma con la stessa norma in ingresso) | piccolo-medio |
+| RoPE "proportional" (parziale 25% sui layer globali, frequenze calcolate su tutta la testa) | ≈ (la RoPE parziale esiste, ma con un'altra disposizione delle coppie) | piccolo |
+| **Dimensione della testa diversa per tipo di layer** (256 locale, 512 globale) e numero di teste KV diverso | ❌ (oggi `head_dim` è unico) | **medio**: tocca il layout della cache KV |
+| K = V sui layer globali (26B/31B), `v_norm` senza peso | ❌ | piccolo |
+| Attivazione GELU-tanh (invece di SiLU) negli MLP e negli esperti | ❌ nei kernel degli esperti | medio (CPU subito, GPU dopo) |
+| **Per-layer embeddings (PLE)** di E2B/E4B | ❌ | medio |
+| **Condivisione della cache KV tra layer** (E2B/E4B) | ❌ | medio |
+| Embedding scalato per √hidden, `layer_scalar` | ❌ | banale |
+| **Tokenizer "gemma4"**: BPE in stile SentencePiece (spazi → `▁`, byte fallback `<0xXX>`) | ≈ (la decodifica di `▁` e `<0xXX>` esiste, la codifica SentencePiece no) | medio; llama.cpp ha vettori di test pronti (`models/ggml-vocab-gemma-4.gguf.inp/.out`) |
+| Template di chat e formato delle chiamate ai tool di Gemma 4 (gateway Python) | ❌ | medio; riferimenti: template jinja e parser di llama.cpp (`common/parsers/gemma4.cpp`) |
+| Lettura dei GGUF `gemma4` di Unsloth | ≈ (il lettore GGUF e i formati quantizzati ci sono) | medio: mappa dei nomi dei tensori |
+| Torre visiva di Gemma 4 (immagini) | ❌ | **grande**: è una fase separata |
+| Percorsi GPU (Vulkan, CUDA) | ❌ per Gemma 4 | dopo; sui PC dei medici conta prima la CPU |
+
+Valutazione: **la parte testo su CPU è un lavoro concreto e delimitato**. Dei pezzi difficili, metà esistono
+già in Colibri per altri modelli e l'altra metà ha un'implementazione di riferimento leggibile, sia in
+`transformers` sia in llama.cpp. La parte immagini è un progetto a sé.
+
+Scelta tecnica da concordare con il maintainer: estendere `qwen36.c` (come per LFM3 e Muse Spark) oppure un
+nuovo `gemma4.c` sui suoi header condivisi. Il secondo è più pulito, perché la dimensione delle teste che cambia
+per layer tocca il cuore del motore, ed è in linea con "un file per famiglia".
+
+### Come si valida (senza fidarsi a occhio)
+
+È lo stesso metodo che Colibri usa per ogni motore:
+
+1. **Fixture minuscola**: un Gemma 4 con pesi casuali e dimensioni giocattolo, generato con `transformers`
+   (`Gemma4ForCausalLM`) sul modello di `tools/make_*_tiny.py`. Tre varianti: densa con locale e globale,
+   MoE come il 26B, e con PLE e KV condivisa come E4B.
+2. **Oracle**: il motore C deve produrre gli stessi token del riferimento PyTorch, sia in teacher forcing sia
+   in generazione greedy (`ORACLE_STRICT=1`).
+3. **Tokenizer**: i vettori di test di llama.cpp, token per token.
+4. **Pesi veri**: MedGemma 2 E4B e 26B-A4B in GGUF, confrontati con llama.cpp sugli stessi prompt, poi misure
+   di velocità su un PC "da medico" vero.
+
+In questo ambiente (Linux, 4 core, 15 GB di RAM) ho verificato che il motore principale di Colibri e il motore
+`qwen36` si compilano: `qwen36` senza warning, e il binario parte. La suite completa (`make check`) compila più
+di un centinaio di test e dopo 15 minuti non aveva ancora finito, quindi l'ho interrotta: **non** ho verificato
+che i test passino. PyTorch e safetensors si installano da PyPI. I passi 1-3 si possono quindi fare tutti qui. Per il passo 4 servono i pesi da Hugging Face, che **questo ambiente non
+raggiunge** (`huggingface.co` non è tra gli host permessi). Si può aggiungere alla rete dell'ambiente, oppure
+fare quel passo sul tuo PC.
+
+### Velocità attese su un PC da medico (stime, da misurare)
+
+Stime grezze: byte letti per token divisi per la banda di memoria, ridotti per l'efficienza reale. Le misure
+vere vanno fatte.
+
+| PC | MedGemma 2 E4B | MedGemma 2 26B-A4B |
+|---|---|---|
+| i5 di qualche anno fa, 8 GB, un solo canale di RAM, SSD SATA | ~2-3 token/s; un referto di 2 pagine letto in alcuni minuti | possibile solo in "modalità lenta": gli esperti arrivano dal disco, frazioni di token/s |
+| Stesso PC con 16 GB in doppio canale | ~3-6 token/s | ~1-3 token/s se buona parte degli esperti sta in RAM, molto meno su SATA |
+| 32 GB, NVMe o GPU integrata recente | fluido | utilizzabile |
+
+Conseguenza per l'interfaccia: sui PC lenti l'analisi dei referti deve essere un **lavoro in coda**. Il medico
+lascia i PDF, continua a lavorare e riceve una notifica quando l'analisi è pronta. Non deve restare a fissare la
+risposta che si scrive.
+
+### Piano a fasi
+
+| Fase | Cosa | Risultato | Dove |
+|---|---|---|---|
+| **0** | llama-swap + `llama-server` (llama.cpp) per MedGemma 2, Colibri per gli altri profili | Il profilo clinico funziona **subito**, senza codice nuovo | qui e sul tuo PC |
+| **1** | Fork di Colibri: fixture Gemma 4 e tokenizer `gemma4` con i test | Base verificabile | qui |
+| **2** | Motore Gemma 4 testo su CPU: denso (E4B, 31B), poi MoE (26B-A4B) con esperti dal disco, poi PLE e KV condivisa | MedGemma 2 testo su Colibri | qui (fixture) + pesi veri |
+| **3** | Gateway: template di chat, tool calling di Gemma 4, voci nel catalogo di `coli setup` | Usabile da goose | qui |
+| **4** | PR verso `dev` di Colibri | Mantenuto upstream, niente fork a vita | GitHub |
+| **5** | Torre visiva, percorsi GPU | Immagini e velocità | dopo |
+
+Prima della fase 1 conviene **chiedere al maintainer di Colibri**, con una issue o su Discord, se Gemma 4 è già
+in programma e quale struttura preferisce (estensione di `qwen36.c` o nuovo `gemma4.c`). Così si evita
+lavoro doppio e la PR ha più probabilità di essere accettata.
+
+### Rischi specifici
+
+1. **Licenza HAI-DEF**: i pesi di MedGemma non sono Apache. Redistribuirli dentro il pacchetto impone di
+   propagare le restrizioni d'uso e una nota. Su Hugging Face i modelli MedGemma sono di solito "gated":
+   bisogna accettare i termini con un account, il che complica un'installazione da un clic. Per il repository
+   `unsloth/medgemma-2-E4B-it-GGUF` non sono riuscito a verificarlo: **da controllare** dalla pagina Hugging
+   Face, con l'accesso fatto. In alternativa: download al primo avvio con accettazione esplicita da parte del
+   medico.
+2. **Accettazione della PR**: se Colibri non la prende, resteremmo con un fork da mantenere. La fase 0 con
+   llama.cpp è la rete di sicurezza.
+3. **Velocità reale** sui PC più vecchi: le stime vanno confermate prima di promettere qualcosa ai medici.
+4. **MDR**: il profilo clinico è comunque supporto alla decisione (vedi ricerca-iniziale.md, §8).
+
+## Fonti
+
+- Codice letto: `transformers` 5.27.1 (`models/gemma4/configuration_gemma4.py`, `modeling_gemma4.py`,
+  `modeling_rope_utils.py`); [llama.cpp](https://github.com/ggml-org/llama.cpp) (`src/models/gemma4.cpp`,
+  `conversion/gemma.py`, `src/llama-vocab.cpp`, `common/parsers/gemma4.cpp`); [Colibri](https://github.com/JustVugg/colibri)
+  (`c/qwen36.c`, `CONTRIBUTING.md`, `c/tools/make_flint_tiny.py`, `ui/README.md`); [goose](https://github.com/aaif-goose/goose)
+  (`crates/goose/src/recipe/mod.rs`, `agents/platform_extensions/summon.rs`, `declarative/definitions/llama_swap.json`);
+  [llama-swap](https://github.com/mostlygeek/llama-swap) (`README.md`, `docs/config.example.yaml`)
+- [Gemma 4 Technical Report](https://arxiv.org/pdf/2607.02770), [note di Sebastian Raschka su Gemma 4](https://sebastianraschka.com/blog/2026/gemma-4-release-notes.html),
+  [Gemma 4: requisiti locali](https://vdf.ai/blog/gemma-4-on-premises-deployment/), [nomi dei modelli Gemma 4 spiegati](https://dev.to/shastraa_430/e2b-e4b-26b-a4b-the-gemma-4-model-names-finally-explained-2hjb)
+- [MedGemma 2, Google Research](https://research.google/blog/introducing-medgemma-2-our-most-capable-open-model-for-health-ai-developers/),
+  [MedGemma 2 su Unsloth](https://unsloth.ai/docs/models/medgemma-2), [MedGemma 2 con llama.cpp](https://www.mindstudio.ai/blog/medgemma-2-local-llama-cpp/),
+  [termini HAI-DEF](https://developers.google.cn/health-ai-developer-foundations/terms)
