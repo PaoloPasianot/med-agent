@@ -251,29 +251,48 @@ sul modello di `ergo.c`, il motore più recente di Colibri: un file per famiglia
 
 Tutto si lancia con `make gemma4-tiny-check`, che richiede solo numpy, come gli altri test di Colibri in CI.
 
+**Sui pesi veri di MedGemma 2** (GGUF Unsloth UD-Q4_K_XL, scaricati da Hugging Face e verificati con il loro
+SHA-256; container cloud con 4 core Xeon a 2,1 GHz e 15 GB di RAM; confronto con llama.cpp compilato sulla
+stessa macchina):
+
+| | MedGemma 2 E4B (5,1 GB) | MedGemma 2 26B-A4B (17 GB) |
+|---|---|---|
+| Perplessità su un testo clinico italiano, nostro motore / llama.cpp | **8,754 / 8,795** (4 blocchi da 256) | **248,2 / 250,2** (2 blocchi; alta per entrambi su testo libero, è un modello da chat) |
+| Risposta greedy alla stessa domanda | i primi ~40 token identici, poi una quasi-parità diversa; contenuto equivalente | **identica** per tutti i 60 token |
+| RAM | 3,5 GB | **4,3 GB** con 16 esperti per strato in RAM, 6,0 GB con 32, 9,3 GB con 64 |
+| Generazione, nostro motore | 2,4 token/s | **1,8 / 2,2 / 3,3 token/s** (esperti letti davvero dal disco, a freddo) |
+| Generazione, llama.cpp | 4,7 token/s | 5,3 token/s, ma con tutto il file (17 GB) nella RAM del sistema |
+| Lettura del prompt, nostro motore / llama.cpp | 18,8 / 52 token/s | 3,8–4,3 / 9,6–12 token/s |
+
+Cosa dice: **il porting è corretto sui pesi veri**, e grazie alla lettura degli esperti dal disco **il 26B
+gira in 4,3 GB di RAM**, cioè su un PC da 8 GB, a circa 1,8 token/s. Una risposta di 150 token arriva in
+un paio di minuti: va bene per l'analisi dei referti "in coda", non per una chat interattiva. Su questi
+numeri pesa il disco del container, circa 0,4-1,1 GB/s; un SSD SATA lo dimezzerebbe, un disco meccanico
+renderebbe il 26B inutilizzabile. Il nostro motore è ancora 2-3 volte più lento di llama.cpp a parità di
+pesi in RAM: l'ottimizzazione non è ancora iniziata.
+
+Attenzione al template di chat: il turno del modello deve finire con `<|turn>model\n`, ritorno a capo
+compreso. Senza, il 26B risponde con frasi senza senso (lo fa anche llama.cpp). Il gateway dovrà applicare
+il template esattamente.
+
 **Non ancora fatto (in ordine di priorità):**
 
-1. **Esperti dal disco per il 26B-A4B**: oggi tutti gli esperti stanno in RAM, quindi il 26B non entra in un PC
-   da 8-16 GB. Serve la cache di esperti con lettura dal disco, che è il punto di forza di Colibri (come in
-   `ergo.c`).
-2. **Server per il gateway** (`SERVE=1`): il protocollo che usa `coli serve`, poi il template di chat Gemma 4
-   (`<|turn>`), il tool calling e le voci nel catalogo di `coli setup`. Senza questo, goose non può usarlo.
-3. **Velocità**: l'attenzione è ancora un ciclo scalare semplice; il MoE in prefill va raggruppato per esperto;
-   cache KV in f16.
-4. **Prova sui pesi veri** di MedGemma 2 (E4B e 26B-A4B, GGUF Unsloth) contro llama.cpp, e misura della
-   velocità su un PC "da medico". Serve scaricare da Hugging Face: dal tuo PC, oppure abilitando
-   `huggingface.co` nell'ambiente cloud.
-5. **Formati quantizzati**: la fixture è volutamente "sensibile" e non può giudicare Q8_0/Q4. La qualità dei
-   quantizzati va misurata sui pesi veri (punto 4).
-6. Immagini (torre visiva di Gemma 4) e percorsi GPU: più avanti.
+1. **Server per il gateway** (`SERVE=1`): il protocollo che usa `coli serve`, il template di chat Gemma 4
+   (`<|turn>`), il canale di ragionamento, il tool calling e le voci nel catalogo di `coli setup`. Senza
+   questo goose non può usarlo.
+2. **Velocità**: attenzione vettorizzata e parallela, kernel delle matrici, lettura degli esperti in
+   anticipo mentre si calcola lo strato precedente (come fa Ergo), cache KV in f16. Obiettivo: raggiungere
+   llama.cpp a parità di RAM.
+3. **Misura su un PC vero da medico** (8-16 GB, SSD SATA), con i due modelli.
+4. Immagini (torre visiva di Gemma 4) e percorsi GPU: più avanti.
 
 ### Rischi specifici
 
 1. **Licenza HAI-DEF**: i pesi di MedGemma non sono Apache. Redistribuirli dentro il pacchetto impone di
    propagare le restrizioni d'uso e una nota. Su Hugging Face i modelli MedGemma sono di solito "gated":
    bisogna accettare i termini con un account, il che complica un'installazione da un clic. Per il repository
-   `unsloth/medgemma-2-E4B-it-GGUF` non sono riuscito a verificarlo: **da controllare** dalla pagina Hugging
-   Face, con l'accesso fatto. In alternativa: download al primo avvio con accettazione esplicita da parte del
+   `unsloth/medgemma-2-E4B-it-GGUF` e `unsloth/medgemma-2-26B-A4B-it-GGUF` ho verificato che **non sono
+   gated**: si scaricano senza account. La licenza resta HAI-DEF. In alternativa: download al primo avvio con accettazione esplicita da parte del
    medico.
 2. **Accettazione della PR**: se Colibri non la prende, resteremmo con un fork da mantenere. La fase 0 con
    llama.cpp è la rete di sicurezza.
