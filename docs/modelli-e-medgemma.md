@@ -233,6 +233,40 @@ Prima della fase 1 conviene **chiedere al maintainer di Colibri**, con una issue
 in programma e quale struttura preferisce (estensione di `qwen36.c` o nuovo `gemma4.c`). Così si evita
 lavoro doppio e la PR ha più probabilità di essere accettata.
 
+### Stato del porting (15 dicembre 2026)
+
+Fork: [PaoloPasianot/colibri-gemma](https://github.com/PaoloPasianot/colibri-gemma), branch
+`claude/determined-ride-jnfe39`, basato su `dev` di Colibri. Ho scelto un motore autonomo `c/gemma4.c`,
+sul modello di `ergo.c`, il motore più recente di Colibri: un file per famiglia, come vuole il progetto.
+
+**Fatto e verificato:**
+
+| Pezzo | Come è verificato |
+|---|---|
+| Motore Gemma 4 testo su CPU (`c/gemma4.c`): finestra scorrevole e strati globali, teste di larghezza diversa, RoPE proporzionale, norme q/k/v, MLP GELU, **PLE e cache KV condivisa (E4B)**, **esperti MoE (26B-A4B)**, softcap | Due fixture minuscole (forma E4B e forma 26B) generate in modo deterministico; i token attesi calcolati dal codice ufficiale di `transformers` 5.27.1, fissato per hash. **Token identici** in generazione e in teacher forcing, logit uguali a meno di 1e-3 |
+| Pesi ufficiali Google (safetensors BF16, layout testo o multimodale `model.language_model.`) | Stessi token dalla fixture nei due layout |
+| **GGUF di llama.cpp/Unsloth** (`gguf_import` + `st_gguf.h`) | Il GGUF scritto dal generatore è identico byte per byte a quello di `convert_hf_to_gguf.py` di llama.cpp; da entrambi stessi token. Verificati anche i file F32 e BF16 del convertitore |
+| Tokenizer Gemma 4 | **46/46** vettori di test ufficiali di llama.cpp identici, 46/46 round-trip |
+| Robustezza | Prefill a blocchi di 1, 3 e 256 con logit identici bit per bit; deterministico; un peso corrotto cambia i token, quindi il test "morde" |
+
+Tutto si lancia con `make gemma4-tiny-check`, che richiede solo numpy, come gli altri test di Colibri in CI.
+
+**Non ancora fatto (in ordine di priorità):**
+
+1. **Esperti dal disco per il 26B-A4B**: oggi tutti gli esperti stanno in RAM, quindi il 26B non entra in un PC
+   da 8-16 GB. Serve la cache di esperti con lettura dal disco, che è il punto di forza di Colibri (come in
+   `ergo.c`).
+2. **Server per il gateway** (`SERVE=1`): il protocollo che usa `coli serve`, poi il template di chat Gemma 4
+   (`<|turn>`), il tool calling e le voci nel catalogo di `coli setup`. Senza questo, goose non può usarlo.
+3. **Velocità**: l'attenzione è ancora un ciclo scalare semplice; il MoE in prefill va raggruppato per esperto;
+   cache KV in f16.
+4. **Prova sui pesi veri** di MedGemma 2 (E4B e 26B-A4B, GGUF Unsloth) contro llama.cpp, e misura della
+   velocità su un PC "da medico". Serve scaricare da Hugging Face: dal tuo PC, oppure abilitando
+   `huggingface.co` nell'ambiente cloud.
+5. **Formati quantizzati**: la fixture è volutamente "sensibile" e non può giudicare Q8_0/Q4. La qualità dei
+   quantizzati va misurata sui pesi veri (punto 4).
+6. Immagini (torre visiva di Gemma 4) e percorsi GPU: più avanti.
+
 ### Rischi specifici
 
 1. **Licenza HAI-DEF**: i pesi di MedGemma non sono Apache. Redistribuirli dentro il pacchetto impone di
