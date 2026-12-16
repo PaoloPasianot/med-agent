@@ -13,5 +13,19 @@ Stato: **prima versione di prova**. MedGemma 2 gira su CPU nel nostro fork di Co
 ([PaoloPasianot/colibri-gemma](https://github.com/PaoloPasianot/colibri-gemma)) e goose lo usa. Per
 provarlo sul proprio PC (Linux, macOS, Windows 10 e 11): [docs/installazione.md](docs/installazione.md).
 
+Cosa sa fare oggi, tutto sul PC:
+
+- `medagent referto FILE`: commenta un referto (valori fuori norma, criticità);
+- `medagent estrai FILE`: da un documento in quasi ogni formato (PDF anche scansionati, Word, immagini,
+  file firmati) ricava la **scheda** con paziente, esami, diagnosi e terapie, e ricontrolla ogni voce
+  sul testo del documento;
+- `medagent`: chat con l'agente, che legge i file che gli si indicano.
+
+Cosa non sa ancora fare: leggere dal browser e scrivere nel gestionale. Il flusso reale di un medico
+di medicina generale (portale regionale in Chrome, Millewin, Doctolib Pro) e la scaletta per arrivarci
+sono in [docs/flusso-medico.md](docs/flusso-medico.md). Il primo passo è un sopralluogo sul PC del
+medico con la sonda di `pacchetto/windows`.
+
+- [docs/flusso-medico.md](docs/flusso-medico.md): il flusso del medico, cosa manca, la scaletta
 - [docs/ricerca-iniziale.md](docs/ricerca-iniziale.md): agenti, modelli, privacy, normativa
 - [docs/modelli-e-medgemma.md](docs/modelli-e-medgemma.md): profili di modello per compito e piano per MedGemma 2 su Colibri
