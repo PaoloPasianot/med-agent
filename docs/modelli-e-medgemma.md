@@ -313,7 +313,7 @@ secondi, cioè 52 token/s come llama.cpp, e la scrittura da 3,7 a 8 token/s (lla
 
 - **Pesi riordinati a gruppi di 16 righe** (la forma R16 di Colibri) al caricamento: MLP e proiezioni in
   metà tempo, generazione circa due volte più veloce. I logit del prompt sono identici bit per bit a
-  prima. Vale per x86 con AVX2: su ARM (Mac) la forma R16 non ha ancora kernel.
+  prima. Vale per x86 con AVX2; per ARM vedi sotto.
 - **Attenzione a blocchi:** le teste che condividono chiavi e valori, e quattro query consecutive, leggono
   ogni riga una volta sola.
 - **Matrici float e BF16** (gli embedding per strato) con un kernel a blocchi; i cicli per riga in parallelo.
@@ -324,11 +324,30 @@ Sui pesi veri un diverso ordine delle somme sposta i logit più di quanto ci si 
 attivazioni sono quantizzate a 8 bit e un arrotondamento diverso si propaga; il controllo è quindi la
 perplessità: E4B 8,80 (llama.cpp 8,80), 26B equivalente a prima.
 
+**Misure sul Mac (M5 Pro, 18 core, 48 GB):** referto 391 token letti in 6,2 s, 564 scritti a 10,4 token/s.
+Il profilo dice che le moltiplicazioni quantizzate sono il 72% della scrittura e le MLP il 79% della
+lettura, e che la scrittura non sale oltre 12 thread: su ARM ogni matrice passava dal kernel più semplice
+di Colibri, una riga alla volta, perché la forma R16 aveva kernel solo per x86.
+
+**Seconda ottimizzazione (16 dicembre): la forma R16 su ARM.** Kernel NEON per 12 tipi di quantizzazione,
+tra cui quelli di quasi tutte le matrici di MedGemma (Q4_K, Q5_K, Q6_K, Q8_0, IQ4_XS, Q2_K: 3,25 GB su 3,32),
+costruiti sul prodotto scalare int8 per corsia (`sdot`), che hanno tutti i Mac Apple Silicon e i portatili
+Windows ARM. Fanno gli stessi passi dei kernel AVX2, quindi danno gli stessi bit: lo verifica
+`tests/test_gq_r16` sotto emulazione ARM (qemu), tipo per tipo, contro il riferimento scalare. Anche la
+quantizzazione delle attivazioni, che su ARM era scalare, ora è NEON con gli stessi byte, e q/k/v e
+gate/up quantizzano una sola volta l'ingresso che condividono. Il motore lo dice all'avvio:
+`quantized matrices: 3.25 GB interleaved by 16 rows (NEON kernels)`.
+
+Controllo sul modello vero, E4B compilato per ARM ed eseguito sotto qemu su 64 token di testo clinico:
+perplessità 22,90 con i nuovi kernel, 22,42 con il percorso di prima, 22,68 su x86 (differenze del
+rumore numerico già visto tra percorsi equivalenti); stesso token più probabile in 63 posizioni su 64.
+La velocità sul Mac va misurata: su x86 la stessa forma ha dimezzato il tempo delle MLP e raddoppiato
+la scrittura. Per confrontare sullo stesso Mac c'è `GEMMA4_ROWS16=0` (il percorso di prima), e per
+provare a distribuire il lavoro in modo dinamico tra i due tipi di core `GQ_R16_DECODE=dynamic`.
+
 **Non ancora fatto (in ordine di priorità):**
 
-1. **Misure su Mac e su un PC da medico:** la riga per richiesta nel log del server dice dove va il tempo.
-   Su ARM le MLP usano ancora il kernel più semplice di Colibri: se lì pesano, servono kernel NEON per la
-   forma R16.
+1. **Misure sul Mac dei kernel NEON**, e su un PC Windows da studio.
 2. **Il ragionamento in chat:** prima di ogni risposta o strumento il modello ragiona per 300-500 token
    (circa un minuto qui). Si vede mentre si forma, ma resta tempo.
 3. **Prompt di goose salvato su disco già letto**, per non rileggerlo a ogni avvio del server.
