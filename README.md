@@ -15,13 +15,16 @@ provarlo sul proprio PC (Linux, macOS, Windows 10 e 11): [docs/installazione.md]
 
 Cosa sa fare oggi, tutto sul PC:
 
+- `medagent finestra`: una finestra al posto del terminale. I documenti salvati nella cartella di
+  arrivo vengono trascritti in schede, da rileggere con il documento accanto; i valori si copiano o,
+  su Windows, si fanno battere nel gestionale un tasto alla volta;
 - `medagent referto FILE`: commenta un referto (valori fuori norma, criticità);
 - `medagent estrai FILE`: da un documento in quasi ogni formato (PDF anche scansionati, Word, immagini,
   file firmati) ricava la **scheda** con paziente, esami, diagnosi e terapie, e ricontrolla ogni voce
   sul testo del documento;
 - `medagent`: chat con l'agente, che legge i file che gli si indicano.
 
-Cosa non sa ancora fare: leggere dal browser e scrivere nel gestionale. Il flusso reale di un medico
+Cosa non sa ancora fare: leggere dal browser e trovare da solo i campi del gestionale. Il flusso reale di un medico
 di medicina generale (portale regionale in Chrome, Millewin, Doctolib Pro) e la scaletta per arrivarci
 sono in [docs/flusso-medico.md](docs/flusso-medico.md). Il primo passo è un sopralluogo sul PC del
 medico con la sonda di `pacchetto/windows`.

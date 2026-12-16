@@ -12,7 +12,7 @@ risultati di ricerca non letti alla fonte, oppure sono ipotesi da controllare su
 | Il pacchetto di oggi lo aiuta? | Poco: sa leggere un file e commentarlo dal terminale. Non apre il browser, non tocca Millewin, non produce dati da ricopiare. |
 | Come conviene costruirlo? | **Il modello legge, gli script navigano, il medico conferma.** Una sola chiamata al modello per documento (1-2 minuti, misurati); la navigazione in Millewin la fanno passi fissi e verificabili, non il modello un clic alla volta. |
 | Qual è la prima cosa da fare? | Un **sopralluogo** sul PC del medico con la *sonda* (pronta, in `pacchetto/windows`): dice in due minuti se Millewin si può leggere e scrivere attraverso l'accessibilità di Windows. Da lì dipende tutto il resto. |
-| Cosa è già stato fatto? | La prima metà del flusso A: `medagent estrai` legge un documento in quasi ogni formato e ne produce la **scheda** (paziente, esami, diagnosi, terapie, consigli), con ogni voce ricontrollata sul testo. Vedi §7. |
+| Cosa è già stato fatto? | Il flusso A fino alla tastiera del medico. `medagent estrai` legge un documento in quasi ogni formato e ne produce la **scheda** (paziente, esami, diagnosi, terapie, consigli), con ogni voce ricontrollata sul testo. `medagent finestra` la mostra accanto al documento e, su Windows, batte i valori nel gestionale a ogni pressione di un tasto. Vedi §7. |
 
 ## 1. Il flusso che il medico ha mostrato
 
@@ -43,13 +43,13 @@ leggere e scrivere da un altro programma (§4).
 |---|---|---|
 | Leggere documenti "di formati sparsi" | ✅ da questa modifica: PDF anche scansionati, Word `.docx` `.doc` `.rtf`, `.odt`, pagine web, immagini, file firmati `.p7m` | L'OCR sbaglia i numeri sulle tabelle (§7); l'OCR su Windows è scritto ma non provato |
 | Tirare fuori dal documento i dati da ricopiare | ✅ da questa modifica: `medagent estrai` | Prova su documenti veri (finora solo finti) |
-| Essere sicuri che sia il paziente giusto | 🟡 il codice fiscale del documento è cercato e controllato | Il confronto con il paziente aperto in Millewin |
+| Essere sicuri che sia il paziente giusto | 🟡 il codice fiscale del documento è cercato e controllato; prima di scrivere il medico deve dichiarare di aver controllato il paziente; se il titolo della finestra del gestionale ha un altro nome, la finestra avvisa | Il confronto automatico con il paziente aperto in Millewin |
 | Leggere la pagina aperta in Chrome (portale, Doctolib) | ❌ | Tutto: vedi §4.2 e §4.3 |
-| Scrivere nei campi di Millewin | ❌ | Tutto, e prima ancora sapere **come** si può fare: vedi §4.1 |
+| Scrivere nei campi di Millewin | 🟡 da questa modifica, guidato: il medico mette il cursore nel campo, un tasto batte il valore | Che MedAgent trovi i campi da solo: prima va saputo **come** si può fare, vedi §4.1 |
 | Preparare una ricetta | ❌ | Tutto, con regole strette: vedi §5 |
-| Conferma del medico prima di ogni scrittura | 🟡 goose chiede conferma per i comandi della shell | Un'anteprima "cosa sto per scrivere, dove" e la rilettura dopo |
-| Registro di ciò che l'agente ha fatto | ❌ | Un registro locale, per la responsabilità professionale |
-| Un'interfaccia che non sia il terminale | ❌ | Una finestra, o una cartella sorvegliata: il medico non userà `medagent` da riga di comando |
+| Conferma del medico prima di ogni scrittura | ✅ nella scrittura guidata ogni valore parte da un tasto del medico, che vede prima cosa verrà battuto | La rilettura del campo dopo la scrittura (serve il connettore) |
+| Registro di ciò che l'agente ha fatto | ✅ ogni valore battuto: quando, paziente, esame, cosa, in quale programma | |
+| Un'interfaccia che non sia il terminale | ✅ `medagent finestra`: cartella sorvegliata, elenco, scheda con il documento accanto; su Windows un'icona sul desktop | Prova con il medico |
 | Un modello veloce per i passi operativi | ❌ solo MedGemma 2 (7 token/s) | Con la scelta del §3 serve molto meno di quanto previsto |
 | Firewall, verifica "nessuna connessione" | ❌ (proxy finto) | Già in [ricerca-iniziale.md](ricerca-iniziale.md) §7 |
 
@@ -199,7 +199,7 @@ Ogni tappa è utile da sola: se una successiva si rivela impossibile, quelle pri
 |---|---|---|---|
 | **0. Sopralluogo** | La sonda su Millewin (scheda del paziente, accertamenti, terapie, ricetta) e su Chrome (portale, Doctolib). Un'ora a guardare il medico lavorare: quali campi compila, in che ordine, con quali tasti. Cinque documenti veri per tipo, anonimizzati. Le domande ai fornitori (§8). | Sappiamo quale strada del §4.1 è praticabile e quali sono i dieci campi più compilati | Sonda pronta, **da lanciare** |
 | **1. Dal documento alla scheda** | `medagent estrai`: tutti i formati, la scheda, il controllo sul testo. | Su venti documenti veri il medico trova la scheda giusta, o segnalata dove non lo è | **Fatto sui documenti finti** (§7); da provare su documenti veri e su Windows |
-| **2. Dalla scheda a Millewin, con il medico che guida** | Una finestra al posto del terminale: la cartella sorvegliata, le schede in attesa, il documento accanto. *Incolla guidato*: il medico mette il cursore nel campo e un tasto scrive il valore successivo della scheda. Non dipende dall'accessibilità, funziona su qualunque programma. | Il medico ricopia un referto di venti esami in meno tempo che a mano, senza errori | Da fare; non dipende dalla sonda |
+| **2. Dalla scheda a Millewin, con il medico che guida** | Una finestra al posto del terminale: la cartella sorvegliata, le schede in attesa, il documento accanto. *Scrittura guidata*: il medico mette il cursore nel campo e un tasto batte il valore successivo della scheda. Non dipende dall'accessibilità, funziona su qualunque programma. | Il medico ricopia un referto di venti esami in meno tempo che a mano, senza errori | **Fatto** (§7); la battitura è provata sotto Wine, **non su Windows vero né in Millewin** |
 | **3. Il connettore per Millewin** | Un connettore per schermata, a partire dagli accertamenti. Controllo del paziente, anteprima, scrittura, rilettura, registro. Per le strade b o c, secondo la sonda. | Venti referti scritti in un Millewin di prova senza un campo sbagliato | Dipende dalla tappa 0 |
 | **4. Leggere dal browser** | "Leggi la scheda che ho davanti" per il portale e per Doctolib, in sola lettura. | Il medico non deve più salvare il PDF a mano | Dipende dalle risposte sulle condizioni d'uso |
 | **5. Le ricette** | Dalla richiesta in Doctolib alla ricetta pronta in Millewin, con le regole del §5. | Dieci rinnovi preparati, ognuno emesso dal medico dopo averlo riletto | Dipende dalle tappe 3 e 4 |
@@ -255,11 +255,46 @@ Misure sul server di prova (4 core, senza scheda grafica, MedGemma 2 E4B), docum
 Sono pochi documenti, finti e puliti: dicono che la strada funziona, non quanto sbaglia sui
 documenti veri. Quella misura è il criterio di uscita della tappa 1.
 
+**Finestra** (`medagent finestra`: `finestra.py`, `coda.py`, `tastiera.py`, `pagina/`). La tappa 2.
+
+- Un servizio su `127.0.0.1` e una pagina nel browser, senza niente preso dalla rete. La cartella
+  di arrivo è sorvegliata: un documento salvato lì entra in coda quando ha smesso di cambiare, e il
+  modello li trascrive uno alla volta. Se il modello è spento, la finestra lo accende.
+- La scheda si rilegge con il documento originale accanto (PDF e immagini) o con il testo letto,
+  dove passando su una voce si evidenzia la riga da cui viene. I risultati si correggono
+  scrivendoci sopra. Le voci dubbie partono non spuntate.
+- Pulsanti Copia per un valore, per gli esami scelti, per diagnosi, terapie e consigli.
+- **Scrittura guidata** (Windows): un tasto globale batte il valore successivo nel campo che ha il
+  cursore. Parte solo dopo il controllo del paziente dichiarato dal medico; si lega al primo
+  programma in cui scrive e si rifiuta negli altri; avvisa se il titolo della finestra ha il nome
+  di un altro paziente; registra ogni valore battuto. Cosa battere per ogni esame (il risultato,
+  poi Tab o Invio, o anche il nome) è un modello che si sceglie: è il seme dei connettori della
+  tappa 3.
+- Un documento arrivato da fuori non può comandare la pagina: il suo testo entra sempre come
+  testo, e una pagina web salvata non viene mai mostrata come pagina.
+
+Come è stata provata:
+
+| Cosa | Come | Esito |
+|---|---|---|
+| Coda, servizio, regole della scrittura | 35 prove automatiche, con un modello e una tastiera finti | tutte riuscite |
+| La pagina | 35 controlli in un browser vero (Chromium), dall'elenco alla scrittura, compreso un documento con dentro del codice | tutti riusciti |
+| Il giro intero con MedGemma | `medagent finestra` da spento, tre documenti nella cartella di arrivo | modello acceso dalla finestra, tre schede in 73, 72 e 81 secondi; nella scansione i due valori letti male dall'OCR segnati e non spuntati |
+| La battitura in Windows | il Python di Windows sotto Wine: una finestra con un campo, valori con virgole, accenti, Tab, Invio, frecce | 15 prove su 15 |
+| Il servizio su Windows | lo stesso, sotto Wine, con il modello vero | tasti registrati, scheda prodotta, "Fatto" e spegnimento a posto |
+
+Cosa **non** è provato: un PC Windows vero. Sotto Wine la pressione del tasto globale si può solo
+simulare (Wine va in crash se la si inietta), e Wine non è Windows: come Millewin accetta i
+caratteri battuti, se Ctrl+Alt+V è libero, se Windows lascia scrivere in un programma avviato come
+amministratore, lo dirà solo la prova sul PC del medico. `pacchetto/prove/prova_windows.py` è fatta
+per questo: gira in pochi secondi e dice cosa non va.
+
 **Sonda** (`pacchetto/windows/sonda.ps1`). Vedi §4.1. Qui se ne è potuta controllare solo la
 sintassi e la mascheratura dei testi: la lettura delle finestre gira solo su Windows.
 
-**Prove** (`python3 pacchetto/prove/prova.py`): 35 prove su lettura e scheda, senza modello, con i
-documenti finti di `pacchetto/prove/documenti`.
+**Prove**: `pacchetto/prove/prova.py` (35 prove su lettura e scheda) e
+`pacchetto/prove/prova_finestra.py` (35 sulla finestra), senza modello, con i documenti finti di
+`pacchetto/prove/documenti`.
 
 ## 8. Domande da portare al prossimo incontro
 
@@ -272,6 +307,9 @@ Al medico:
 5. Perché Doctolib e non l'app del produttore di Millewin per le richieste di ricetta?
 6. Millewin gira solo sul tuo PC o c'è un server dello studio? Quale versione?
 7. Puoi creare in Millewin un paziente di prova, per lanciare la sonda in chiaro e provare le scritture?
+8. Quando inserisci un esame, con quale tasto passi al campo dopo: Tab, Invio, freccia giù? Serve a
+   scegliere cosa batte la scrittura guidata.
+9. In Millewin Ctrl+Alt+V, Ctrl+Alt+S e Ctrl+Alt+Z fanno già qualcosa?
 
 A Millennium: esiste un modo previsto per far entrare in Millewin dati strutturati da un altro
 programma (importazione di esami, interfaccia per partner)? A quali condizioni?

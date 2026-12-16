@@ -13,7 +13,9 @@ Tutto finisce in una cartella, `~/medagent`:
 | `modelli/` | MedGemma 2 E4B (5,1 GB), scaricato da Hugging Face e verificato con l'impronta SHA-256 |
 | `bin/goose` | l'agente (goose 1.63.0), con un profilo suo: non tocca un goose già installato |
 | `compiti/`, `ricette/` | i compiti pronti: l'analisi di un referto e la scheda di un documento |
-| `strumenti/` | `leggi` (il testo di un documento, in quasi ogni formato), `chiedi` (un compito al modello senza agente), `estrai` (la scheda di un documento) |
+| `strumenti/` | `leggi` (il testo di un documento, in quasi ogni formato), `chiedi` (un compito al modello senza agente), `estrai` (la scheda di un documento), `finestra.py` (la finestra, con la sua pagina) |
+| `arrivo/` | la cartella sorvegliata: i documenti salvati qui compaiono nella finestra |
+| `schede/`, `registro/` | le schede in attesa e il registro delle scritture: nascono al primo uso |
 | `bin/medagent` | il comando che avvia tutto |
 
 Per disinstallare basta cancellare `~/medagent`.
@@ -85,6 +87,7 @@ Non servono programmi da installare prima: il motore arriva già compilato.
    - sceglie il motore adatto al processore: con AVX2 è più veloce, senza va comunque;
    - installa le librerie Visual C++ se mancano, chiedendo il permesso di amministratore;
    - aggiunge `medagent` al PATH del tuo utente.
+   - mette sul desktop l'icona **MedAgent**, che apre [la finestra](#la-finestra) senza terminale.
 4. Apri un **nuovo** terminale (PowerShell o Prompt dei comandi) e usa `medagent`, come
    sotto. Un referto sul desktop è, per esempio,
    `medagent referto "%USERPROFILE%\Desktop\referto.pdf"` (funziona in entrambi).
@@ -133,13 +136,14 @@ Poi apri un nuovo terminale.
 
 | Comando | Cosa fa |
 |---|---|
+| `medagent finestra` | [la finestra](#la-finestra): i documenti salvati nella cartella di arrivo e le loro schede, nel browser. Su Windows c'è anche l'icona sul desktop |
 | `medagent referto FILE` | analizza un referto: valori fuori norma, criticità, cosa approfondire |
 | `medagent estrai FILE` | la scheda del documento: paziente, esami, diagnosi, terapie, consigli, con ogni voce ricontrollata sul testo |
 | `medagent` | chat con l'agente goose: puoi chiedergli di leggere file e di lanciare comandi; prima di ogni comando chiede conferma; `/exit` per uscire |
 | `medagent chiedi "DOMANDA"` | apre la chat con questa domanda (per esempio `medagent chiedi "riassumi lettera.docx"`); `/exit` per uscire |
 | `medagent pulisci` | cancella lo storico delle chat di goose |
-| `medagent stato` | dice se il modello è acceso |
-| `medagent ferma` | spegne il modello e libera la RAM |
+| `medagent stato` | dice se il modello e la finestra sono accesi |
+| `medagent ferma` | chiude la finestra, spegne il modello e libera la RAM |
 
 I documenti possono essere PDF (anche scansionati), Word (`.docx`, `.doc`, `.rtf`), `.odt`, testo,
 pagine web salvate (`.html`), immagini (`.jpg`, `.png`, `.tif`) e file firmati (`.p7m`: si legge il
@@ -161,6 +165,70 @@ medagent ricetta analizza-referto "testo=$(~/medagent/strumenti/leggi referto.pd
 
 Mentre goose aspetta il modello mostra un'animazione. Per vedere anche il
 ragionamento del modello (in inglese), lancialo con `GOOSE_CLI_SHOW_THINKING=1 medagent`.
+
+## La finestra
+
+Per lavorare senza terminale:
+
+```bash
+medagent finestra
+```
+
+Su Windows basta il doppio clic sull'icona **MedAgent** del desktop. Si apre una pagina nel browser
+(su Chrome o Edge, in una finestra senza barre) e, se il modello è spento, parte da solo.
+
+1. **Salva o stampa in PDF** un documento nella cartella di arrivo, `~/medagent/arrivo`
+   (`%USERPROFILE%\medagent\arrivo` su Windows), oppure trascinalo nella finestra. Compare
+   nell'elenco a sinistra; il modello lo legge, uno alla volta, in uno o due minuti.
+2. **Rileggi la scheda**, con il documento originale accanto. Ogni voce ha il suo segno: ritrovata
+   nel documento, da controllare, non trovata. Le voci dubbie non sono spuntate.
+3. **Correggi** un risultato letto male scrivendoci sopra: resta segnato "corretto a mano", con il
+   valore letto accanto.
+4. **Porta i dati nel gestionale**, in uno di due modi:
+   - i pulsanti **Copia**: un valore, tutti gli esami scelti, le diagnosi, le terapie;
+   - su Windows, la **scrittura guidata**, qui sotto.
+5. **Fatto** cancella la scheda e, se vuoi, il documento dalla cartella di arrivo.
+
+**Spegni**, in alto a destra, chiude la finestra e ferma il modello. Le schede non finite restano e
+si ritrovano alla prossima accensione.
+
+### La scrittura guidata (Windows)
+
+MedAgent scrive i valori nel gestionale come se li battessi tu, uno per pressione di tasto. Non
+serve che conosca il gestionale: scrive nel campo che ha il cursore.
+
+1. Spunta **«Ho controllato: nel gestionale è aperto questo paziente»**. Senza, non parte.
+2. Scegli cosa battere per ogni esame: solo il risultato, oppure il risultato seguito da Tab, da
+   Invio o dalla freccia giù, secondo come il gestionale passa da un campo al successivo.
+3. Premi **Inizia a scrivere** e tieni la finestra di MedAgent accanto al gestionale: mostra in
+   grande il prossimo valore.
+4. Nel gestionale metti il cursore nel campo e premi **Ctrl+Alt+V**: MedAgent batte il valore e
+   passa al successivo. **Ctrl+Alt+S** salta una voce, **Ctrl+Alt+Z** torna indietro di una.
+
+Le regole che la scrittura rispetta:
+
+- il primo programma in cui scrivi diventa quello della scheda: se poi il cursore è in un altro
+  programma, MedAgent non scrive e lo dice (un suono, e il motivo nella finestra);
+- se il titolo della finestra del gestionale contiene un nome che non è quello del paziente della
+  scheda, la finestra di MedAgent avvisa;
+- scrive solo le voci spuntate, nell'ordine della scheda;
+- ogni valore scritto finisce nel registro, `registro/ANNO-MESE.jsonl`: quando, quale paziente,
+  quale esame, cosa è stato battuto, in quale programma.
+
+Se Ctrl+Alt+V è già usato da un altro programma, si cambia con una variabile d'ambiente, per
+esempio `MEDAGENT_TASTI=scrivi=f9,salta=f10,indietro=f11`.
+
+Per provare che la battitura funzioni sul tuo PC, senza gestionale, dal Prompt dei comandi nella
+cartella estratta del pacchetto:
+
+`%USERPROFILE%\medagent\python\Scripts\python.exe pacchetto\prove\prova_windows.py`
+
+Apre una finestrella di prova, ci batte dei valori finti e dice com'è andata. **Su un PC Windows
+vero la scrittura guidata non è ancora stata provata:** qui ha superato le prove sotto Wine
+(un Windows rifatto per Linux), dove però la pressione del tasto globale si può solo simulare.
+
+Per vedere la finestra senza modello e senza Windows, con tre documenti finti e una tastiera
+finta: `python3 pacchetto/prove/finestra_di_prova.py`.
 
 ## La scheda di un documento
 
@@ -254,6 +322,14 @@ il tempo su un PC.
   `medagent pulisci` cancella anche lo storico delle chat. `medagent referto` e
   `medagent estrai` non passano da goose e non salvano niente, a meno di chiederlo con
   `--json`.
+- La finestra tiene su disco, in `schede/`, le schede dei documenti non ancora finiti (con il
+  testo del documento), e in `registro/` l'elenco dei valori che ha battuto nel gestionale. Le
+  schede spariscono con **Fatto**; il registro resta, perché serve a ricostruire cosa è stato
+  scritto. `medagent pulisci` non tocca né le une né l'altro.
+- La pagina della finestra risponde solo su questo PC (`127.0.0.1`) e solo al browser aperto da
+  MedAgent, che riceve un gettone nuovo a ogni accensione: un altro sito aperto nel browser non
+  può leggerla né comandarla. Non carica niente dalla rete. Le estensioni installate nel
+  browser, invece, possono leggerla come leggono ogni altra pagina.
 - I documenti si leggono in memoria, senza copie su disco. Fa eccezione l'OCR di Windows,
   che vuole un file: per scansioni e foto fa una copia temporanea e la cancella subito dopo.
 - goose e i comandi che lancia passano da un proxy di rete inesistente, quindi non
@@ -281,5 +357,18 @@ Per la prova usa referti finti o anonimizzati: ce ne sono in `pacchetto/prove/do
 python3 pacchetto/prove/prova.py
 ```
 
-Controlla la lettura dei formati e i controlli della scheda sui documenti finti, senza modello.
-Le prove dell'OCR si saltano se manca tesseract.
+```bash
+python3 pacchetto/prove/prova_finestra.py
+```
+
+La prima controlla la lettura dei formati e i controlli della scheda sui documenti finti; la
+seconda la coda, il servizio della finestra e la scrittura guidata, con un modello e una tastiera
+finti. Nessuna delle due usa il modello. Le prove dell'OCR si saltano se manca tesseract.
+
+Con Node e Playwright, la prova della pagina in un browser vero:
+
+```bash
+node pacchetto/prove/finestra_e2e.js
+```
+
+Su Windows, la prova della battitura: `prova_windows.py`, vedi [la scrittura guidata](#la-scrittura-guidata-windows).
