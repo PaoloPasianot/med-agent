@@ -44,6 +44,10 @@ prepara_goose() {
     export GOOSE_CONTEXT_LIMIT="$CTX"
     export GOOSE_MAX_TOKENS="${GOOSE_MAX_TOKENS:-2048}"
     export OPENAI_API_KEY=locale
+    # Il ragionamento del modello (in inglese, in grigio sotto "Thinking:") mentre si forma:
+    # prima di una risposta ne scrive qualche centinaio di token, e senza vederlo sembra
+    # fermo. goose lo accende con qualunque valore, quindi lo si esporta solo se serve.
+    if [ "${MEDAGENT_PENSIERO:-si}" = si ]; then export GOOSE_CLI_SHOW_THINKING=1; fi
     # Una home sua: altrimenti goose legge le skill di altri agenti installati
     # (~/.claude/skills, ~/.agents/skills, ...), che allungano il prompt. I
     # comandi che lancia usano la home del medico (vedi medagent-shell).

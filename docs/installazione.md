@@ -126,20 +126,27 @@ ragionamento del modello (in inglese), lancialo con `GOOSE_CLI_SHOW_THINKING=1 m
 
 ## Quanto è lento
 
-Misurato su un server cloud a 4 core senza GPU (con l'E4B, dove non è detto altro):
+Misurato su un server cloud a 4 core senza GPU, con l'E4B (16 dicembre, dopo la prima
+ottimizzazione del motore):
 
-- il modello legge circa **20 token al secondo** e scrive circa **3,5 token al secondo**;
-- `medagent referto` su un referto di una pagina: circa 30 secondi per leggerlo, poi la
-  risposta (circa 600 token) scorre a schermo in 3 minuti;
-- con il 26B (32 esperti per strato, 6,4 GB di RAM) lo stesso referto richiede 4 minuti;
-- in chat con goose ogni risposta parte da un prompt di circa 1.400 token (le istruzioni
-  e gli strumenti di goose), più il ragionamento: **5-8 minuti** per una domanda che
-  richiede di leggere un file. Dalla seconda domanda in poi il modello riusa il prompt
-  già letto, quindi la lettura iniziale non si ripete.
+| | Tempo |
+|---|---|
+| lettura del prompt | 55-58 token/s (come llama.cpp) |
+| scrittura | 7-8 token/s (llama.cpp: 4,7) |
+| `medagent referto`, referto di una pagina | **1 minuto e 48 secondi** (prima 3 minuti) |
+| chat: primo testo a schermo | **21 secondi** (prima circa 3 minuti e mezzo senza niente a schermo) |
+| chat: richiesta di conferma per leggere il file | 75 secondi |
+| chat: risposta completa | 2 minuti e 36 secondi |
+| 26B, `medagent referto` (misura del 15 dicembre) | 4 minuti |
 
-Su un PC recente può andare meglio, su uno vecchio peggio. È la prima cosa da
-ottimizzare: llama.cpp, sulla stessa macchina, è 1,5-2,5 volte più veloce, quindi c'è
-margine.
+In chat, prima di rispondere o di usare uno strumento il modello ragiona per qualche
+centinaio di token: `medagent` mostra questo ragionamento (in inglese, in grigio sotto
+"Thinking:") mentre si forma. Per nasconderlo: `MEDAGENT_PENSIERO=no medagent`. Dalla
+seconda domanda in poi il modello riusa il prompt già letto.
+
+Il log del modello (`~/medagent/log/server.log`) ha una riga per ogni richiesta, con i
+token letti e generati e i tempi (nessun testo): è il dato che serve per capire dove va
+il tempo su un PC.
 
 ## Privacy
 

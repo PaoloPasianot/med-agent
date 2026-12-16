@@ -308,16 +308,32 @@ Cosa abbiamo imparato provando goose con il modello piccolo:
 
 Il pacchetto di prova è in [`pacchetto/`](../pacchetto), la guida in [installazione.md](installazione.md).
 
+**Prima ottimizzazione (16 dicembre):** sul prompt di goose (1.394 token) la lettura passa da 62,7 a 26,9
+secondi, cioè 52 token/s come llama.cpp, e la scrittura da 3,7 a 8 token/s (llama.cpp 4,7). Le modifiche:
+
+- **Pesi riordinati a gruppi di 16 righe** (la forma R16 di Colibri) al caricamento: MLP e proiezioni in
+  metà tempo, generazione circa due volte più veloce. I logit del prompt sono identici bit per bit a
+  prima. Vale per x86 con AVX2: su ARM (Mac) la forma R16 non ha ancora kernel.
+- **Attenzione a blocchi:** le teste che condividono chiavi e valori, e quattro query consecutive, leggono
+  ogni riga una volta sola.
+- **Matrici float e BF16** (gli embedding per strato) con un kernel a blocchi; i cicli per riga in parallelo.
+- **Campionamento:** ordinava tutti i 262.144 token del vocabolario a ogni passo (30,7 ms); ora ordina
+  solo quelli con probabilità non trascurabile (2,6 ms), con le stesse scelte.
+
+Sui pesi veri un diverso ordine delle somme sposta i logit più di quanto ci si aspetterebbe, perché le
+attivazioni sono quantizzate a 8 bit e un arrotondamento diverso si propaga; il controllo è quindi la
+perplessità: E4B 8,80 (llama.cpp 8,80), 26B equivalente a prima.
+
 **Non ancora fatto (in ordine di priorità):**
 
-1. **Velocità**: lettura del prompt a blocchi più veloce (oggi 19 token/s contro i 52 di llama.cpp: è il
-   tempo che si aspetta prima che il modello inizi a scrivere), attenzione vettorizzata e parallela, kernel
-   delle matrici, lettura degli esperti in anticipo mentre si calcola lo strato precedente (come fa Ergo),
-   cache KV in f16. Poi: tenere su disco lo stato del prompt di sistema di goose, che è sempre uguale,
-   così da non rileggerlo a ogni sessione.
-2. **Misura su un PC vero da medico** (8-16 GB, SSD SATA), con i due modelli.
-3. Catalogo di `coli setup`, modello operativo veloce (Gemma 4 E2B, stesso motore), goose Desktop.
-4. Immagini (torre visiva di Gemma 4) e percorsi GPU: più avanti.
+1. **Misure su Mac e su un PC da medico:** la riga per richiesta nel log del server dice dove va il tempo.
+   Su ARM le MLP usano ancora il kernel più semplice di Colibri: se lì pesano, servono kernel NEON per la
+   forma R16.
+2. **Il ragionamento in chat:** prima di ogni risposta o strumento il modello ragiona per 300-500 token
+   (circa un minuto qui). Si vede mentre si forma, ma resta tempo.
+3. **Prompt di goose salvato su disco già letto**, per non rileggerlo a ogni avvio del server.
+4. Catalogo di `coli setup`, modello operativo veloce (Gemma 4 E2B, stesso motore), goose Desktop.
+5. Immagini (torre visiva di Gemma 4) e percorsi GPU.
 
 ### Rischi specifici
 
