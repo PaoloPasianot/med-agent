@@ -128,13 +128,31 @@ Esegui (Join-Path $MedHome 'log\pip.log') $Py @('-m', 'pip', 'install', '--disab
 # ---------------------------------------------------------------- Colibri
 Passo "Scarico Colibri con Gemma 4 (commit $($ColibriCommit.Substring(0, 8)))"
 $Colibri = Join-Path $MedHome 'colibri'
-# Un modello acceso tiene aperto gemma4.exe, che Windows non lascia sostituire: lo spengo
-$coliVecchio = Join-Path $Colibri 'c\coli'
-if ((Test-Path $coliVecchio) -and (Test-Path $Py)) {
-    $vecchia = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    & $Py $coliVecchio stop --port $Porta *> $null
-    $ErrorActionPreference = $vecchia
+# Un modello acceso tiene aperto gemma4.exe, che Windows non lascia sostituire: lo spengo. Prima
+# con coli stop, poi chiudendo i processi rimasti che girano da questa cartella: il motore
+# (gemma4.exe) e il gateway (python con coli nella riga di comando).
+function Ferma-Modello {
+    $coliVecchio = Join-Path $Colibri 'c\coli'
+    if ((Test-Path $coliVecchio) -and (Test-Path $Py)) {
+        $vecchia = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        & $Py $coliVecchio stop --port $Porta *> $null
+        $ErrorActionPreference = $vecchia
+    }
+    $cartella = (Join-Path $Colibri 'c').ToLower()
+    Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+        ($_.Name -eq 'gemma4.exe' -and $_.ExecutablePath -and $_.ExecutablePath.ToLower().StartsWith($cartella)) -or
+        ($_.Name -like 'python*' -and $_.CommandLine -and $_.CommandLine.ToLower().Contains($cartella))
+    } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 }
+# Una copia su un file che può essere ancora bloccato qualche istante (un processo appena chiuso,
+# l'antivirus che esamina un eseguibile nuovo): riprova per una decina di secondi.
+function Copia-Con-Riprova([string]$da, [string]$a) {
+    for ($i = 0; $i -lt 10; $i++) {
+        try { Copy-Item -Force $da $a; return } catch { Start-Sleep -Seconds 1 }
+    }
+    Errore "non riesco a scrivere ${a}: è in uso da un altro programma. Chiudi le finestre di medagent, oppure termina gemma4.exe da Gestione attività, poi rilancia INSTALLA.bat"
+}
+Ferma-Modello
 $FattoColibri = Join-Path $Colibri '.commit'
 if ((Test-Path $FattoColibri) -and ((Get-Content -Raw $FattoColibri).Trim() -eq $ColibriCommit)) {
     Write-Host '  già presente'
@@ -160,8 +178,9 @@ if ((Test-Path $FattoColibri) -and ((Get-Content -Raw $FattoColibri).Trim() -eq 
 Passo 'Scelgo il motore per questo processore'
 $Motore = Join-Path $Colibri 'c\gemma4.exe'
 $scelto = $null
+Ferma-Modello
 foreach ($v in 'avx2', 'base') {
-    Copy-Item -Force (Join-Path $Qui "motore\gemma4-$v.exe") $Motore
+    Copia-Con-Riprova (Join-Path $Qui "motore\gemma4-$v.exe") $Motore
     Unblock-File $Motore -ErrorAction SilentlyContinue
     $p = Start-Process -FilePath $Motore -NoNewWindow -Wait -PassThru `
         -RedirectStandardError (Join-Path $MedHome 'log\motore.log') -RedirectStandardOutput (Join-Path $MedHome 'log\motore-out.log')

@@ -113,7 +113,17 @@ switch ($comando) {
         Goose-E-Pulisci $argomenti
     }
     'avvia' { Avvia }
-    'ferma' { & $Py $Coli stop --port $conf.porta }
+    'ferma' {
+        $vecchia = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        & $Py $Coli stop --port $conf.porta
+        $ErrorActionPreference = $vecchia
+        # quello che coli stop avesse lasciato acceso: motore e gateway che girano da questa cartella
+        $cartella = (Join-Path $MedHome 'colibri\c').ToLower()
+        Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+            ($_.Name -eq 'gemma4.exe' -and $_.ExecutablePath -and $_.ExecutablePath.ToLower().StartsWith($cartella)) -or
+            ($_.Name -like 'python*' -and $_.CommandLine -and $_.CommandLine.ToLower().Contains($cartella))
+        } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    }
     'pulisci' {
         Pulisci-Log
         Remove-Item -Recurse -Force -ErrorAction SilentlyContinue (Join-Path $MedHome 'goose\data\sessions')
