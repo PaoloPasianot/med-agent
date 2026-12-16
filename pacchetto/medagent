@@ -76,7 +76,9 @@ chat)
 chiedi)
     [ $# -ge 1 ] || { echo "Uso: medagent chiedi \"DOMANDA\""; exit 2; }
     avvia; prepara_goose
-    goose_e_pulisci run --no-session -t "$*" ;;
+    # -s: la domanda in modalità interattiva, così goose può chiedere conferma
+    # prima dei comandi; poi la chat resta aperta (/exit per uscire).
+    goose_e_pulisci run --no-session -s -t "$*" ;;
 referto)
     [ $# -ge 1 ] || { echo "Uso: medagent referto FILE"; exit 2; }
     [ -f "$1" ] || { echo "File non trovato: $1"; exit 2; }
@@ -108,7 +110,7 @@ stato)
     cat <<EOF
 Uso: medagent [comando]
   chat                 chat con l'agente (predefinito)
-  chiedi "DOMANDA"     una domanda all'agente, senza aprire la chat
+  chiedi "DOMANDA"     apre la chat con questa domanda (/exit per uscire)
   referto FILE         analisi di un referto (.txt, .pdf, .docx, .odt)
   ricetta NOME [k=v]   esegue una ricetta di $MEDAGENT_HOME/ricette
   pulisci              cancella lo storico delle chat di goose

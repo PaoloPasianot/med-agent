@@ -102,8 +102,8 @@ Poi apri un nuovo terminale.
 | Comando | Cosa fa |
 |---|---|
 | `medagent referto FILE` | analizza un referto (`.txt`, `.pdf`, `.docx`, `.odt`): valori fuori norma, criticità, cosa approfondire |
-| `medagent` | chat con l'agente goose: puoi chiedergli di leggere file (`leggi "percorso"`) e di lanciare comandi; prima di quelli a rischio chiede conferma |
-| `medagent chiedi "DOMANDA"` | una domanda all'agente, senza aprire la chat (per esempio `medagent chiedi "riassumi lettera.docx"`) |
+| `medagent` | chat con l'agente goose: puoi chiedergli di leggere file e di lanciare comandi; prima di ogni comando chiede conferma; `/exit` per uscire |
+| `medagent chiedi "DOMANDA"` | apre la chat con questa domanda (per esempio `medagent chiedi "riassumi lettera.docx"`); `/exit` per uscire |
 | `medagent pulisci` | cancella lo storico delle chat di goose |
 | `medagent stato` | dice se il modello è acceso |
 | `medagent ferma` | spegne il modello e libera la RAM |
