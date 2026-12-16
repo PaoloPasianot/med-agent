@@ -418,11 +418,63 @@ def componi(voci, testo, formato="", note=(), ocr=False, oggi=None):
     return scheda
 
 
+def trascrivi(testo, chiedi, massimo=7000):
+    """Le voci di un documento, fatto trascrivere al modello un pezzo alla volta.
+
+    `chiedi(pezzo)` manda un pezzo al modello e restituisce (risposta, motivo della fine). Se
+    una risposta si ferma al limite di token ("length") il pezzo si divide in due e si riprova:
+    meglio più lento che perdere delle righe. Restituisce (voci, troncato): troncato è vero se
+    una risposta è rimasta a metà anche dopo le divisioni."""
+    troncato = []
+
+    def pezzo(testo, livello):
+        risposta, motivo = chiedi(testo)
+        if motivo == "length" and livello < 3 and len(testo) > 1500:
+            meta = a_pezzi(testo, len(testo) // 2 + 200)
+            if len(meta) > 1:
+                return [voci for parte in meta for voci in pezzo(parte, livello + 1)]
+        if motivo == "length":
+            troncato.append(True)
+        return [interpreta(risposta)]
+
+    parti = [voci for p in a_pezzi(per_il_modello(testo), massimo) for voci in pezzo(p, 0)]
+    return unisci(parti), bool(troncato)
+
+
+def da_documento(documento, chiedi, massimo=7000, file="", oggi=None):
+    """La scheda di un documento letto da leggi.py (testo, formato, note, ocr): trascritto dal
+    modello attraverso `chiedi` (vedi trascrivi) e poi controllato sul suo testo."""
+    voci, troncato = trascrivi(documento.testo, chiedi, massimo)
+    note = list(documento.note)
+    if troncato:
+        note.append("una risposta del modello si è fermata al limite di token: alcune voci possono mancare")
+    scheda = componi(voci, documento.testo, documento.formato, note, documento.ocr, oggi)
+    scheda["documento"]["file"] = file
+    return scheda
+
+
+def correggi_esame(esame, risultato):
+    """Il medico ha corretto a mano il risultato di un esame: resta quello letto dal documento
+    (risultato_letto), e numero e "fuori intervallo" si ricalcolano dal valore nuovo."""
+    risultato = re.sub(r"\s+", " ", risultato).strip()
+    esame.setdefault("risultato_letto", esame["risultato"])
+    esame["risultato"] = risultato
+    esame["corretto"] = risultato != esame["risultato_letto"]
+    esame["valore"] = _numero(risultato)
+    esame["fuori_intervallo"] = _fuori(esame["valore"], intervallo(esame["riferimento"]))
+    if esame["fuori_intervallo"] is None and esame.get("segno") and not esame["corretto"]:
+        esame["fuori_intervallo"] = True
+    esame["sospetto"] = False if esame["corretto"] else esame.get("sospetto", False)
+    return esame
+
+
 def da_controllare(scheda):
     """Le voci che il medico deve guardare prima delle altre: (sezione, voce, motivo)."""
     voci = []
     for e in scheda["esami"]:
         nome = f"{e['nome']} = {e['risultato']} {e['unita']}".strip()
+        if e.get("corretto"):   # l'ha già guardato e corretto il medico
+            continue
         if e["verifica"] == ASSENTE:
             voci.append(("esame", nome, "questo valore nel documento non c'è"))
         elif e["verifica"] == CONTROLLA:

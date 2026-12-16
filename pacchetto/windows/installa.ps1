@@ -73,7 +73,7 @@ Write-Host "  RAM: $MemGb GB"
 if ($MemGb -lt $RamMinGb) {
     Write-Host "  ATTENZIONE: con meno di $RamMinGb GB di RAM il modello $Modello sarà molto lento o non partirà." -ForegroundColor Yellow
 }
-foreach ($d in 'bin', 'strumenti', 'compiti', 'modelli', 'log', 'ricette', 'goose\config\skills') {
+foreach ($d in 'bin', 'strumenti', 'strumenti\pagina', 'arrivo', 'compiti', 'modelli', 'log', 'ricette', 'goose\config\skills') {
     New-Item -ItemType Directory -Force -Path (Join-Path $MedHome $d) | Out-Null
 }
 $Disco = New-Object System.IO.DriveInfo ([System.IO.Path]::GetPathRoot($MedHome))
@@ -244,7 +244,8 @@ Remove-Item -Recurse -Force $skills -ErrorAction SilentlyContinue
 Copy-Item -Recurse -Force (Join-Path $Pacchetto 'goose\skills') $skills
 Copy-Item -Force (Join-Path $Pacchetto 'ricette\*.yaml') (Join-Path $MedHome 'ricette')
 Copy-Item -Force (Join-Path $Pacchetto 'compiti\*.md') (Join-Path $MedHome 'compiti')
-foreach ($f in 'chiedi', 'estrai', 'leggi.py', 'scheda.py', 'modello.py') {
+foreach ($f in 'chiedi', 'estrai', 'leggi.py', 'scheda.py', 'modello.py', 'finestra.py', 'coda.py', 'tastiera.py',
+             'pagina\index.html', 'pagina\pagina.css', 'pagina\pagina.js') {
     Copy-Item -Force (Join-Path $Pacchetto $f) (Join-Path $MedHome "strumenti\$f")
 }
 Copy-Item -Force (Join-Path $Qui 'leggi.cmd') (Join-Path $MedHome 'strumenti\leggi.cmd')
@@ -270,12 +271,31 @@ if (($pathUtente -split ';') -notcontains $bin) {
 $chiave.Close()
 [Environment]::SetEnvironmentVariable('MEDAGENT_HOME', $MedHome, 'User')
 
+# Un'icona sul desktop che apre la finestra di MedAgent, senza terminale: il servizio gira in una
+# finestra nascosta finché non si preme Spegni nella pagina (o `medagent ferma`).
+try {
+    $collegamento = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'MedAgent.lnk'))
+    $collegamento.TargetPath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $collegamento.Arguments = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + (Join-Path $MedHome 'strumenti\medagent.ps1') + '" finestra'
+    $collegamento.WorkingDirectory = $MedHome
+    $collegamento.Description = 'MedAgent: i documenti in arrivo e le loro schede'
+    $collegamento.WindowStyle = 7   # ridotta a icona
+    $collegamento.Save()
+    Write-Host '  icona MedAgent creata sul desktop'
+} catch {
+    Write-Host "  non riesco a creare l'icona sul desktop: usa il comando medagent finestra" -ForegroundColor Yellow
+}
+
 Passo 'Fatto'
 Write-Host @"
 
 MedAgent è installato in $MedHome, con il modello $ModelloId (motore $scelto).
 
-Apri un NUOVO terminale (PowerShell o Prompt dei comandi) e usa:
+Per lavorare senza terminale: doppio clic sull'icona MedAgent del desktop, poi salva o stampa
+in PDF i documenti in $MedHome\arrivo.
+
+Dal terminale, aprendone uno NUOVO (PowerShell o Prompt dei comandi):
+  medagent finestra              la finestra con i documenti in arrivo e le loro schede
   medagent                       chat con l'agente (/exit per uscire)
   medagent referto FILE          analisi di un referto (PDF, Word, scansioni...)
   medagent estrai FILE           la scheda del documento, ricontrollata sul testo

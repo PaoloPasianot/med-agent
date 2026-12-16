@@ -835,6 +835,28 @@ def leggi_documento(percorso):
     return doc
 
 
+def originale(percorso):
+    """Il documento così com'è, per mostrarlo accanto alla scheda: (dati, tipo MIME) se un
+    browser lo sa mostrare (PDF, JPEG, PNG), altrimenti None. Di un file firmato .p7m, il
+    documento che contiene."""
+    try:
+        with open(percorso, "rb") as f:
+            dati = f.read()
+        for _ in range(4):
+            if dati[:4] == b"%PDF":
+                return dati, "application/pdf"
+            if dati[:3] == b"\xff\xd8\xff":
+                return dati, "image/jpeg"
+            if dati[:4] == b"\x89PNG":
+                return dati, "image/png"
+            if not (percorso.lower().endswith(".p7m") or bytes.fromhex("2a864886f70d010702") in dati[:64]):
+                return None
+            dati = _p7m_contenuto(dati)
+    except (OSError, RuntimeError):
+        pass
+    return None
+
+
 def testo_di(percorso):
     """Il testo del documento, o RuntimeError con il motivo in italiano."""
     return leggi_documento(percorso).testo

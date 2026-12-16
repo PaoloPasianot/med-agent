@@ -58,9 +58,9 @@ def main():
     if a.sistema:
         with open(a.sistema, encoding="utf-8") as f:
             sistema = f.read()
-    pezzi = scheda.a_pezzi(scheda.per_il_modello(documento.testo), a.max_caratteri)
+    parti = len(scheda.a_pezzi(scheda.per_il_modello(documento.testo), a.max_caratteri))
     dire(f"Documento letto ({documento.formato}, {len(documento.testo)} caratteri"
-         + (f", in {len(pezzi)} parti" if len(pezzi) > 1 else "") + "). Il modello lo trascrive: qualche minuto...")
+         + (f", in {parti} parti" if parti > 1 else "") + "). Il modello lo trascrive: qualche minuto...")
     inizio, righe, a_schermo = time.time(), [0], sys.stderr.isatty()
 
     def su_testo(pezzo):
@@ -68,37 +68,22 @@ def main():
         if a_schermo:
             dire(f"\r  {righe[0]} righe trascritte", end="")
 
-    def trascrivi(testo, livello=0):
-        """Le voci di un pezzo di documento. Se la risposta si ferma al limite di token, il pezzo
-        si divide in due e si riprova: meglio più lento che perdere delle righe."""
+    def chiedi(testo):
         messaggi = ([{"role": "system", "content": sistema}] if sistema else []) \
             + [{"role": "user", "content": compito.replace("{{ testo }}", testo)}]
         risposta, motivo, _ = modello.genera(a.porta, a.modello, messaggi, a.max_token, 0.0, su_testo)
-        if motivo == "length" and livello < 3 and len(testo) > 1500:
-            meta = scheda.a_pezzi(testo, len(testo) // 2 + 200)
-            if len(meta) > 1:
-                return [voci for parte in meta for voci in trascrivi(parte, livello + 1)]
-        if motivo == "length":
-            troncati.append(True)
         if a.grezzo:
             dire("\n--- trascrizione del modello ---\n" + risposta.strip() + "\n--- fine ---")
-        return [scheda.interpreta(risposta)]
+        return risposta, motivo
 
-    troncati, parti = [], []
     try:
-        for pezzo in pezzi:
-            parti += trascrivi(pezzo)
+        risultato = scheda.da_documento(documento, chiedi, a.max_caratteri, os.path.basename(a.file))
     except modello.ErroreModello as e:
         if a_schermo:
             dire()
         sys.exit(f"Errore: {e}")
     if a_schermo:
         dire()
-    note = list(documento.note)
-    if troncati:
-        note.append("una risposta del modello si è fermata al limite di token: alcune voci possono mancare")
-    risultato = scheda.componi(scheda.unisci(parti), documento.testo, documento.formato, note, documento.ocr)
-    risultato["documento"]["file"] = os.path.basename(a.file)
 
     in_json = json.dumps(risultato, ensure_ascii=False, indent=2)
     if a.json == "-":

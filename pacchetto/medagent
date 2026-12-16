@@ -102,6 +102,11 @@ estrai)
     # nel testo del documento, senza modello (vedi estrai e scheda.py).
     "$PY" -I "$MEDAGENT_HOME/strumenti/estrai" "$file" --porta "$PORTA" --modello "$MODELLO_ID" \
         --sistema "$MEDAGENT_HOME/compiti/scheda-sistema.md" --compito "$MEDAGENT_HOME/compiti/scheda.md" "$@" ;;
+finestra)
+    # Al posto del terminale: una pagina nel browser con i documenti della cartella di arrivo e
+    # le loro schede. Il servizio accende da sé il modello, se è spento (--avvia).
+    exec "$PY" -I "$MEDAGENT_HOME/strumenti/finestra.py" --casa "$MEDAGENT_HOME" --modello "$MODELLO_ID" \
+        --porta-modello "$PORTA" --avvia "$MEDAGENT_HOME/bin/medagent" "$@" ;;
 ricetta)
     [ $# -ge 1 ] || { echo "Uso: medagent ricetta NOME [chiave=valore ...]"; ls "$MEDAGENT_HOME/ricette"; exit 2; }
     nome="$1"; shift
@@ -113,16 +118,19 @@ ricetta)
 avvia)
     avvia ;;
 ferma)
+    "$PY" -I "$MEDAGENT_HOME/strumenti/finestra.py" --casa "$MEDAGENT_HOME" --spegni || true
     "$PY" "$COLI" stop --port "$PORTA" ;;
 pulisci)
     pulisci_log
     rm -rf "$MEDAGENT_HOME/goose/data/sessions"
     echo "Cancellati lo storico delle chat e i log delle richieste di goose." ;;
 stato)
-    if attivo; then echo "Modello $MODELLO_ID attivo su $URL"; else echo "Modello spento"; fi ;;
+    if attivo; then echo "Modello $MODELLO_ID attivo su $URL"; else echo "Modello spento"; fi
+    "$PY" -I "$MEDAGENT_HOME/strumenti/finestra.py" --casa "$MEDAGENT_HOME" --stato ;;
 *)
     cat <<EOF
 Uso: medagent [comando]
+  finestra             la finestra con i documenti in arrivo e le loro schede, nel browser
   chat                 chat con l'agente (predefinito)
   chiedi "DOMANDA"     apre la chat con questa domanda (/exit per uscire)
   referto FILE         analisi di un referto: valori fuori norma, criticità

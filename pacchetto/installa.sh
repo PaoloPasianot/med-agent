@@ -178,7 +178,11 @@ install -m 755 "$QUI/medagent-shell" "$MEDAGENT_HOME/bin/medagent-shell"
 install -m 755 "$QUI/leggi" "$MEDAGENT_HOME/strumenti/leggi"
 install -m 755 "$QUI/chiedi" "$MEDAGENT_HOME/strumenti/chiedi"
 install -m 755 "$QUI/estrai" "$MEDAGENT_HOME/strumenti/estrai"
-for modulo in leggi.py scheda.py modello.py; do install -m 644 "$QUI/$modulo" "$MEDAGENT_HOME/strumenti/$modulo"; done
+for modulo in leggi.py scheda.py modello.py finestra.py coda.py tastiera.py; do
+    install -m 644 "$QUI/$modulo" "$MEDAGENT_HOME/strumenti/$modulo"
+done
+mkdir -p "$MEDAGENT_HOME/strumenti/pagina" "$MEDAGENT_HOME/arrivo"
+for f in index.html pagina.css pagina.js; do install -m 644 "$QUI/pagina/$f" "$MEDAGENT_HOME/strumenti/pagina/$f"; done
 cp "$QUI"/compiti/*.md "$MEDAGENT_HOME/compiti/"
 
 passo "Fatto"
@@ -187,6 +191,7 @@ cat <<EOF
 MedAgent è installato in $MEDAGENT_HOME, con il modello $MODELLO_ID.
 
 Per usarlo:
+  $MEDAGENT_HOME/bin/medagent finestra         la finestra: i documenti salvati in $MEDAGENT_HOME/arrivo e le loro schede
   $MEDAGENT_HOME/bin/medagent                  chat con l'agente
   $MEDAGENT_HOME/bin/medagent referto FILE     analisi di un referto (PDF, Word, scansioni...)
   $MEDAGENT_HOME/bin/medagent estrai FILE      la scheda del documento, ricontrollata sul testo
