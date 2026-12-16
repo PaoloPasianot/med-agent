@@ -78,7 +78,8 @@ chiedi)
     avvia; prepara_goose
     goose_e_pulisci run --no-session -t "$*" ;;
 referto)
-    { [ $# -ge 1 ] && [ -f "$1" ]; } || { echo "Uso: medagent referto FILE"; exit 2; }
+    [ $# -ge 1 ] || { echo "Uso: medagent referto FILE"; exit 2; }
+    [ -f "$1" ] || { echo "File non trovato: $1"; exit 2; }
     testo="$("$MEDAGENT_HOME/strumenti/leggi" "$1")" || { printf '%s\n' "$testo"; exit 1; }
     avvia
     # Un compito fisso: una chiamata diretta al modello, senza agente (vedi chiedi).
