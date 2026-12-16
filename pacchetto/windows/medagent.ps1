@@ -1,5 +1,5 @@
 ﻿# medagent: avvia il modello locale (Colibri) e goose con il profilo MedAgent. Windows.
-# Lo lancia medagent.cmd (accanto a questo file), che è quello che si scrive nel terminale.
+# Sta in strumenti, fuori dal PATH; lo lancia bin\medagent.cmd, che è quello che si scrive nel terminale.
 $ErrorActionPreference = 'Stop'
 $MedHome = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $conf = [System.IO.File]::ReadAllText((Join-Path $MedHome 'medagent.json')) | ConvertFrom-Json
@@ -93,8 +93,10 @@ switch ($comando) {
     }
     'referto' {
         if ($resto.Count -lt 1) { Write-Host 'Uso: medagent referto FILE'; exit 2 }
-        if (-not (Test-Path -LiteralPath $resto[0] -PathType Leaf)) { Write-Host "File non trovato: $($resto[0])"; exit 2 }
-        $file = (Resolve-Path -LiteralPath $resto[0]).Path
+        # %USERPROFILE% e simili anche da PowerShell, dove non si espandono da soli
+        $percorso = [Environment]::ExpandEnvironmentVariables($resto[0])
+        if (-not (Test-Path -LiteralPath $percorso -PathType Leaf)) { Write-Host "File non trovato: $percorso"; exit 2 }
+        $file = (Resolve-Path -LiteralPath $percorso).Path
         Avvia
         # Un compito fisso: una chiamata diretta al modello, senza agente (vedi chiedi); il testo
         # lo estrae chiedi stesso (leggi.py), senza passare dalle conversioni di PowerShell.

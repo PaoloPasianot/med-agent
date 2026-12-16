@@ -229,7 +229,10 @@ Copy-Item -Force (Join-Path $Pacchetto 'chiedi') (Join-Path $MedHome 'strumenti\
 Copy-Item -Force (Join-Path $Pacchetto 'leggi.py') (Join-Path $MedHome 'strumenti\leggi.py')
 Copy-Item -Force (Join-Path $Qui 'leggi.cmd') (Join-Path $MedHome 'strumenti\leggi.cmd')
 Copy-Item -Force (Join-Path $Qui 'medagent.cmd') (Join-Path $MedHome 'bin\medagent.cmd')
-Copy-Item -Force (Join-Path $Qui 'medagent.ps1') (Join-Path $MedHome 'bin\medagent.ps1')
+# medagent.ps1 fuori dal PATH: in bin PowerShell lo preferirebbe a medagent.cmd, e la politica di
+# esecuzione predefinita lo bloccherebbe (medagent.cmd lo lancia con -ExecutionPolicy Bypass)
+Copy-Item -Force (Join-Path $Qui 'medagent.ps1') (Join-Path $MedHome 'strumenti\medagent.ps1')
+Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $MedHome 'bin\medagent.ps1')
 $conf = [ordered]@{ modello_id = $ModelloId; dir_modello = $DirModello; porta = $Porta; ctx = $Ctx; cap = $Cap; py = $Py }
 Scrivi-Testo (Join-Path $MedHome 'medagent.json') ($conf | ConvertTo-Json)
 

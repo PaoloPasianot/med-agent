@@ -75,8 +75,7 @@ Non servono programmi da installare prima: il motore arriva già compilato.
    - aggiunge `medagent` al PATH del tuo utente.
 4. Apri un **nuovo** terminale (PowerShell o Prompt dei comandi) e usa `medagent`, come
    sotto. Un referto sul desktop è, per esempio,
-   `medagent referto "%USERPROFILE%\Desktop\referto.pdf"` nel Prompt dei comandi, oppure
-   `medagent referto "$env:USERPROFILE\Desktop\referto.pdf"` in PowerShell.
+   `medagent referto "%USERPROFILE%\Desktop\referto.pdf"` (funziona in entrambi).
 
 Per il modello più grande: `INSTALLA.bat 26b` dal Prompt dei comandi, nella stessa cartella.
 
