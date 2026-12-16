@@ -174,6 +174,7 @@ install -m 755 "$QUI/medagent" "$MEDAGENT_HOME/bin/medagent"
 install -m 755 "$QUI/medagent-shell" "$MEDAGENT_HOME/bin/medagent-shell"
 install -m 755 "$QUI/leggi" "$MEDAGENT_HOME/strumenti/leggi"
 install -m 755 "$QUI/chiedi" "$MEDAGENT_HOME/strumenti/chiedi"
+install -m 644 "$QUI/leggi.py" "$MEDAGENT_HOME/strumenti/leggi.py"
 cp "$QUI"/compiti/*.md "$MEDAGENT_HOME/compiti/"
 
 passo "Fatto"

@@ -23,6 +23,7 @@ Per disinstallare basta cancellare `~/medagent`.
 - **RAM:** almeno 8 GB (il modello ne usa circa 4).
 - **Disco:** circa 7 GB liberi.
 - **Internet:** solo per l'installazione. Dopo, MedAgent lavora senza rete.
+- **Sistema:** Linux, macOS (Apple Silicon o Intel), Windows 10 o 11 a 64 bit.
 
 ## Installazione
 
@@ -55,25 +56,42 @@ Poi gli stessi `git clone` e `installa.sh` di Linux. Serve Python 3.10 o più re
 `libomp` il motore userebbe un solo core, quindi l'installatore si ferma e chiede di
 installarlo.
 
-### Windows (con WSL2)
+### Windows 10 e 11
 
-Il motore si compila su Linux, quindi su Windows si usa WSL2, il Linux integrato in
-Windows 10 e 11.
+Non servono programmi da installare prima: il motore arriva già compilato.
 
-1. Apri PowerShell come amministratore, lancia `wsl --install`, poi riavvia il PC.
-   Al riavvio si apre Ubuntu e chiede un nome utente e una password.
-2. WSL2 usa di default metà della RAM del PC. Con 8 GB conviene dargliene di più:
-   crea il file `C:\Users\<tuo nome>\.wslconfig` con queste due righe:
-   ```
-   [wsl2]
-   memory=6GB
-   ```
-   poi in PowerShell lancia `wsl --shutdown` e riapri Ubuntu.
-3. In Ubuntu segui i passi per Linux. Installa nella home di Linux, non in
-   `/mnt/c`: da lì il disco è molto più lento.
+1. Scarica il pacchetto:
+   [med-agent.zip](https://github.com/PaoloPasianot/med-agent/archive/refs/heads/claude/determined-ride-jnfe39.zip).
+   Poi tasto destro sul file, **Estrai tutto**.
+2. Nella cartella estratta apri `pacchetto\windows` e fai doppio clic su **`INSTALLA.bat`**.
+   Se Windows mostra un avviso di sicurezza ("Windows ha protetto il PC" oppure "Apri file"),
+   conferma di volerlo eseguire ("Ulteriori informazioni" e poi "Esegui comunque", oppure
+   "Esegui"): lo script non è firmato.
+3. L'installatore:
+   - cerca Python 3.10 o più recente e, se manca, propone di installarlo con winget, solo per il tuo utente;
+   - scarica Colibri, MedGemma 2 E4B (verificato con l'impronta SHA-256) e goose;
+   - sceglie il motore adatto al processore: con AVX2 è più veloce, senza va comunque;
+   - installa le librerie Visual C++ se mancano, chiedendo il permesso di amministratore;
+   - aggiunge `medagent` al PATH del tuo utente.
+4. Apri un **nuovo** terminale (PowerShell o Prompt dei comandi) e usa `medagent`, come
+   sotto. Un referto sul desktop è, per esempio,
+   `medagent referto "%USERPROFILE%\Desktop\referto.pdf"` nel Prompt dei comandi, oppure
+   `medagent referto "$env:USERPROFILE\Desktop\referto.pdf"` in PowerShell.
 
-I file di Windows si trovano sotto `/mnt/c`. Per esempio, un referto sul desktop è
-`/mnt/c/Users/<tuo nome>/Desktop/referto.pdf`.
+Per il modello più grande: `INSTALLA.bat 26b` dal Prompt dei comandi, nella stessa cartella.
+
+Cosa cambia rispetto a Linux e macOS:
+- **PDF:** si leggono con pypdf, installato nel Python di MedAgent, invece che con `pdftotext`.
+- **Comandi di goose:** passano da `cmd.exe`.
+- **Home separata di goose:** su Windows non si può dare a goose una home sua, quindi se sul PC
+  ci sono skill di altri agenti (`%USERPROFILE%\.claude\skills`, `%USERPROFILE%\.agents\skills`)
+  goose le legge e il prompt si allunga. Sul PC di un medico di solito non ci sono.
+
+I motori Windows in `pacchetto\windows\motore` si rigenerano da Linux con
+`pacchetto/windows/compila-motore.sh COMMIT`; le impronte sono in `SHA256SUMS`.
+
+In alternativa si può usare WSL2, il Linux integrato in Windows, con i passi per Linux:
+installa nella home di Linux, non in `/mnt/c`.
 
 ### Il modello più grande (facoltativo)
 

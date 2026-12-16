@@ -3,6 +3,7 @@
 compare man mano che arriva.
 
     leggi referto.pdf | chiedi --modello ID --compito compiti/referto.md [--sistema FILE]
+    chiedi --file referto.pdf --modello ID --compito compiti/referto.md   (Windows: leggi.py)
 
 Il compito è un testo con {{ testo }} dove va il documento. Una chiamata sola e
 senza strumenti: per un compito fisso è molto più rapido che passare dall'agente
@@ -10,7 +11,9 @@ senza strumenti: per un compito fisso è molto più rapido che passare dall'agen
 lungo prima di rispondere). Usa solo la libreria standard di Python.
 """
 import argparse
+import importlib.util
 import json
+import os
 import sys
 import time
 import urllib.request
@@ -24,9 +27,19 @@ def main():
     ap.add_argument("--porta", default="8000")
     ap.add_argument("--max-token", type=int, default=2048)
     ap.add_argument("--temperatura", type=float, default=0.2)
+    ap.add_argument("--file", help="il documento, letto con leggi.py accanto a chiedi (altrimenti stdin)")
     a = ap.parse_args()
 
-    testo = sys.stdin.read().strip()
+    if a.file:   # leggi.py accanto a questo file (python -I non mette la sua cartella nel path)
+        spec = importlib.util.spec_from_file_location("leggi", os.path.join(os.path.dirname(os.path.abspath(__file__)), "leggi.py"))
+        leggi = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(leggi)
+        try:
+            testo = leggi.testo_di(a.file).strip()
+        except RuntimeError as e:
+            sys.exit(f"Errore: {e}")
+    else:
+        testo = sys.stdin.read().strip()
     with open(a.compito, encoding="utf-8") as f:
         domanda = f.read().replace("{{ testo }}", testo)
     messaggi = []

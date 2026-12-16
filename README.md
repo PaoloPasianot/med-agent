@@ -11,7 +11,7 @@ già configurati, strumenti open source esistenti che i medici di solito non con
 
 Stato: **prima versione di prova**. MedGemma 2 gira su CPU nel nostro fork di Colibri
 ([PaoloPasianot/colibri-gemma](https://github.com/PaoloPasianot/colibri-gemma)) e goose lo usa. Per
-provarlo sul proprio PC: [docs/installazione.md](docs/installazione.md).
+provarlo sul proprio PC (Linux, macOS, Windows 10 e 11): [docs/installazione.md](docs/installazione.md).
 
 - [docs/ricerca-iniziale.md](docs/ricerca-iniziale.md): agenti, modelli, privacy, normativa
 - [docs/modelli-e-medgemma.md](docs/modelli-e-medgemma.md): profili di modello per compito e piano per MedGemma 2 su Colibri

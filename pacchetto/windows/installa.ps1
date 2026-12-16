@@ -1,0 +1,258 @@
+﻿# MedAgent: installazione di prova su Windows 10 e 11 (x64), senza WSL.
+#
+#   doppio clic su INSTALLA.bat             MedGemma 2 E4B (5,1 GB su disco, ~4 GB di RAM)
+#   INSTALLA.bat 26b                        MedGemma 2 26B-A4B (17 GB su disco; in RAM da 4,5 GB in su)
+#
+# Mette tutto in %USERPROFILE%\medagent (o in %MEDAGENT_HOME%): Python per Colibri, il
+# motore gemma4.exe (precompilato in pacchetto\windows\motore), il modello, goose con un
+# profilo suo, i compiti e il comando `medagent`. Rilanciarlo aggiorna; i download già
+# fatti e verificati non si ripetono. Compatibile con Windows PowerShell 5.1.
+param([string]$Modello = 'e4b')
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'   # con la barra Invoke-WebRequest è molto più lento
+
+$Qui = Split-Path -Parent $MyInvocation.MyCommand.Path   # pacchetto\windows
+$Pacchetto = Split-Path -Parent $Qui                     # pacchetto
+$MedHome = if ($env:MEDAGENT_HOME) { $env:MEDAGENT_HOME } else { Join-Path $env:USERPROFILE 'medagent' }
+$ColibriCommit = (Get-Content -Raw (Join-Path $Qui 'motore\COMMIT')).Trim()   # il commit dei motori
+$GooseVersione = 'v1.63.0'
+$Porta = if ($env:MEDAGENT_PORTA) { $env:MEDAGENT_PORTA } else { '8000' }
+$Ctx = '8192'
+
+switch ($Modello.ToLower()) {
+    'e4b' {
+        $ModelloId = 'medgemma-2-e4b'; $HfRepo = 'unsloth/medgemma-2-E4B-it-GGUF'
+        $Gguf = 'medgemma-2-E4B-it-UD-Q4_K_XL.gguf'
+        $Sha256 = 'a197e29718b3195847f858c85063a519758ecaf4a1e4ecf549843c05c2b4e551'; $Byte = 5126245600
+        $ServeGb = 6; $RamMinGb = 6; $Cap = ''
+    }
+    '26b' {
+        $ModelloId = 'medgemma-2-26b'; $HfRepo = 'unsloth/medgemma-2-26B-A4B-it-GGUF'
+        $Gguf = 'medgemma-2-26B-A4B-it-UD-Q4_K_XL.gguf'
+        $Sha256 = '9744ed7f62c5e371355a0ffebb990e23d21c2736faa0ee7a5affa9de50c63956'; $Byte = 17010980672
+        # 32 esperti per strato in RAM: circa 6 GB in tutto, il resto letto dal disco
+        $ServeGb = 18; $RamMinGb = 8; $Cap = if ($env:MEDAGENT_CAP) { $env:MEDAGENT_CAP } else { '32' }
+    }
+    default { Write-Host 'Uso: INSTALLA.bat [e4b|26b]'; exit 2 }
+}
+
+function Passo([string]$t) { Write-Host ''; Write-Host "==> $t" -ForegroundColor Cyan }
+function Errore([string]$t) { Write-Host ''; Write-Host "ERRORE: $t" -ForegroundColor Red; exit 1 }
+# File di testo in UTF-8 senza BOM (goose legge YAML e Markdown; un BOM li rovinerebbe)
+function Scrivi-Testo([string]$percorso, [string]$testo) {
+    [System.IO.File]::WriteAllText($percorso, $testo, (New-Object System.Text.UTF8Encoding $false))
+}
+function Leggi-Testo([string]$percorso) { [System.IO.File]::ReadAllText($percorso, [System.Text.Encoding]::UTF8) }
+function Scarica([string]$url, [string]$file) {
+    # curl.exe c'è da Windows 10 1803: riprende i download interrotti
+    $curl = Join-Path $env:SystemRoot 'System32\curl.exe'
+    if (Test-Path $curl) {
+        & $curl -L --fail --retry 5 --retry-delay 5 -C - -o $file $url
+        if ($LASTEXITCODE -ne 0) { Errore "download non riuscito: $url (curl $LASTEXITCODE)" }
+    } else {
+        Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $file
+    }
+}
+# Un comando esterno che non deve fallire, con l'output in un log
+function Esegui([string]$log, [string]$exe, [string[]]$argomenti) {
+    $vecchia = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    & $exe @argomenti *> $log
+    $codice = $LASTEXITCODE; $ErrorActionPreference = $vecchia
+    if ($codice -ne 0) { Get-Content $log -Tail 20 | Write-Host; Errore "$exe non riuscito (log: $log)" }
+}
+
+# ---------------------------------------------------------------- sistema
+Passo 'Controllo il sistema'
+if (-not [Environment]::Is64BitOperatingSystem) { Errore 'serve Windows a 64 bit' }
+$ProcArch = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
+if ($ProcArch -eq 'ARM64') {
+    Write-Host '  ATTENZIONE: processore ARM64. Il motore è per x64 e girerà in emulazione, molto più lento.' -ForegroundColor Yellow
+}
+$MemGb = [math]::Floor((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
+Write-Host "  RAM: $MemGb GB"
+if ($MemGb -lt $RamMinGb) {
+    Write-Host "  ATTENZIONE: con meno di $RamMinGb GB di RAM il modello $Modello sarà molto lento o non partirà." -ForegroundColor Yellow
+}
+foreach ($d in 'bin', 'strumenti', 'compiti', 'modelli', 'log', 'ricette', 'goose\config\skills') {
+    New-Item -ItemType Directory -Force -Path (Join-Path $MedHome $d) | Out-Null
+}
+$Disco = New-Object System.IO.DriveInfo ([System.IO.Path]::GetPathRoot($MedHome))
+$LiberiGb = [math]::Floor($Disco.AvailableFreeSpace / 1GB)
+Write-Host "  disco libero in ${MedHome}: $LiberiGb GB"
+$FileModello = Join-Path $MedHome "modelli\$Gguf"
+if (-not (Test-Path $FileModello) -and $LiberiGb -lt $ServeGb) { Errore "servono circa $ServeGb GB liberi per il modello $Modello" }
+
+# ---------------------------------------------------------------- Python
+Passo 'Cerco Python 3.10 o più recente'
+# Come START-HERE.bat di Colibri: il launcher py prima, poi python (che può essere l'alias del
+# Microsoft Store, che non è Python), poi le installazioni per utente.
+function Python-Va([string]$exe, [string[]]$pre) {
+    try {
+        & $exe @pre -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>$null | Out-Null
+        return $LASTEXITCODE -eq 0
+    } catch { return $false }
+}
+function Trova-Python {
+    if ((Get-Command py -ErrorAction SilentlyContinue) -and (Python-Va 'py' @('-3'))) {
+        return (& py -3 -c 'import sys; print(sys.executable)').Trim()
+    }
+    if ((Get-Command python -ErrorAction SilentlyContinue) -and (Python-Va 'python' @())) {
+        return (& python -c 'import sys; print(sys.executable)').Trim()
+    }
+    foreach ($v in '314', '313', '312', '311', '310') {
+        $p = Join-Path $env:LOCALAPPDATA "Programs\Python\Python$v\python.exe"
+        if ((Test-Path $p) -and (Python-Va $p @())) { return $p }
+    }
+    return $null
+}
+$PyBase = Trova-Python
+if (-not $PyBase) {
+    if (Get-Command winget -ErrorAction SilentlyContinue) {
+        $r = Read-Host '  Python non c''è. Lo installo ora con winget, solo per questo utente? [S/n]'
+        if ($r -eq '' -or $r -match '^[sSyY]') {
+            & winget install -e --id Python.Python.3.12 --scope user --accept-source-agreements --accept-package-agreements
+            $PyBase = Trova-Python
+        }
+    }
+    if (-not $PyBase) {
+        Errore 'installa Python 3.12 da https://www.python.org/downloads/ (spunta "Add python.exe to PATH"), poi rilancia INSTALLA.bat'
+    }
+}
+Write-Host "  Python: $PyBase"
+# Un Python tutto per MedAgent (venv), con pypdf per leggere i PDF
+$Venv = Join-Path $MedHome 'python'
+$Py = Join-Path $Venv 'Scripts\python.exe'
+if (-not (Test-Path $Py)) { Esegui (Join-Path $MedHome 'log\venv.log') $PyBase @('-m', 'venv', $Venv) }
+Esegui (Join-Path $MedHome 'log\pip.log') $Py @('-m', 'pip', 'install', '--disable-pip-version-check', '-q', '--upgrade', 'pypdf')
+
+# ---------------------------------------------------------------- Colibri
+Passo "Scarico Colibri con Gemma 4 (commit $($ColibriCommit.Substring(0, 8)))"
+$Colibri = Join-Path $MedHome 'colibri'
+# Un modello acceso tiene aperto gemma4.exe, che Windows non lascia sostituire: lo spengo
+$coliVecchio = Join-Path $Colibri 'c\coli'
+if ((Test-Path $coliVecchio) -and (Test-Path $Py)) {
+    $vecchia = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    & $Py $coliVecchio stop --port $Porta *> $null
+    $ErrorActionPreference = $vecchia
+}
+$FattoColibri = Join-Path $Colibri '.commit'
+if ((Test-Path $FattoColibri) -and ((Get-Content -Raw $FattoColibri).Trim() -eq $ColibriCommit)) {
+    Write-Host '  già presente'
+} else {
+    $tmp = Join-Path $env:TEMP "medagent-colibri-$PID"
+    New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+    $zip = Join-Path $tmp 'colibri.zip'
+    Scarica "https://codeload.github.com/PaoloPasianot/colibri-gemma/zip/$ColibriCommit" $zip
+    # solo la cartella c (motori, coli, gateway): 36 MB invece di 97, e percorsi corti
+    $radice = "colibri-gemma-$ColibriCommit"
+    $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
+    if (Test-Path $tar) { & $tar -xf $zip -C $tmp "$radice/c"; if ($LASTEXITCODE -ne 0) { Errore 'non riesco a estrarre Colibri' } }
+    else { Expand-Archive -Path $zip -DestinationPath $tmp -Force }
+    if (Test-Path $Colibri) { Remove-Item -Recurse -Force $Colibri }
+    New-Item -ItemType Directory -Force -Path $Colibri | Out-Null
+    Move-Item (Join-Path $tmp "$radice\c") (Join-Path $Colibri 'c')
+    Remove-Item -Recurse -Force $tmp
+    Set-Content -Path $FattoColibri -Value $ColibriCommit
+}
+
+# Il motore: la versione AVX2 se il processore la regge (senza un modello esce con 2, l'uso;
+# senza le istruzioni che le servono esce con 1 e lo dice), altrimenti quella base.
+Passo 'Scelgo il motore per questo processore'
+$Motore = Join-Path $Colibri 'c\gemma4.exe'
+$scelto = $null
+foreach ($v in 'avx2', 'base') {
+    Copy-Item -Force (Join-Path $Qui "motore\gemma4-$v.exe") $Motore
+    Unblock-File $Motore -ErrorAction SilentlyContinue
+    $p = Start-Process -FilePath $Motore -NoNewWindow -Wait -PassThru `
+        -RedirectStandardError (Join-Path $MedHome 'log\motore.log') -RedirectStandardOutput (Join-Path $MedHome 'log\motore-out.log')
+    if ($p.ExitCode -eq 2) { $scelto = $v; break }
+}
+if (-not $scelto) { Get-Content (Join-Path $MedHome 'log\motore.log') | Write-Host; Errore 'il motore non parte su questo processore' }
+Write-Host "  motore: $scelto"
+
+# ---------------------------------------------------------------- modello
+Passo "Scarico il modello $Gguf da Hugging Face"
+if ((Test-Path $FileModello) -and (Test-Path "$FileModello.ok")) {
+    Write-Host '  già scaricato e verificato'
+} else {
+    $parte = "$FileModello.part"
+    if (-not (Test-Path $parte) -or (Get-Item $parte).Length -lt $Byte) {
+        Scarica "https://huggingface.co/$HfRepo/resolve/main/$Gguf" $parte
+    }
+    Write-Host "  verifico l'impronta SHA-256..."
+    $calcolata = (Get-FileHash -Algorithm SHA256 -Path $parte).Hash.ToLower()
+    if ($calcolata -ne $Sha256) { Remove-Item -Force $parte; Errore "impronta diversa ($calcolata): file corrotto, rilancia l'installazione" }
+    Move-Item -Force $parte $FileModello
+    Set-Content -Path "$FileModello.ok" -Value $Sha256
+}
+$DirModello = Join-Path $MedHome "modelli\$ModelloId"
+Esegui (Join-Path $MedHome 'log\import.log') $Py @((Join-Path $Colibri 'c\coli'), 'import', '--out', $DirModello, $FileModello)
+Write-Host "  modello pronto: $DirModello"
+
+# ---------------------------------------------------------------- goose
+Passo "Scarico goose $GooseVersione"
+$Goose = Join-Path $MedHome 'bin\goose.exe'
+$versioneGoose = ''
+if (Test-Path $Goose) { try { $versioneGoose = (& $Goose --version 2>$null | Out-String) } catch { } }
+if ($versioneGoose -match [regex]::Escape($GooseVersione.TrimStart('v'))) {
+    Write-Host '  già presente'
+} else {
+    $tmp = Join-Path $env:TEMP "medagent-goose-$PID"
+    New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+    Scarica "https://github.com/aaif-goose/goose/releases/download/$GooseVersione/goose-x86_64-pc-windows-msvc.zip" (Join-Path $tmp 'goose.zip')
+    Expand-Archive -Path (Join-Path $tmp 'goose.zip') -DestinationPath $tmp -Force
+    Copy-Item -Force (Join-Path $tmp 'goose-package\goose.exe') $Goose
+    Unblock-File $Goose -ErrorAction SilentlyContinue
+    Remove-Item -Recurse -Force $tmp
+}
+# goose.exe vuole le librerie Visual C++ 2015-2022: su molti PC ci sono già
+$sys32 = Join-Path $env:SystemRoot 'System32'
+if (-not ((Test-Path "$sys32\vcruntime140_1.dll") -and (Test-Path "$sys32\msvcp140.dll"))) {
+    Write-Host '  mancano le librerie Visual C++ che servono a goose: le installo (Windows chiederà il permesso)'
+    $vc = Join-Path $env:TEMP 'vc_redist.x64.exe'
+    Scarica 'https://aka.ms/vs/17/release/vc_redist.x64.exe' $vc
+    $p = Start-Process -FilePath $vc -ArgumentList '/install', '/quiet', '/norestart' -Verb RunAs -Wait -PassThru
+    if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) { Errore "installazione di Visual C++ non riuscita (codice $($p.ExitCode))" }
+}
+
+Passo "Configuro goose (profilo separato in $MedHome\goose)"
+$config = (Leggi-Testo (Join-Path $Pacchetto 'goose\config.yaml')).Replace('@PORTA@', $Porta).Replace('@MODELLO_ID@', $ModelloId)
+Scrivi-Testo (Join-Path $MedHome 'goose\config\config.yaml') $config
+Scrivi-Testo (Join-Path $MedHome 'goose\sistema.md') (Leggi-Testo (Join-Path $Qui 'sistema.md'))
+# Sostituiscono le skill integrate di goose (ricerca web, documentazione di goose)
+$skills = Join-Path $MedHome 'goose\config\skills'
+Remove-Item -Recurse -Force $skills -ErrorAction SilentlyContinue
+Copy-Item -Recurse -Force (Join-Path $Pacchetto 'goose\skills') $skills
+Copy-Item -Force (Join-Path $Pacchetto 'ricette\*.yaml') (Join-Path $MedHome 'ricette')
+Copy-Item -Force (Join-Path $Pacchetto 'compiti\*.md') (Join-Path $MedHome 'compiti')
+Copy-Item -Force (Join-Path $Pacchetto 'chiedi') (Join-Path $MedHome 'strumenti\chiedi')
+Copy-Item -Force (Join-Path $Pacchetto 'leggi.py') (Join-Path $MedHome 'strumenti\leggi.py')
+Copy-Item -Force (Join-Path $Qui 'leggi.cmd') (Join-Path $MedHome 'strumenti\leggi.cmd')
+Copy-Item -Force (Join-Path $Qui 'medagent.cmd') (Join-Path $MedHome 'bin\medagent.cmd')
+Copy-Item -Force (Join-Path $Qui 'medagent.ps1') (Join-Path $MedHome 'bin\medagent.ps1')
+$conf = [ordered]@{ modello_id = $ModelloId; dir_modello = $DirModello; porta = $Porta; ctx = $Ctx; cap = $Cap; py = $Py }
+Scrivi-Testo (Join-Path $MedHome 'medagent.json') ($conf | ConvertTo-Json)
+
+# `medagent` da qualunque terminale: bin nel PATH dell'utente. Dal registro, senza espandere le
+# %VARIABILI% che il PATH già contiene; poi una variabile scritta con .NET avvisa le finestre nuove.
+$bin = Join-Path $MedHome 'bin'
+$chiave = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+$pathUtente = [string]$chiave.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+if (($pathUtente -split ';') -notcontains $bin) {
+    $chiave.SetValue('Path', (($pathUtente.TrimEnd(';') + ";$bin").TrimStart(';')), [Microsoft.Win32.RegistryValueKind]::ExpandString)
+    Write-Host "  aggiunto $bin al PATH dell'utente"
+}
+$chiave.Close()
+[Environment]::SetEnvironmentVariable('MEDAGENT_HOME', $MedHome, 'User')
+
+Passo 'Fatto'
+Write-Host @"
+
+MedAgent è installato in $MedHome, con il modello $ModelloId (motore $scelto).
+
+Apri un NUOVO terminale (PowerShell o Prompt dei comandi) e usa:
+  medagent                       chat con l'agente (/exit per uscire)
+  medagent referto FILE          analisi di un referto (.txt, .pdf, .docx, .odt)
+  medagent chiedi "DOMANDA"      apre la chat con questa domanda
+  medagent ferma                 spegne il modello e libera la RAM
+"@
