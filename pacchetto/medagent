@@ -7,6 +7,7 @@ MEDAGENT_HOME="${MEDAGENT_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
 . "$MEDAGENT_HOME/medagent.conf"
 COLI="$MEDAGENT_HOME/colibri/c/coli"
 PY="${PY:-python3}"   # da medagent.conf: un Python 3.10 o più recente
+export MEDAGENT_PY="$PY"   # lo usa strumenti/leggi, anche dalla shell di goose
 GOOSE="$MEDAGENT_HOME/bin/goose"
 URL="http://127.0.0.1:$PORTA"
 
@@ -92,6 +93,15 @@ referto)
     printf '%s\n' "$testo" | "$PY" -I "$MEDAGENT_HOME/strumenti/chiedi" --porta "$PORTA" \
         --modello "$MODELLO_ID" --sistema "$MEDAGENT_HOME/compiti/sistema.md" \
         --compito "$MEDAGENT_HOME/compiti/referto.md" ;;
+estrai)
+    [ $# -ge 1 ] || { echo "Uso: medagent estrai FILE [--json USCITA]"; exit 2; }
+    [ -f "$1" ] || { echo "File non trovato: $1"; exit 2; }
+    file="$1"; shift
+    avvia
+    # Come referto, una chiamata diretta al modello; poi ogni voce trascritta viene ricercata
+    # nel testo del documento, senza modello (vedi estrai e scheda.py).
+    "$PY" -I "$MEDAGENT_HOME/strumenti/estrai" "$file" --porta "$PORTA" --modello "$MODELLO_ID" \
+        --sistema "$MEDAGENT_HOME/compiti/scheda-sistema.md" --compito "$MEDAGENT_HOME/compiti/scheda.md" "$@" ;;
 ricetta)
     [ $# -ge 1 ] || { echo "Uso: medagent ricetta NOME [chiave=valore ...]"; ls "$MEDAGENT_HOME/ricette"; exit 2; }
     nome="$1"; shift
@@ -115,10 +125,13 @@ stato)
 Uso: medagent [comando]
   chat                 chat con l'agente (predefinito)
   chiedi "DOMANDA"     apre la chat con questa domanda (/exit per uscire)
-  referto FILE         analisi di un referto (.txt, .pdf, .docx, .odt)
+  referto FILE         analisi di un referto: valori fuori norma, criticità
+  estrai FILE          la scheda di un documento (paziente, esami, diagnosi, terapie),
+                       con ogni voce ricontrollata sul testo; --json FILE la salva
   ricetta NOME [k=v]   esegue una ricetta di $MEDAGENT_HOME/ricette
   pulisci              cancella lo storico delle chat di goose
   avvia | ferma | stato
+I documenti: .pdf (anche scansionati), .docx, .doc, .rtf, .odt, .txt, .html, immagini, .p7m.
 EOF
     ;;
 esac

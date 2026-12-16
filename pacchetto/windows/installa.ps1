@@ -244,9 +244,12 @@ Remove-Item -Recurse -Force $skills -ErrorAction SilentlyContinue
 Copy-Item -Recurse -Force (Join-Path $Pacchetto 'goose\skills') $skills
 Copy-Item -Force (Join-Path $Pacchetto 'ricette\*.yaml') (Join-Path $MedHome 'ricette')
 Copy-Item -Force (Join-Path $Pacchetto 'compiti\*.md') (Join-Path $MedHome 'compiti')
-Copy-Item -Force (Join-Path $Pacchetto 'chiedi') (Join-Path $MedHome 'strumenti\chiedi')
-Copy-Item -Force (Join-Path $Pacchetto 'leggi.py') (Join-Path $MedHome 'strumenti\leggi.py')
+foreach ($f in 'chiedi', 'estrai', 'leggi.py', 'scheda.py', 'modello.py') {
+    Copy-Item -Force (Join-Path $Pacchetto $f) (Join-Path $MedHome "strumenti\$f")
+}
 Copy-Item -Force (Join-Path $Qui 'leggi.cmd') (Join-Path $MedHome 'strumenti\leggi.cmd')
+# L'OCR di Windows per scansioni e foto, chiamato da leggi.py
+Copy-Item -Force (Join-Path $Qui 'ocr.ps1') (Join-Path $MedHome 'strumenti\ocr.ps1')
 Copy-Item -Force (Join-Path $Qui 'medagent.cmd') (Join-Path $MedHome 'bin\medagent.cmd')
 # medagent.ps1 fuori dal PATH: in bin PowerShell lo preferirebbe a medagent.cmd, e la politica di
 # esecuzione predefinita lo bloccherebbe (medagent.cmd lo lancia con -ExecutionPolicy Bypass)
@@ -274,7 +277,8 @@ MedAgent è installato in $MedHome, con il modello $ModelloId (motore $scelto).
 
 Apri un NUOVO terminale (PowerShell o Prompt dei comandi) e usa:
   medagent                       chat con l'agente (/exit per uscire)
-  medagent referto FILE          analisi di un referto (.txt, .pdf, .docx, .odt)
+  medagent referto FILE          analisi di un referto (PDF, Word, scansioni...)
+  medagent estrai FILE           la scheda del documento, ricontrollata sul testo
   medagent chiedi "DOMANDA"      apre la chat con questa domanda
   medagent ferma                 spegne il modello e libera la RAM
 "@

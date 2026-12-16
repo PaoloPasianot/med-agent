@@ -104,6 +104,19 @@ switch ($comando) {
             --sistema (Join-Path $MedHome 'compiti\sistema.md') --compito (Join-Path $MedHome 'compiti\referto.md')
         exit $LASTEXITCODE
     }
+    'estrai' {
+        if ($resto.Count -lt 1) { Write-Host 'Uso: medagent estrai FILE [--json USCITA]'; exit 2 }
+        $percorso = [Environment]::ExpandEnvironmentVariables($resto[0])
+        if (-not (Test-Path -LiteralPath $percorso -PathType Leaf)) { Write-Host "File non trovato: $percorso"; exit 2 }
+        $file = (Resolve-Path -LiteralPath $percorso).Path
+        $altri = @($resto | Select-Object -Skip 1)
+        Avvia
+        # Come referto, una chiamata diretta al modello; poi ogni voce trascritta viene ricercata nel
+        # testo del documento, senza modello (vedi estrai e scheda.py).
+        & $Py -I (Join-Path $Strumenti 'estrai') $file --porta $conf.porta --modello $conf.modello_id `
+            --sistema (Join-Path $MedHome 'compiti\scheda-sistema.md') --compito (Join-Path $MedHome 'compiti\scheda.md') @altri
+        exit $LASTEXITCODE
+    }
     'ricetta' {
         if ($resto.Count -lt 1) { Write-Host 'Uso: medagent ricetta NOME [chiave=valore ...]'; Get-ChildItem (Join-Path $MedHome 'ricette'); exit 2 }
         $argomenti = @('run', '--no-session', '--recipe', (Join-Path $MedHome "ricette\$($resto[0]).yaml"))
@@ -135,10 +148,13 @@ switch ($comando) {
 Uso: medagent [comando]
   chat                 chat con l'agente (predefinito; /exit per uscire)
   chiedi "DOMANDA"     apre la chat con questa domanda
-  referto FILE         analisi di un referto (.txt, .pdf, .docx, .odt)
+  referto FILE         analisi di un referto: valori fuori norma, criticità
+  estrai FILE          la scheda di un documento (paziente, esami, diagnosi, terapie),
+                       con ogni voce ricontrollata sul testo; --json FILE la salva
   ricetta NOME [k=v]   esegue una ricetta di $MedHome\ricette
   pulisci              cancella lo storico delle chat di goose
   avvia | ferma | stato
+I documenti: .pdf (anche scansionati), .docx, .doc, .rtf, .odt, .txt, .html, immagini, .p7m.
 "@
     }
 }

@@ -2,8 +2,8 @@
 """chiedi: un compito al modello locale, con il testo di un documento; la risposta
 compare man mano che arriva.
 
-    leggi referto.pdf | chiedi --modello ID --compito compiti/referto.md [--sistema FILE]
-    chiedi --file referto.pdf --modello ID --compito compiti/referto.md   (Windows: leggi.py)
+    chiedi --file referto.pdf --modello ID --compito compiti/referto.md [--sistema FILE]
+    leggi referto.pdf | chiedi --modello ID --compito compiti/referto.md
 
 Il compito è un testo con {{ testo }} dove va il documento. Una chiamata sola e
 senza strumenti: per un compito fisso è molto più rapido che passare dall'agente
@@ -12,11 +12,18 @@ lungo prima di rispondere). Usa solo la libreria standard di Python.
 """
 import argparse
 import importlib.util
-import json
 import os
 import sys
 import time
-import urllib.request
+
+
+def accanto(nome):
+    """Un modulo accanto a questo file (python -I non mette la sua cartella nel path)."""
+    percorso = os.path.join(os.path.dirname(os.path.abspath(__file__)), nome + ".py")
+    spec = importlib.util.spec_from_file_location(nome, percorso)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
 
 
 def main():
@@ -29,15 +36,20 @@ def main():
     ap.add_argument("--temperatura", type=float, default=0.2)
     ap.add_argument("--file", help="il documento, letto con leggi.py accanto a chiedi (altrimenti stdin)")
     a = ap.parse_args()
-
-    if a.file:   # leggi.py accanto a questo file (python -I non mette la sua cartella nel path)
-        spec = importlib.util.spec_from_file_location("leggi", os.path.join(os.path.dirname(os.path.abspath(__file__)), "leggi.py"))
-        leggi = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(leggi)
+    for flusso in (sys.stdout, sys.stderr):   # su Windows la console non è in UTF-8
         try:
-            testo = leggi.testo_di(a.file).strip()
+            flusso.reconfigure(encoding="utf-8")
+        except (AttributeError, ValueError):
+            pass
+
+    if a.file:
+        try:
+            documento = accanto("leggi").leggi_documento(a.file)
         except RuntimeError as e:
             sys.exit(f"Errore: {e}")
+        testo = documento.testo
+        for nota in documento.note:
+            print(f"Nota: {nota}", file=sys.stderr)
     else:
         testo = sys.stdin.read().strip()
     with open(a.compito, encoding="utf-8") as f:
@@ -47,35 +59,23 @@ def main():
         with open(a.sistema, encoding="utf-8") as f:
             messaggi.append({"role": "system", "content": f.read()})
     messaggi.append({"role": "user", "content": domanda})
-    corpo = json.dumps({"model": a.modello, "messages": messaggi, "stream": True,
-                        "max_tokens": a.max_token, "temperature": a.temperatura}).encode()
-    richiesta = urllib.request.Request(f"http://127.0.0.1:{a.porta}/v1/chat/completions", corpo,
-                                       {"Content-Type": "application/json"})
-    # Il modello è su questo PC: nessun proxy.
-    apri = urllib.request.build_opener(urllib.request.ProxyHandler({})).open
 
     print("Il modello sta leggendo il documento...", file=sys.stderr, flush=True)
-    inizio, ragiona, scritto, motivo = time.time(), False, False, None
-    with apri(richiesta, timeout=3600) as risposta:
-        for riga in risposta:
-            riga = riga.decode("utf-8", "replace").strip()
-            if not riga.startswith("data: ") or riga == "data: [DONE]":
-                continue
-            dati = json.loads(riga[6:])
-            if "error" in dati:
-                sys.exit(f"Errore dal modello: {dati['error']}")
-            for scelta in dati.get("choices", []):
-                delta = scelta.get("delta", {})
-                if delta.get("reasoning_content") and not ragiona:
-                    print("Il modello sta ragionando...", file=sys.stderr, flush=True)
-                    ragiona = True
-                if delta.get("content"):
-                    if not scritto:
-                        print(file=sys.stderr, flush=True)
-                        scritto = True
-                    sys.stdout.write(delta["content"])
-                    sys.stdout.flush()
-                motivo = scelta.get("finish_reason") or motivo
+    inizio, scritto = time.time(), []
+
+    def su_testo(pezzo):
+        if not scritto:
+            print(file=sys.stderr, flush=True)
+            scritto.append(True)
+        sys.stdout.write(pezzo)
+        sys.stdout.flush()
+
+    modello = accanto("modello")
+    try:
+        _, motivo, _ = modello.genera(a.porta, a.modello, messaggi, a.max_token, a.temperatura, su_testo,
+                                      lambda: print("Il modello sta ragionando...", file=sys.stderr, flush=True))
+    except modello.ErroreModello as e:
+        sys.exit(f"Errore: {e}")
     print()
     if motivo == "length":
         print("(risposta interrotta: raggiunto il limite di token)", file=sys.stderr)
@@ -87,5 +87,3 @@ if __name__ == "__main__":
         main()
     except KeyboardInterrupt:
         sys.exit(130)
-    except OSError as e:
-        sys.exit(f"Il modello non risponde ({e}). È acceso? Prova: medagent avvia")

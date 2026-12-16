@@ -53,12 +53,14 @@ Linux)
     GOOSE_PIATTAFORMA="$ARCH-unknown-linux-gnu"
     INSTALLA_PACCHETTI="sudo apt install git make gcc python3 curl bzip2 poppler-utils"
     INSTALLA_PYTHON="sudo apt install python3 (Ubuntu 22.04 o più recente)"
+    INSTALLA_OCR="sudo apt install tesseract-ocr tesseract-ocr-ita"
     MEM_GB=$(awk '/MemTotal/ {printf "%d", $2/1048576}' /proc/meminfo) ;;
 Darwin)
     case "$ARCH" in arm64) GOOSE_PIATTAFORMA="aarch64-apple-darwin" ;; x86_64) GOOSE_PIATTAFORMA="x86_64-apple-darwin" ;;
         *) errore "processore $ARCH non supportato" ;; esac
     INSTALLA_PACCHETTI="xcode-select --install; brew install libomp git python poppler"
     INSTALLA_PYTHON="brew install python"
+    INSTALLA_OCR="brew install tesseract tesseract-lang"
     MEM_GB=$(( $(sysctl -n hw.memsize) / 1073741824 )) ;;
 *)
     errore "sistema $SISTEMA non supportato. Su Windows usa WSL2 (vedi docs/installazione.md)." ;;
@@ -70,6 +72,7 @@ for p in git make python3 curl tar bzip2; do command -v "$p" >/dev/null || manca
 command -v cc >/dev/null || command -v gcc >/dev/null || command -v clang >/dev/null || manca="$manca compilatore-C"
 [ -z "$manca" ] || errore "mancano:$manca. Installa con: $INSTALLA_PACCHETTI"
 command -v pdftotext >/dev/null || echo "  (consigliato) pdftotext manca: senza, i referti PDF non si leggono. Installa poppler: $INSTALLA_PACCHETTI"
+command -v tesseract >/dev/null || echo "  (facoltativo) tesseract manca: senza, scansioni e foto non si leggono. Installa con: $INSTALLA_OCR"
 if command -v sha256sum >/dev/null; then SHA="sha256sum"; else SHA="shasum -a 256"; fi
 
 # Colibri vuole Python 3.10 o più recente. Su macOS il primo python3 del PATH è
@@ -174,7 +177,8 @@ install -m 755 "$QUI/medagent" "$MEDAGENT_HOME/bin/medagent"
 install -m 755 "$QUI/medagent-shell" "$MEDAGENT_HOME/bin/medagent-shell"
 install -m 755 "$QUI/leggi" "$MEDAGENT_HOME/strumenti/leggi"
 install -m 755 "$QUI/chiedi" "$MEDAGENT_HOME/strumenti/chiedi"
-install -m 644 "$QUI/leggi.py" "$MEDAGENT_HOME/strumenti/leggi.py"
+install -m 755 "$QUI/estrai" "$MEDAGENT_HOME/strumenti/estrai"
+for modulo in leggi.py scheda.py modello.py; do install -m 644 "$QUI/$modulo" "$MEDAGENT_HOME/strumenti/$modulo"; done
 cp "$QUI"/compiti/*.md "$MEDAGENT_HOME/compiti/"
 
 passo "Fatto"
@@ -184,7 +188,8 @@ MedAgent è installato in $MEDAGENT_HOME, con il modello $MODELLO_ID.
 
 Per usarlo:
   $MEDAGENT_HOME/bin/medagent                  chat con l'agente
-  $MEDAGENT_HOME/bin/medagent referto FILE     analisi di un referto (.txt, .pdf, .docx, .odt)
+  $MEDAGENT_HOME/bin/medagent referto FILE     analisi di un referto (PDF, Word, scansioni...)
+  $MEDAGENT_HOME/bin/medagent estrai FILE      la scheda del documento, ricontrollata sul testo
   $MEDAGENT_HOME/bin/medagent ferma            spegne il modello e libera la RAM
 
 Per scrivere solo "medagent", aggiungi questa riga a ~/.bashrc (o ~/.zshrc):
