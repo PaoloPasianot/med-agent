@@ -25,6 +25,11 @@ function Avvia {
     # Il server ascolta solo su 127.0.0.1: dall'esterno del PC non è raggiungibile.
     $argomenti = @($Coli, 'serve', '--model', $conf.dir_modello, '--ctx', $conf.ctx, '--port', $conf.porta, '--model-id', $conf.modello_id)
     if ($conf.cap) { $argomenti += @('--cap', $conf.cap) }
+    # Il motore salva qui lo stato già letto del prompt di sistema (istruzioni e strumenti, mai il
+    # testo dei messaggi), così una nuova sessione non lo rilegge: `medagent pulisci` lo cancella.
+    $cache = Join-Path $MedHome 'cache'
+    New-Item -ItemType Directory -Force -Path $cache | Out-Null
+    $env:GEMMA4_KV_DIR = $cache
     $p = Start-Process -FilePath $Py -ArgumentList (($argomenti | ForEach-Object { Q $_ }) -join ' ') `
         -WindowStyle Hidden -RedirectStandardOutput "$Log.out" -RedirectStandardError $Log -PassThru
     for ($i = 0; $i -lt 600; $i++) {
@@ -127,7 +132,8 @@ switch ($comando) {
     'pulisci' {
         Pulisci-Log
         Remove-Item -Recurse -Force -ErrorAction SilentlyContinue (Join-Path $MedHome 'goose\data\sessions')
-        Write-Host 'Cancellati lo storico delle chat e i log delle richieste di goose.'
+        Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $MedHome 'cache\*.g4kv*')
+        Write-Host 'Cancellati lo storico delle chat, i log delle richieste di goose e il prompt di sistema salvato.'
     }
     'stato' { if (Attivo) { Write-Host "Modello $($conf.modello_id) attivo su $Url" } else { Write-Host 'Modello spento' } }
     default {
@@ -137,7 +143,7 @@ Uso: medagent [comando]
   chiedi "DOMANDA"     apre la chat con questa domanda
   referto FILE         analisi di un referto (.txt, .pdf, .docx, .odt)
   ricetta NOME [k=v]   esegue una ricetta di $MedHome\ricette
-  pulisci              cancella lo storico delle chat di goose
+  pulisci              cancella lo storico delle chat e il prompt di sistema salvato
   avvia | ferma | stato
 "@
     }

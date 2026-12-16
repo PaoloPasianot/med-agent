@@ -121,7 +121,7 @@ Poi apri un nuovo terminale.
 | `medagent referto FILE` | analizza un referto (`.txt`, `.pdf`, `.docx`, `.odt`): valori fuori norma, criticità, cosa approfondire |
 | `medagent` | chat con l'agente goose: puoi chiedergli di leggere file e di lanciare comandi; prima di ogni comando chiede conferma; `/exit` per uscire |
 | `medagent chiedi "DOMANDA"` | apre la chat con questa domanda (per esempio `medagent chiedi "riassumi lettera.docx"`); `/exit` per uscire |
-| `medagent pulisci` | cancella lo storico delle chat di goose |
+| `medagent pulisci` | cancella lo storico delle chat di goose e il prompt di sistema salvato |
 | `medagent stato` | dice se il modello è acceso |
 | `medagent ferma` | spegne il modello e libera la RAM |
 
@@ -161,6 +161,13 @@ centinaio di token: `medagent` mostra questo ragionamento (in inglese, in grigio
 "Thinking:") mentre si forma. Per nasconderlo: `MEDAGENT_PENSIERO=no medagent`. Dalla
 seconda domanda in poi il modello riusa il prompt già letto.
 
+Le istruzioni e gli strumenti che goose manda all'inizio di ogni chat (circa 1.250
+token) il modello li legge una volta sola: lo stato che ne risulta viene salvato in
+`~/medagent/cache` e riletto alle sessioni successive, anche dopo `medagent ferma` o il
+riavvio del PC. Sul server di prova la prima risposta di una nuova sessione parte dopo
+3 secondi invece di 30. Ogni file pesa circa 83 MB con l'E4B e 470 MB con il 26B; ne
+restano al massimo quattro. Si rigenerano da soli quando il motore viene ricompilato.
+
 Il log del modello (`~/medagent/log/server.log`) ha una riga per ogni richiesta, con i
 token letti e generati e i tempi (nessun testo): è il dato che serve per capire dove va
 il tempo su un PC.
@@ -175,6 +182,10 @@ il tempo su un PC.
   documenti compreso. `medagent` cancella le richieste quando goose si chiude;
   `medagent pulisci` cancella anche lo storico delle chat. `medagent referto` non
   passa da goose e non salva niente.
+- Il motore salva in `~/medagent/cache` lo stato già letto del solo turno di sistema
+  (le istruzioni di MedAgent e la descrizione degli strumenti): il testo dei messaggi
+  e dei documenti non ci finisce mai, perché sta sempre nel turno dell'utente. I file
+  sono leggibili solo dal tuo utente, e `medagent pulisci` li cancella.
 - goose e i comandi che lancia passano da un proxy di rete inesistente, quindi non
   raggiungono internet. Questo blocca, per esempio, il catalogo dei modelli che
   goose scaricherebbe da `models.dev` e la sua skill di ricerca web. Funziona con i

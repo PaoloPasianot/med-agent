@@ -345,14 +345,30 @@ La velocità sul Mac va misurata: su x86 la stessa forma ha dimezzato il tempo d
 la scrittura. Per confrontare sullo stesso Mac c'è `GEMMA4_ROWS16=0` (il percorso di prima), e per
 provare a distribuire il lavoro in modo dinamico tra i due tipi di core `GQ_R16_DECODE=dynamic`.
 
+**Il turno di sistema salvato su disco (16 dicembre).** goose manda all'inizio di ogni conversazione le
+stesse istruzioni e la stessa descrizione degli strumenti: 1.243 token con il profilo MedAgent, la maggior
+parte dell'attesa prima della prima parola di una nuova sessione (27-32 s sul server di prova, 18 s sul
+Mac). Con `GEMMA4_KV_DIR` (il pacchetto lo imposta su `~/medagent/cache`) il motore salva una volta lo
+stato alla fine del turno di sistema: le righe K e V che ogni strato userà ancora, nei float32 calcolati
+dalla lettura. Lo rilegge quando un prompt successivo comincia con lo stesso turno e la memoria non lo
+contiene già, cioè dopo un riavvio del server o dopo una conversazione lunga. Si salva solo un turno
+aperto come `<|turn>system`, mai quello dell'utente, quindi il testo dei messaggi e dei documenti non
+finisce su disco. Il nome e l'intestazione del file contengono la versione del motore, i suoi kernel e
+i file del modello; un file che non corrisponde, o è troncato, viene cancellato e riscritto.
+
+Prova sulla richiesta vera di goose (1.366 token) con l'E4B, confrontando i byte generati (24 token,
+scelta greedy) con quelli di un motore a freddo: identici con il turno salvato, riletto in un motore
+nuovo, con un secondo prompt dopo di esso e con un file danneggiato. Il file pesa 83 MB e si scrive e si
+rilegge in 0,05 s; la richiesta legge 123 token in 2,8 s invece di 1.366 in 27-30 s. Per il 26B il
+file sarebbe di circa 470 MB.
+
 **Non ancora fatto (in ordine di priorità):**
 
 1. **Misure sul Mac dei kernel NEON**, e su un PC Windows da studio.
 2. **Il ragionamento in chat:** prima di ogni risposta o strumento il modello ragiona per 300-500 token
    (circa un minuto qui). Si vede mentre si forma, ma resta tempo.
-3. **Prompt di goose salvato su disco già letto**, per non rileggerlo a ogni avvio del server.
-4. Catalogo di `coli setup`, modello operativo veloce (Gemma 4 E2B, stesso motore), goose Desktop.
-5. Immagini (torre visiva di Gemma 4) e percorsi GPU.
+3. Catalogo di `coli setup`, modello operativo veloce (Gemma 4 E2B, stesso motore), goose Desktop.
+4. Immagini (torre visiva di Gemma 4) e percorsi GPU.
 
 ### Rischi specifici
 
