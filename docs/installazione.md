@@ -50,7 +50,10 @@ xcode-select --install
 brew install libomp git python poppler
 ```
 
-Poi gli stessi `git clone` e `installa.sh` di Linux.
+Poi gli stessi `git clone` e `installa.sh` di Linux. Serve Python 3.10 o più recente: il
+`python3` di Apple è il 3.9, ma l'installatore trova da solo quello di Homebrew. Senza
+`libomp` il motore userebbe un solo core, quindi l'installatore si ferma e chiede di
+installarlo.
 
 ### Windows (con WSL2)
 

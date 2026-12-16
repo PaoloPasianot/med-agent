@@ -6,6 +6,7 @@ MEDAGENT_HOME="${MEDAGENT_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
 # shellcheck source=/dev/null
 . "$MEDAGENT_HOME/medagent.conf"
 COLI="$MEDAGENT_HOME/colibri/c/coli"
+PY="${PY:-python3}"   # da medagent.conf: un Python 3.10 o più recente
 GOOSE="$MEDAGENT_HOME/bin/goose"
 URL="http://127.0.0.1:$PORTA"
 
@@ -16,7 +17,7 @@ avvia() {
     echo "Avvio il modello $MODELLO_ID (dopo l'accensione del PC la prima volta può volerci qualche minuto)..."
     # Il server ascolta solo su 127.0.0.1: dall'esterno del PC non è raggiungibile.
     cap=(); [ -n "${CAP:-}" ] && cap=(--cap "$CAP")
-    nohup "$COLI" serve --model "$DIR_MODELLO" --ctx "$CTX" --port "$PORTA" \
+    nohup "$PY" "$COLI" serve --model "$DIR_MODELLO" --ctx "$CTX" --port "$PORTA" \
         --model-id "$MODELLO_ID" ${cap[@]+"${cap[@]}"} >"$MEDAGENT_HOME/log/server.log" 2>&1 &
     pid=$!
     for _ in $(seq 1 600); do
@@ -81,7 +82,7 @@ referto)
     testo="$("$MEDAGENT_HOME/strumenti/leggi" "$1")" || { printf '%s\n' "$testo"; exit 1; }
     avvia
     # Un compito fisso: una chiamata diretta al modello, senza agente (vedi chiedi).
-    printf '%s\n' "$testo" | python3 -I "$MEDAGENT_HOME/strumenti/chiedi" --porta "$PORTA" \
+    printf '%s\n' "$testo" | "$PY" -I "$MEDAGENT_HOME/strumenti/chiedi" --porta "$PORTA" \
         --modello "$MODELLO_ID" --sistema "$MEDAGENT_HOME/compiti/sistema.md" \
         --compito "$MEDAGENT_HOME/compiti/referto.md" ;;
 ricetta)
@@ -95,7 +96,7 @@ ricetta)
 avvia)
     avvia ;;
 ferma)
-    "$COLI" stop --port "$PORTA" ;;
+    "$PY" "$COLI" stop --port "$PORTA" ;;
 pulisci)
     pulisci_log
     rm -rf "$MEDAGENT_HOME/goose/data/sessions"

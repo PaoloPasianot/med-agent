@@ -52,11 +52,13 @@ Linux)
     case "$ARCH" in x86_64|aarch64) ;; *) errore "processore $ARCH non supportato" ;; esac
     GOOSE_PIATTAFORMA="$ARCH-unknown-linux-gnu"
     INSTALLA_PACCHETTI="sudo apt install git make gcc python3 curl bzip2 poppler-utils"
+    INSTALLA_PYTHON="sudo apt install python3 (Ubuntu 22.04 o più recente)"
     MEM_GB=$(awk '/MemTotal/ {printf "%d", $2/1048576}' /proc/meminfo) ;;
 Darwin)
     case "$ARCH" in arm64) GOOSE_PIATTAFORMA="aarch64-apple-darwin" ;; x86_64) GOOSE_PIATTAFORMA="x86_64-apple-darwin" ;;
         *) errore "processore $ARCH non supportato" ;; esac
     INSTALLA_PACCHETTI="xcode-select --install; brew install libomp git python poppler"
+    INSTALLA_PYTHON="brew install python"
     MEM_GB=$(( $(sysctl -n hw.memsize) / 1073741824 )) ;;
 *)
     errore "sistema $SISTEMA non supportato. Su Windows usa WSL2 (vedi docs/installazione.md)." ;;
@@ -69,6 +71,27 @@ command -v cc >/dev/null || command -v gcc >/dev/null || command -v clang >/dev/
 [ -z "$manca" ] || errore "mancano:$manca. Installa con: $INSTALLA_PACCHETTI"
 command -v pdftotext >/dev/null || echo "  (consigliato) pdftotext manca: senza, i referti PDF non si leggono. Installa poppler: $INSTALLA_PACCHETTI"
 if command -v sha256sum >/dev/null; then SHA="sha256sum"; else SHA="shasum -a 256"; fi
+
+# Colibri vuole Python 3.10 o più recente. Su macOS il primo python3 del PATH è
+# spesso il 3.9 di Apple, anche con quello di Homebrew installato: cerca il primo adatto.
+trova_python() {
+    for p in python3 python3.14 python3.13 python3.12 python3.11 python3.10 \
+             /opt/homebrew/bin/python3 /usr/local/bin/python3; do
+        if command -v "$p" >/dev/null 2>&1 \
+           && "$p" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null; then
+            command -v "$p"; return 0
+        fi
+    done
+    return 1
+}
+PY="$(trova_python)" || errore "serve Python 3.10 o più recente (python3 qui è $(python3 --version 2>&1)). Installa con: $INSTALLA_PYTHON"
+echo "  Python: $PY ($("$PY" --version 2>&1))"
+
+if [ "$SISTEMA" = Darwin ] && [ ! -f "$(brew --prefix libomp 2>/dev/null)/include/omp.h" ] \
+   && [ ! -f /opt/homebrew/opt/libomp/include/omp.h ] && [ ! -f /usr/local/opt/libomp/include/omp.h ] \
+   && [ ! -f /opt/local/include/libomp/omp.h ]; then
+    errore "manca libomp: senza, il motore usa un solo core ed è lentissimo. Installa con: brew install libomp"
+fi
 
 echo "  RAM: $MEM_GB GB"
 [ "$MEM_GB" -ge "$RAM_MIN_GB" ] || echo "  ATTENZIONE: con meno di $RAM_MIN_GB GB di RAM il modello $SCELTA sarà molto lento o non partirà."
@@ -88,8 +111,12 @@ if [ -d "$COLIBRI/.git" ]; then
 else
     git clone -q --depth 1 --branch "$COLIBRI_RAMO" "$COLIBRI_URL" "$COLIBRI"
 fi
+rm -f "$COLIBRI/c/gemma4"   # sempre ricompilato: così vale l'OpenMP installato adesso
 make -C "$COLIBRI/c" -s gemma4 >"$MEDAGENT_HOME/log/compilazione.log" 2>&1 \
     || { tail -20 "$MEDAGENT_HOME/log/compilazione.log"; errore "compilazione fallita (log: $MEDAGENT_HOME/log/compilazione.log)"; }
+if grep -q 'libomp not found\|single-threaded' "$MEDAGENT_HOME/log/compilazione.log"; then
+    echo "  ATTENZIONE: compilato senza OpenMP, cioè su un solo core: sarà molto lento (brew install libomp, poi rilancia)."
+fi
 echo "  motore pronto: $COLIBRI/c/gemma4"
 
 # ---------------------------------------------------------------- modello
@@ -110,7 +137,7 @@ else
     mv "$FILE.part" "$FILE"; touch "$FILE.ok"
 fi
 DIR_MODELLO="$MEDAGENT_HOME/modelli/$MODELLO_ID"
-"$COLIBRI/c/coli" import --out "$DIR_MODELLO" "$FILE" >"$MEDAGENT_HOME/log/import.log" 2>&1 \
+"$PY" "$COLIBRI/c/coli" import --out "$DIR_MODELLO" "$FILE" >"$MEDAGENT_HOME/log/import.log" 2>&1 \
     || { tail -20 "$MEDAGENT_HOME/log/import.log"; errore "import del modello fallito"; }
 echo "  modello pronto: $DIR_MODELLO"
 
@@ -141,6 +168,7 @@ DIR_MODELLO="$DIR_MODELLO"
 PORTA="$PORTA"
 CTX="$CTX"
 CAP="$CAP"
+PY="$PY"
 EOF
 install -m 755 "$QUI/medagent" "$MEDAGENT_HOME/bin/medagent"
 install -m 755 "$QUI/medagent-shell" "$MEDAGENT_HOME/bin/medagent-shell"
