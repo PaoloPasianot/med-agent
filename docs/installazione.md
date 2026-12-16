@@ -123,7 +123,7 @@ ragionamento del modello (in inglese), lancialo con `GOOSE_CLI_SHOW_THINKING=1 m
 
 ## Quanto è lento
 
-Misurato su un server cloud a 4 core senza GPU, con l'E4B:
+Misurato su un server cloud a 4 core senza GPU (con l'E4B, dove non è detto altro):
 
 - il modello legge circa **20 token al secondo** e scrive circa **3,5 token al secondo**;
 - `medagent referto` su un referto di una pagina: circa 30 secondi per leggerlo, poi la
