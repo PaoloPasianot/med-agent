@@ -299,7 +299,9 @@ Cosa abbiamo imparato provando goose con il modello piccolo:
   più). `medagent referto` quindi estrae il testo del referto e chiama il modello direttamente, senza
   goose: prompt di circa 700 token, risposta diretta di circa 600, **3 minuti** in tutto sul container
   per un referto PDF di una pagina. Con goose (una domanda che gli fa leggere il file con lo strumento
-  shell) la stessa analisi richiede circa 6 minuti.
+  shell) la stessa analisi richiede circa 6 minuti. Con il 26B-A4B (32 esperti per strato in RAM,
+  6,4 GB) `medagent referto` richiede 4 minuti; senza limite il motore prende quasi tutta la RAM libera,
+  quindi il pacchetto lo limita.
 - **Privacy:** goose scarica all'avvio il catalogo dei modelli da `models.dev` e ha una skill di ricerca
   web integrata; la chat nel browser di Colibri cerca su DuckDuckGo. Il pacchetto blocca la rete di goose
   con un proxy inesistente e non usa la chat nel browser.

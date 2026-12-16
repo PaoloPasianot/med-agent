@@ -27,14 +27,17 @@ e4b)
     GGUF="medgemma-2-E4B-it-UD-Q4_K_XL.gguf"
     SHA256="a197e29718b3195847f858c85063a519758ecaf4a1e4ecf549843c05c2b4e551"
     BYTE=5126245600
-    SERVE_GB=6; RAM_MIN_GB=6 ;;
+    SERVE_GB=6; RAM_MIN_GB=6; CAP="" ;;
 26b)
     MODELLO_ID="medgemma-2-26b"
     HF_REPO="unsloth/medgemma-2-26B-A4B-it-GGUF"
     GGUF="medgemma-2-26B-A4B-it-UD-Q4_K_XL.gguf"
     SHA256="9744ed7f62c5e371355a0ffebb990e23d21c2736faa0ee7a5affa9de50c63956"
     BYTE=17010980672
-    SERVE_GB=18; RAM_MIN_GB=8 ;;
+    # 32 esperti per strato in RAM: circa 6 GB in tutto, il resto letto dal disco.
+    # Senza limite il motore prende quasi tutta la RAM libera (più veloce, ma
+    # lascia poco al resto del PC). MEDAGENT_CAP lo cambia.
+    SERVE_GB=18; RAM_MIN_GB=8; CAP="${MEDAGENT_CAP:-32}" ;;
 *)
     echo "Uso: $0 [e4b|26b]"; exit 2 ;;
 esac
@@ -137,6 +140,7 @@ MODELLO_ID="$MODELLO_ID"
 DIR_MODELLO="$DIR_MODELLO"
 PORTA="$PORTA"
 CTX="$CTX"
+CAP="$CAP"
 EOF
 install -m 755 "$QUI/medagent" "$MEDAGENT_HOME/bin/medagent"
 install -m 755 "$QUI/medagent-shell" "$MEDAGENT_HOME/bin/medagent-shell"

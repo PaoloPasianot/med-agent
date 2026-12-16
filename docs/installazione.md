@@ -79,11 +79,12 @@ I file di Windows si trovano sotto `/mnt/c`. Per esempio, un referto sul desktop
 ```
 
 Installa MedGemma 2 26B-A4B: 17 GB su disco. In RAM tiene solo una parte degli
-"esperti" del modello e legge gli altri dal disco quando servono, quindi parte da
-circa 4,5 GB e usa la RAM libera per andare più veloce (con 9 GB circa 3,3 token
-al secondo). Serve un SSD: da un disco meccanico è inutilizzabile. È più accurato
-ma più lento, e diventa il modello attivo. Rilanciando `installa.sh` senza
-argomenti si torna all'E4B (non viene riscaricato).
+"esperti" del modello (32 per strato su 128, circa 6 GB in tutto) e legge gli altri
+dal disco quando servono. Serve un SSD: da un disco meccanico è inutilizzabile. Con
+più RAM libera va più veloce: `MEDAGENT_CAP=64 ./med-agent/pacchetto/installa.sh 26b`
+ne tiene 64 (circa 9 GB). Nelle prove ha risposto meglio dell'E4B a una domanda sui
+farmaci da rivedere con un eGFR di 35, ma è più lento. Diventa il modello attivo;
+rilanciando `installa.sh` senza argomenti si torna all'E4B (non viene riscaricato).
 
 ## Uso
 
@@ -127,6 +128,7 @@ Misurato su un server cloud a 4 core senza GPU, con l'E4B:
 - il modello legge circa **20 token al secondo** e scrive circa **3,5 token al secondo**;
 - `medagent referto` su un referto di una pagina: circa 30 secondi per leggerlo, poi la
   risposta (circa 600 token) scorre a schermo in 3 minuti;
+- con il 26B (32 esperti per strato, 6,4 GB di RAM) lo stesso referto richiede 4 minuti;
 - in chat con goose ogni risposta parte da un prompt di circa 1.400 token (le istruzioni
   e gli strumenti di goose), più il ragionamento: **5-8 minuti** per una domanda che
   richiede di leggere un file. Dalla seconda domanda in poi il modello riusa il prompt

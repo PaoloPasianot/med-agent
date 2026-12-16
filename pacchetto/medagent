@@ -15,8 +15,9 @@ avvia() {
     attivo && return 0
     echo "Avvio il modello $MODELLO_ID (dopo l'accensione del PC la prima volta può volerci qualche minuto)..."
     # Il server ascolta solo su 127.0.0.1: dall'esterno del PC non è raggiungibile.
+    cap=(); [ -n "${CAP:-}" ] && cap=(--cap "$CAP")
     nohup "$COLI" serve --model "$DIR_MODELLO" --ctx "$CTX" --port "$PORTA" \
-        --model-id "$MODELLO_ID" >"$MEDAGENT_HOME/log/server.log" 2>&1 &
+        --model-id "$MODELLO_ID" ${cap[@]+"${cap[@]}"} >"$MEDAGENT_HOME/log/server.log" 2>&1 &
     pid=$!
     for _ in $(seq 1 600); do
         attivo && { echo "Modello pronto."; return 0; }
