@@ -55,15 +55,20 @@ jobs:
         run: dotnet build src/MedAgent.App/MedAgent.App.csproj -p:Platform=x64
       # Quello che nessun compilatore vede: la finestra aperta e usata attraverso l'accessibilità di
       # Windows. Le immagini della finestra si scaricano dalla pagina dell'esecuzione ("finestra").
-      - name: Apre l'applicazione e la usa
+      # La cartella che si scarica e si apre su un PC: l'applicazione con dentro .NET e Windows App
+      # SDK, senza niente da installare. La prova della finestra usa proprio questa.
+      - name: Pubblica l'applicazione
+        run: dotnet publish src/MedAgent.App/MedAgent.App.csproj -c Release -r win-x64 --self-contained -p:Platform=x64 -p:TreatWarningsAsErrors=false -o pubblicata
+      - name: Apre l'applicazione pubblicata e la usa
         shell: powershell
         run: |
-          $exe = Get-ChildItem -Recurse src/MedAgent.App/bin -Filter MedAgent.exe | Select-Object -First 1
-          powershell -NoProfile -File tests/windows/prova-finestra.ps1 -Exe $exe.FullName -OutDir finestra
+          powershell -NoProfile -File tests/windows/prova-finestra.ps1 -Exe (Resolve-Path pubblicata/MedAgent.exe).Path -OutDir finestra
           if ($LASTEXITCODE -ne 0) {
             Write-Host "::error title=Prova della finestra::lo script ha dato codice $LASTEXITCODE"
             exit 1
           }
+          $size = [int]((Get-ChildItem -Recurse pubblicata | Measure-Object Length -Sum).Sum / 1MB)
+          Write-Host "::notice title=Applicazione pubblicata::$((Get-ChildItem -Recurse pubblicata -File).Count) file, $size MB"
       - name: Immagini della finestra
         if: always()
         uses: actions/upload-artifact@v4
@@ -71,6 +76,12 @@ jobs:
           name: finestra
           path: finestra/
           if-no-files-found: warn
+      - name: Applicazione da scaricare
+        uses: actions/upload-artifact@v4
+        with:
+          name: MedAgent-windows-x64
+          path: pubblicata/
+          if-no-files-found: error
       - name: Compila le prove
         run: dotnet build MedAgent.Portabile.slnf
       - name: Prove
