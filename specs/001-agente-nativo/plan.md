@@ -70,6 +70,10 @@ Un solo processo: nessun server interno, nessuna porta aperta dall'agente.
 `ApprovalRequested`; l'interfaccia chiama `ResolveApprovalAsync(id, decisione)` e riceve il flusso
 che continua. La richiesta in sospeso fa parte della sessione salvata.
 
+**Testi.** I testi delle viste stanno nelle risorse (`.resw`). Quelli che la libreria passa al
+modello o mostra come avvisi stanno in una classe sola, `Diagnostics/Texts.cs`: il prodotto ha una
+sola lingua, e sono testi che anche le prove confrontano.
+
 **Catena del client.** `LocalChatClient` → ritenta (prima del primo token) → `FunctionInvokingChatClient`
 (aggiunto da `ChatClientAgent`, con il limite di iterazioni e gli strumenti in sequenza) →
 `ToolApprovalAgent` con una regola di approvazione automatica: `PermissionPolicy.IsAutoApproved`.
@@ -93,8 +97,9 @@ src/MedAgent.Core/
 src/MedAgent.Presentation/        ViewModels/  Services/
 src/MedAgent.Cli/
 src/MedAgent.App/                 Views/  Strings/it-IT/  Assets/
-tests/MedAgent.Core.Tests/
+tests/MedAgent.Core.Tests/        libreria e riga di comando
 tests/MedAgent.Presentation.Tests/
+tests/MedAgent.App.TypeCheck/     l'applicazione WinUI controllata senza compilatore XAML
 ```
 
 ## 5. Dati
@@ -130,9 +135,9 @@ La trascrizione mostrata si ricava dallo stato: una sola copia dei dati.
 | [Agent Framework](https://learn.microsoft.com/agent-framework/): approvazione con `ToolApprovalRequestContent` | `ConversationService` | Prove |
 | [Linee guida per l'interazione persona-AI](https://learn.microsoft.com/ai/guidelines-human-ai-interaction/) | G1-G2 testo iniziale che dice cosa sa fare e che può sbagliare; G7-G8 *Stop* e *Rifiuta* sempre visibili; G9 *Riprova*; G11 schede degli strumenti e ragionamento; G17 impostazioni dei permessi | Revisione |
 | [Fluent Design per Windows](https://learn.microsoft.com/windows/apps/design/): `NavigationView`, Mica, barra del titolo estesa, risorse di tema, scala tipografica, spaziatura a multipli di 4 | `MainWindow.xaml`, stili in `App.xaml` | Revisione su Windows |
-| [Accessibilità](https://learn.microsoft.com/windows/apps/design/accessibility/accessibility): `AutomationProperties.Name`, ordine di tabulazione, tasti di scelta rapida, nessun colore fisso | Viste | Prova automatica sui file XAML; Accessibility Insights su Windows |
-| [MVVM Toolkit](https://learn.microsoft.com/dotnet/communitytoolkit/mvvm/), `x:Bind` | `MedAgent.Presentation` | Prova che ogni percorso `x:Bind` esiste nel ViewModel |
-| [Localizzazione](https://learn.microsoft.com/windows/apps/design/globalizing/globalizing-portal): `x:Uid` e `.resw` | `Strings/it-IT/Resources.resw` | Prova che ogni `x:Uid` ha una risorsa |
+| [Accessibilità](https://learn.microsoft.com/windows/apps/design/accessibility/accessibility): `AutomationProperties.Name`, ordine di tabulazione, tasti di scelta rapida, nessun colore fisso | Viste | `MedAgent.App.TypeCheck`; Accessibility Insights su Windows (da fare) |
+| [MVVM Toolkit](https://learn.microsoft.com/dotnet/communitytoolkit/mvvm/), `x:Bind` | `MedAgent.Presentation` | `MedAgent.App.TypeCheck`: ogni percorso `x:Bind` è compilato |
+| [Localizzazione](https://learn.microsoft.com/windows/apps/design/globalizing/globalizing-portal): `x:Uid` e `.resw` | `Strings/it-IT/Resources.resw` | `MedAgent.App.TypeCheck`: ogni `x:Uid` ha le sue voci e ogni voce è usata |
 | SDL: minimo privilegio, validazione degli ingressi, niente segreti | `LoopbackGuard`, `EnvironmentFilter`, percorsi risolti prima della conferma | Prove |
 
 ## 7. Come si prova, e cosa no
@@ -143,8 +148,9 @@ La trascrizione mostrata si ricava dallo stato: una sola copia dei dati.
 | Un turno intero con strumenti e conferme | Prove con il server finto | Linux |
 | `MedAgent.Presentation` | Prove dei ViewModel con servizi finti | Linux |
 | `MedAgent.Cli` | Avviata davvero contro il server finto | Linux |
-| Viste XAML | Prova statica: XML ben formato, percorsi `x:Bind` e `x:Uid` esistenti | Linux |
-| `MedAgent.App` compilata e avviata | **Non in questo ambiente**: il compilatore XAML richiede Windows | Windows, da fare |
+| Codice C# di `MedAgent.App` | Compilato contro gli assembly veri di Windows App SDK (`tests/MedAgent.App.TypeCheck`) | Linux |
+| Viste XAML | Dalle viste si genera codice C# che nomina ogni elemento, proprietà, evento, percorso `x:Bind` e risorsa `x:Uid`: se un nome non esiste, la compilazione fallisce. Controlla anche che ogni controllo abbia un nome per le tecnologie assistive | Linux |
+| `MedAgent.App` compilata dal compilatore XAML e avviata | **Non in questo ambiente**: il compilatore XAML richiede Windows. La compila il flusso di lavoro `agente-nativo.yml` su `windows-latest` | Windows, da fare |
 | DPAPI, `cmd /C`, chiusura dell'albero dei processi su Windows | **Non provato** | Windows, da fare |
 | Con MedGemma vero | **Non provato** | PC di prova, da fare |
 

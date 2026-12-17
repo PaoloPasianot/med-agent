@@ -32,7 +32,10 @@ public sealed partial class ToolToggleViewModel : ObservableObject
 }
 
 /// <summary>Una scelta salvata: "sempre" o "mai" per uno strumento.</summary>
-public sealed record PermissionRuleViewModel(string ToolName, string DisplayName, bool IsAlways);
+public sealed record PermissionRuleViewModel(string ToolName, string DisplayName, bool IsAlways)
+{
+    public bool IsNever => !IsAlways;
+}
 
 /// <summary>Le impostazioni (FR-104): modalità dei permessi, strumenti, regole salvate, modello.</summary>
 public sealed partial class SettingsViewModel : ObservableObject
@@ -70,7 +73,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     public partial bool AskAlways { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNoRules))]
     public partial bool HasRules { get; set; }
+
+    public bool HasNoRules => !HasRules;
 
     public string ModelId { get; }
 

@@ -66,7 +66,7 @@ prima di usare uno strumento il modello ragiona per 300-500 token.
 | Compattazione automatica all'80% con un riassunto scritto dal modello | `compaction/` | Adattata | Senza chiamare il modello: si tolgono prima i risultati degli strumenti più vecchi, poi i turni più vecchi (`ContextWindowCompactionStrategy`). Un riassunto costa minuti e arriverebbe quando il medico non l'ha chiesto | FR-041 |
 | Compattazione a richiesta (`/compact`) | `compaction/` | Adottata | `SummarizationCompactionStrategy`, una chiamata, su richiesta del medico | FR-042 |
 | "Contesto superato" dal server: compatta e riprova, al massimo 2 volte | `compaction/` | Adattata | Una volta sola | FR-043 |
-| I messaggi vecchi restano visibili all'utente e nascosti al modello | `compaction/layout.rs` | Rimandata | In questa versione la cronologia mostra ciò che il modello vede; lo dice un avviso | FR-041 |
+| I messaggi vecchi restano visibili all'utente e nascosti al modello | `compaction/layout.rs` | Adottata | `CompactionProvider` cambia solo ciò che va al modello: la conversazione salvata resta intera | FR-041 |
 | Output grande di uno strumento (oltre 200 000 caratteri) scritto in un file temporaneo mai cancellato | `large_response_handler.rs` | Adattata | Limite a 24 000 caratteri (testa e coda) e nessun file: un file temporaneo con dati del paziente che resta sul disco viola il principio I | FR-034 |
 | Riassunto delle coppie chiamata/risultato | `ops_tool_pair` | Scartata | Altre chiamate al modello | |
 | Contesto del turno (ora, cartella) in un messaggio a parte, saltato sotto i 32 000 token | `moim.rs` | Adattata | In coda al messaggio del medico, sempre: con 8192 token goose non lo manderebbe mai, e a un medico "oggi" serve | FR-014 |
@@ -200,5 +200,13 @@ poi `[DONE]`; gli errori come `{"error": {"message", "type", "param", "code"}}`,
 `code: "context_length_exceeded"`; quando il client chiude la connessione smette di generare.
 
 **Limite di questo ambiente:** il compilatore XAML di WinUI 3 gira solo su Windows (carica i
-metadati con un componente del runtime di Windows). Su Linux si compilano e si provano la libreria,
-i ViewModel e la riga di comando; il progetto WinUI no. Vedi [plan.md](plan.md) §7.
+metadati con un componente del runtime di Windows: provato qui con .NET, con Mono e con una
+libreria che sostituiva le chiamate a `kernel32`). Su Linux si compilano e si provano la libreria,
+i ViewModel e la riga di comando; dell'applicazione WinUI si compila il codice C# e si fanno
+controllare al compilatore i nomi usati dalle viste. Vedi [plan.md](plan.md) §7.
+
+Due cose scoperte provando Agent Framework, che il codice dà per buone e le prove fissano:
+una chiamata a uno strumento con `Exception` impostata viene eseguita lo stesso (per questo gli
+argomenti illeggibili sono fermati da un nostro passaggio prima dell'esecuzione); il limite di
+iterazioni lascia nella conversazione una chiamata senza risultato (per questo il client non manda
+al motore le chiamate orfane).

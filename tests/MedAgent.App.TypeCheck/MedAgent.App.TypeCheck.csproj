@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Il controllo dell'applicazione WinUI dove il compilatore XAML non c'è (Linux, macOS).
+
+    Il compilatore XAML di WinUI gira solo su Windows. Qui il codice C# dell'applicazione viene
+    compilato contro gli assembly veri di Windows App SDK, con al posto del codice generato dallo
+    XAML quello scritto da XamlStubs: i campi degli elementi con un nome, e una riga per ogni
+    elemento, proprietà, evento, percorso x:Bind e x:Uid delle viste, così che sia il compilatore
+    C# a dire se esistono. Non sostituisce la compilazione su Windows: non vede gli errori di
+    sintassi XAML che non sono nomi, né il comportamento a finestra aperta.
+
+        dotnet build tests/MedAgent.App.TypeCheck
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <OutputType>Library</OutputType>
+    <RootNamespace>MedAgent.App</RootNamespace>
+    <UseWinUI>true</UseWinUI>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <EnableDefaultPageItems>false</EnableDefaultPageItems>
+    <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
+    <EnableDefaultXamlItems>false</EnableDefaultXamlItems>
+    <!-- L'indice delle risorse lo scrive MakePri.exe, che esiste solo su Windows: qui non serve. -->
+    <AppxGeneratePriEnabled>false</AppxGeneratePriEnabled>
+    <AppDirectory>$(MSBuildProjectDirectory)/../../src/MedAgent.App</AppDirectory>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\MedAgent.Presentation\MedAgent.Presentation.csproj" />
+    <Compile Remove="XamlStubs\**" />
+    <Compile Include="$(AppDirectory)/**/*.cs" Exclude="$(AppDirectory)/obj/**;$(AppDirectory)/bin/**" LinkBase="App" />
+  </ItemGroup>
+  <Target Name="GenerateXamlStubs" BeforeTargets="CoreCompile">
+    <Exec Command="dotnet run --project &quot;$(MSBuildProjectDirectory)/XamlStubs/XamlStubs.csproj&quot; -- &quot;$(AppDirectory)&quot; &quot;$(MSBuildProjectDirectory)/$(IntermediateOutputPath)XamlStubs.g.cs&quot;" />
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)XamlStubs.g.cs" />
+    </ItemGroup>
+  </Target>
+</Project>

@@ -1,0 +1,26 @@
+using MedAgent.Presentation.ViewModels;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+
+namespace MedAgent.App.Views;
+
+/// <summary>Le impostazioni (FR-104).</summary>
+public sealed partial class SettingsView : UserControl
+{
+    private SettingsViewModel _viewModel = null!;
+
+    public SettingsView() => InitializeComponent();
+
+    public SettingsViewModel ViewModel
+    {
+        get => _viewModel;
+        set
+        {
+            _viewModel = value;
+            Bindings.Update();
+        }
+    }
+
+    private void OnForgetClick(object sender, RoutedEventArgs e) =>
+        ViewModel.ForgetCommand.Execute((sender as FrameworkElement)?.DataContext as PermissionRuleViewModel);
+}

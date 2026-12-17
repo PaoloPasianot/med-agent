@@ -1,52 +1,121 @@
 # Compiti: MedAgent nativo
 
-*Funzione 001. Segue [plan.md](plan.md). Ogni compito dice quali requisiti di [spec.md](spec.md)
-copre, dov'è il codice e quale prova lo esercita. Lo stato è aggiornato a ogni consegna:
-`[x]` fatto e provato, `[~]` scritto ma non provato dove deve girare, `[ ]` da fare.*
+*Funzione 001. Segue [plan.md](plan.md). Aggiornato il 17 dicembre 2026.*
+
+Ogni compito dice quali requisiti di [spec.md](spec.md) copre, dov'è il codice e quale prova lo
+esercita. Lo stato:
+
+- `[x]` fatto e provato qui (Linux);
+- `[~]` scritto, ma una parte non è provata dove deve girare: è scritto quale;
+- `[ ]` da fare.
+
+Le prove stanno in `tests/MedAgent.Core.Tests` (sigla **C**) e `tests/MedAgent.Presentation.Tests`
+(sigla **P**); il nome è quello del metodo.
 
 ## Fase 1. Fondamenta
 
-- [ ] **T01** Soluzione, regole di compilazione, versioni dei pacchetti, `.editorconfig`.
-- [ ] **T02** Configurazione e percorsi (FR-080). `Configuration/`.
-- [ ] **T03** Log senza contenuti, con pulizia a 14 giorni (FR-082). `Diagnostics/`.
+- [x] **T01** Soluzione, regole di compilazione, versioni dei pacchetti, stile.
+  `MedAgent.slnx`, `MedAgent.Portabile.slnf`, `Directory.Build.props`, `Directory.Packages.props`,
+  `.editorconfig`, `global.json`. La compilazione non ha avvisi, e un avviso è un errore.
+- [x] **T02** Configurazione e percorsi (FR-080). `Core/Configuration/`.
+  C: `Legge_la_configurazione_del_motore_di_Windows`, `Compone_le_fonti_nell_ordine_giusto`,
+  `Un_valore_sbagliato_e_nominato`, `I_file_rovinati_non_fermano_l_avvio`, `Salva_le_scelte_del_medico`.
+- [x] **T03** Log senza contenuti, cancellati dopo 14 giorni (FR-082). `Core/Diagnostics/`.
+  C: `I_log_non_contengono_la_conversazione`, `I_log_vecchi_sono_cancellati`.
 
 ## Fase 2. Il modello
 
-- [ ] **T04** `LoopbackGuard` (FR-001, FR-081).
-- [ ] **T05** `LocalChatClient`: streaming, ragionamento, strumenti, uso, errori, nuovi tentativi
-  (FR-002 … FR-006). `Models/`.
-- [ ] **T06** `ModelHost`: stato, avvio, arresto del motore (FR-083).
+- [x] **T04** Solo indirizzi di loopback, nessun proxy (FR-001, FR-081). `Core/Models/LoopbackGuard.cs`.
+  C: `Rifiuta_un_indirizzo_non_locale`, `Un_valore_sbagliato_e_nominato`.
+  *Il requisito FR-081 è garantito dal fatto che l'unico `HttpClient` nasce qui; il traffico non è
+  stato osservato con un analizzatore di rete (spec.md §8).*
+- [x] **T05** Il client del modello (FR-002 … FR-006). `Core/Models/LocalChatClient.cs`,
+  `OpenAIRequestWriter.cs`, `ThinkTagFilter.cs`, `ToolArgumentRepair.cs`.
+  C: `Separa_il_ragionamento_dalla_risposta`, `Scrive_la_richiesta_nel_formato_del_motore`,
+  `Ripara_gli_argomenti_degli_strumenti`, `Motore_spento_dopo_i_tentativi`,
+  `Riprova_solo_gli_errori_transitori`, `Errore_a_meta_risposta`, `Non_manda_chiamate_orfane`.
+- [~] **T06** Stato, avvio e arresto del motore (FR-083). `Core/Models/ModelHost.cs`.
+  C: `Stato_e_avvio_del_motore`. *Provati lo stato, l'avvio che fallisce e il caso senza comando;
+  l'avvio e l'arresto del motore vero no.*
 
 ## Fase 3. Strumenti e permessi
 
-- [ ] **T07** Limite dell'output e pulizia dei caratteri invisibili (FR-034, FR-036).
-- [ ] **T08** `read_document`, `list_directory`, `write_file`, `shell` (FR-030 … FR-033, FR-035).
-- [ ] **T09** Rischio dei comandi (FR-025).
-- [ ] **T10** `PermissionStore` e `PermissionPolicy` (FR-020 … FR-024).
+- [x] **T07** Limite dell'output, caratteri invisibili (FR-034, FR-036). `Core/Tools/ToolOutput.cs`.
+  C: `Limita_e_ripulisce_l_output`.
+- [~] **T08** I quattro strumenti (FR-030 … FR-033, FR-035). `Core/Tools/BuiltInTools.cs`,
+  `ShellRunner.cs`, `DocumentReader.cs`.
+  C: `Legge_documenti_ed_elenca_cartelle`, `Usa_il_lettore_configurato`, `Scrive_un_file`,
+  `Esegue_un_comando`, `Ferma_un_comando_con_i_suoi_figli`.
+  *`cmd /C`, il rifiuto dei comandi su più righe e la chiusura dei processi su Windows non sono
+  provati; il lettore vero (`leggi.py`) è stato sostituito nelle prove da uno finto.*
+- [x] **T09** Rischio dei comandi (FR-025). `Core/Tools/CommandRiskAnalyzer.cs`.
+  C: `Riconosce_i_comandi_rischiosi` (14 comandi), `Non_avvisa_sui_comandi_innocui` (6).
+- [x] **T10** Regole e scelte salvate (FR-020 … FR-024). `Core/Permissions/`.
+  C: `Salva_e_rilegge_le_regole`, `Un_file_rovinato_non_autorizza_niente`,
+  `Decide_chi_chiede_conferma`, `Consenti_sempre_ha_dei_limiti`.
 
 ## Fase 4. L'agente
 
-- [ ] **T11** `AgentFactory`, prompt di sistema, contesto del turno (FR-010, FR-011, FR-014).
-- [ ] **T12** `ConversationService`: eventi, conferme, annullamento, risposta vuota
-  (FR-012, FR-013, FR-022, FR-026).
-- [ ] **T13** Contesto: indicatore, compattazione, riassunto (FR-040 … FR-043).
-- [ ] **T14** `SessionStore` con cancellazione reale e protezione (FR-050 … FR-054).
+- [x] **T11** Agente, prompt di sistema, contesto del turno (FR-010, FR-011, FR-014).
+  `Core/Agents/AgentFactory.cs`, `SystemPromptBuilder.cs`, `ConversationFactory.cs`.
+  C: `Legge_un_documento_e_risponde`, `Si_ferma_al_limite_di_iterazioni`,
+  `Chiamate_sbagliate_non_rompono_la_conversazione`, `Identificatori_ripetuti_dal_motore`,
+  `Compone_il_prompt_di_sistema`, `Il_prompt_resta_corto` (NFR-2).
+- [x] **T12** Un turno: eventi, conferme, annullamento, risposta vuota (FR-012, FR-013, FR-022,
+  FR-026). `Core/Agents/ConversationService.cs`, `Transcript.cs`.
+  C: `Un_comando_aspetta_la_conferma`, `Un_rifiuto_torna_al_modello`,
+  `Consenti_sempre_vale_per_le_volte_dopo`, `Modalita_e_regola_mai`,
+  `Lo_stop_tiene_il_testo_parziale`, `Risposta_vuota_e_riprova`.
+- [x] **T13** Contesto (FR-040 … FR-043). `Core/Context/ContextCompaction.cs`.
+  C: `Il_contesto_si_compatta_senza_chiamare_il_modello`, `Riassume_su_richiesta`,
+  `Contesto_superato_e_errori_del_modello`.
+  *La compattazione usa la stima dei token di Agent Framework, non il tokenizzatore di Gemma.*
+- [~] **T14** Sessioni (FR-050 … FR-054). `Core/Sessions/`.
+  C: `Ritrova_e_riprende_le_conversazioni`, `La_cancellazione_toglie_il_contenuto_dal_disco`,
+  `I_dati_sono_riservati_all_utente`, `Una_conversazione_non_salvata_non_lascia_tracce`,
+  `Protegge_e_rilegge_il_contenuto`. *La cifratura DPAPI (FR-053) gira solo su Windows: non provata.*
 
 ## Fase 5. Ricette ed estensioni
 
-- [ ] **T15** Ricette: lettura, validazione, modelli, esecuzione (FR-060 … FR-065).
-- [ ] **T16** Estensioni MCP (FR-070 … FR-073).
+- [x] **T15** Ricette (FR-060 … FR-065). `Core/Recipes/`.
+  C: `Legge_la_ricetta_del_pacchetto`, `Sostituisce_variabili_e_filtri`,
+  `Rifiuta_le_ricette_sbagliate` (9 casi), `Segnala_i_campi_non_usati`, `Esegue_una_ricetta_con_un_file`.
+- [~] **T16** Estensioni MCP (FR-070 … FR-073). `Core/Extensions/ExtensionManager.cs`.
+  C: `Compone_il_nome_degli_strumenti`, `Collega_un_server_MCP_locale`,
+  `Usa_un_estensione_in_una_conversazione` (con un server MCP di prova in Python).
+  *Un'estensione che non parte è scritta nei log e non ferma l'agente, ma l'interfaccia non lo
+  mostra ancora (FR-073). Non provato con Windows-MCP.*
 
 ## Fase 6. Interfacce
 
-- [ ] **T17** Riga di comando (FR-090).
-- [ ] **T18** ViewModel (FR-101 … FR-105, FR-108).
-- [ ] **T19** Applicazione WinUI 3: finestra, viste, risorse (FR-100 … FR-108).
-- [ ] **T20** Prove statiche delle viste: `x:Bind`, `x:Uid`, nomi per l'accessibilità (FR-106, FR-107).
+- [~] **T17** Riga di comando (FR-090). `src/MedAgent.Cli/`.
+  C: `Chiedi_con_conferma_da_tastiera`, `Senza_risposta_non_parte_niente`,
+  `Chat_ed_elenco_delle_sessioni`, `Ricetta_dalla_riga_di_comando`, `Stato_e_modello_spento`.
+  L'eseguibile è stato anche avviato a mano contro un motore finto in un altro processo.
+  *Ctrl+C durante una risposta non è coperto da una prova automatica.*
+- [x] **T18** ViewModel (FR-101 … FR-105, FR-108). `src/MedAgent.Presentation/`.
+  P: `Chat_con_uno_strumento`, `Conferma_nella_chat`, `Stop_riprova_ed_errori`, `Trascina_un_file`,
+  `Cronologia`, `Ricette`, `Impostazioni`, `Stato_del_modello`.
+- [~] **T19** Applicazione WinUI 3 (FR-100 … FR-108). `src/MedAgent.App/`.
+  *Il codice C# compila contro gli assembly veri di Windows App SDK e i nomi usati dalle viste sono
+  verificati (T20). **Non è stata compilata dal compilatore XAML né avviata**: aspetto, navigazione
+  da tastiera, lettore di schermo e trascinamento dei file sono da provare su Windows.
+  Le risposte sono mostrate come testo semplice: il Markdown non è interpretato.*
+- [x] **T20** Controllo dell'applicazione senza compilatore XAML (FR-106, FR-107).
+  `tests/MedAgent.App.TypeCheck/`. 717 controlli; quattro errori messi apposta (percorso `x:Bind`,
+  proprietà, gestore di un evento, risorsa) sono stati trovati.
 
 ## Fase 7. Da fare su Windows e con il modello vero
 
 - [ ] **T21** Compilare e avviare `MedAgent.App` su Windows; correggere ciò che emerge.
-- [ ] **T22** Provare DPAPI, `cmd /C` e la chiusura dei processi su Windows.
-- [ ] **T23** Un giro completo con MedGemma 2: lettura di un documento, un comando con conferma.
+  Il flusso di lavoro `agente-nativo.yml` la compila su `windows-latest`.
+- [ ] **T22** Provare su Windows: `cmd /C`, chiusura dell'albero dei processi, DPAPI.
+- [ ] **T23** Un giro completo con MedGemma 2: lettura di un documento, un comando con conferma;
+  tempi a confronto con goose (NFR-1, spec.md §8).
 - [ ] **T24** Sostituire goose negli script di installazione (dopo T21–T23).
+
+## Rimandato, con il motivo in research.md
+
+Skill, ricerca nelle chat passate, elenco di cose da fare, modifica di file riga per riga, coda di
+messaggi, esportazione, estensioni via HTTP, pacchetto MSIX firmato, resa del Markdown
+nell'applicazione, lettore dei documenti in .NET.
