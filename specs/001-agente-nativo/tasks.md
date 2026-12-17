@@ -115,8 +115,11 @@ Le prove stanno in `tests/MedAgent.Core.Tests` (sigla **C**) e `tests/MedAgent.P
 ## Fase 7. Da fare su Windows e con il modello vero
 
 - [~] **T21** Compilare e avviare `MedAgent.App` su Windows; correggere ciò che emerge.
-  *Fatto nel flusso di lavoro: compila, si apre, e una prova la usa attraverso l'accessibilità.
-  Da fare a mano: guardarla e usarla.*
+  *Fatto nel flusso di lavoro: compila, si apre, e una prova la usa attraverso l'accessibilità;
+  la cartella provata si scarica come `MedAgent-windows-x64` (docs/agente-nativo.md).
+  Da fare a mano: guardarla e usarla.
+  Aperto: la cartella prodotta da `dotnet publish` (autonoma, Release) si chiude all'avvio; la
+  causa non è stata cercata. Va risolto prima di un'installazione vera.*
 - [~] **T22** Provare su Windows: `cmd /C`, chiusura dell'albero dei processi, DPAPI.
   *`cmd /C` e DPAPI passano nelle prove su Windows; la chiusura dell'albero dei processi e il
   rifiuto dei comandi su più righe no: le loro prove sono scritte per bash.*

@@ -29,6 +29,35 @@ Come ci si è arrivati, nell'ordine dello sviluppo guidato dalle specifiche:
 | `tests/MedAgent.Core.Tests`, `tests/MedAgent.Presentation.Tests` | 102 prove, con un motore finto che parla come quello vero | ovunque |
 | `tests/MedAgent.App.TypeCheck` | Il controllo dell'applicazione WinUI dove il compilatore XAML non c'è | Linux, macOS |
 
+## Provarlo su un PC Windows
+
+Non serve installare niente né compilare: il flusso di lavoro su GitHub produce a ogni modifica una
+cartella con l'applicazione dentro, la stessa che la prova della finestra ha appena aperto e usato.
+
+1. Su GitHub, nella scheda *Actions* del repository, apri l'ultima esecuzione riuscita di
+   *Agente nativo* (serve aver fatto l'accesso a GitHub).
+2. In fondo alla pagina, sotto *Artifacts*, scarica **MedAgent-windows-x64** (uno zip).
+   Lì accanto c'è anche *finestra*, con le immagini della finestra prese durante la prova.
+3. Estrai lo zip in una cartella, per esempio `C:\MedAgent-prova`.
+4. Doppio clic su `MedAgent.exe`. Il programma non è firmato: se Windows mostra "PC protetto da
+   Windows", scegli *Ulteriori informazioni* e poi *Esegui comunque*.
+
+Che cosa aspettarsi:
+
+- L'applicazione legge la cartella del pacchetto, `%USERPROFILE%\medagent`: se MedAgent è già
+  installato sa dov'è il modello e come avviarlo.
+- A modello spento compare la barra *Il modello è spento*. Con il pacchetto installato la barra ha
+  il pulsante *Avvia*; in alternativa `medagent avvia` dal terminale, e la barra sparisce da sé
+  in pochi secondi.
+- Nella cartella del pacchetto scrive `dati\sessioni.db`, `dati\permessi.json`,
+  `impostazioni.json` e `log\agente-*.log`. Non tocca goose né il resto.
+- Per toglierla basta cancellare la cartella estratta.
+
+È una compilazione di prova (non ottimizzata, non firmata, solo x64), e **con MedGemma vero non è
+mai stata provata**: è proprio la prova che manca.
+
+Chi ha l'SDK di .NET 10 può anche compilarla da sé, vedi sotto.
+
 ## L'aspetto: il design system di Microsoft
 
 L'applicazione usa **Fluent 2**, il design system di Windows 11 e delle applicazioni Microsoft 365
