@@ -61,6 +61,9 @@ public sealed partial class ChatView : UserControl
         }
     }
 
+    private void OnCopyClick(object sender, RoutedEventArgs e) =>
+        ViewModel.CopyCommand.Execute((sender as FrameworkElement)?.DataContext as ChatItemViewModel);
+
     private void OnDragOver(object sender, DragEventArgs e)
     {
         if (e.DataView.Contains(StandardDataFormats.StorageItems))

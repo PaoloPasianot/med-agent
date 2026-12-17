@@ -44,7 +44,9 @@ public partial class App : Application
         var services = new ServiceCollection();
         services.AddMedAgent(paths, options);
         services.AddSingleton<IDialogService>(dialogs);
-        services.AddSingleton(provider => new ChatViewModel(provider.GetRequiredService<IConversationFactory>()));
+        services.AddSingleton<IClipboardService, ClipboardService>();
+        services.AddSingleton(provider => new ChatViewModel(
+            provider.GetRequiredService<IConversationFactory>(), workingDirectory: null, dialogs, provider.GetRequiredService<IClipboardService>()));
         services.AddSingleton<HistoryViewModel>();
         services.AddSingleton<RecipesViewModel>();
         services.AddSingleton<SettingsViewModel>();

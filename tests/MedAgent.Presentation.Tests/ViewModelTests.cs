@@ -36,6 +36,25 @@ public sealed class ViewModelTests
         public Task<string?> PromptAsync(string title, string initialText) => Task.FromResult(PromptAnswer);
 
         public Task<string?> PickFileAsync() => Task.FromResult(FileAnswer);
+
+        public IReadOnlyList<string> FilesAnswer { get; set; } = [];
+
+        public string? SaveAnswer { get; set; }
+
+        public Task<IReadOnlyList<string>> PickFilesAsync() => Task.FromResult(FilesAnswer);
+
+        public Task<string?> PickSaveFileAsync(string suggestedName)
+        {
+            Asked.Add("salva:" + suggestedName);
+            return Task.FromResult(SaveAnswer);
+        }
+    }
+
+    private sealed class FakeClipboard : IClipboardService
+    {
+        public string? Text { get; private set; }
+
+        public void SetText(string text) => Text = text;
     }
 
     private sealed class Fixture : IAsyncDisposable
@@ -54,8 +73,8 @@ public sealed class ViewModelTests
             services.AddMedAgent(Paths, Options);
             services.AddSingleton<IChatClient>(_ => new LocalChatClient(Options.Model) { RetryDelay = TimeSpan.Zero });
             _services = services.BuildServiceProvider();
-            Chat = new ChatViewModel(Get<IConversationFactory>(), Work);
-            History = new HistoryViewModel(Get<ISessionStore>(), Dialogs);
+            Chat = new ChatViewModel(Get<IConversationFactory>(), Work, Dialogs, Clipboard);
+            History = new HistoryViewModel(Get<ISessionStore>(), Dialogs, Get<IConversationFactory>());
             Recipes = new RecipesViewModel(Get<RecipeCatalog>(), Dialogs);
             Settings = new SettingsViewModel(Options, Get<SettingsWriter>(), Get<PermissionStore>(), Paths);
             Main = new MainViewModel(Get<IModelHost>(), Chat, History, Recipes, Settings);
@@ -72,6 +91,8 @@ public sealed class ViewModelTests
         public FakeEngine Engine { get; } = new();
 
         public FakeDialogs Dialogs { get; } = new();
+
+        public FakeClipboard Clipboard { get; } = new();
 
         public ChatViewModel Chat { get; }
 
@@ -357,6 +378,77 @@ public sealed class ViewModelTests
         f.Settings.ForgetCommand.Execute(f.Settings.Rules[0]);
         Assert.HasCount(1, f.Settings.Rules);
         Assert.IsFalse(f.Get<PermissionStore>().IsAlwaysAllowed("write_file"));
+    }
+
+    [TestMethod]
+    [Description("FR-202 … FR-205: Allega mette i percorsi nel messaggio; Copia mette la risposta negli appunti; Rifai e Modifica sostituiscono l'ultima risposta e l'ultimo messaggio.")]
+    public async Task Allega_copia_rifai_modifica()
+    {
+        await using var f = new Fixture();
+        Assert.IsFalse(f.Chat.RegenerateCommand.CanExecute(null), "senza conversazione non c'è niente da rifare");
+        f.Dialogs.FilesAnswer = [@"C:\Referti\esami.pdf", @"C:\Referti\lettera di dimissione.pdf"];
+        f.Chat.InputText = "Confronta";
+        await f.Chat.AttachCommand.ExecuteAsync(null);
+        Assert.AreEqual("Confronta C:\\Referti\\esami.pdf \"C:\\Referti\\lettera di dimissione.pdf\"", f.Chat.InputText);
+
+        f.Engine.ReplyText("Prima **risposta**.").ReplyText("Risposta rifatta.").ReplyText("Risposta alla domanda corretta.");
+        f.Chat.InputText = "domanda con un erore";
+        await f.Chat.SendCommand.ExecuteAsync(null);
+        f.Chat.CopyCommand.Execute(f.Chat.Items[^1]);
+        Assert.AreEqual("Prima **risposta**.", f.Clipboard.Text, "si copia il testo com'è stato scritto");
+
+        Assert.IsTrue(f.Chat.RegenerateCommand.CanExecute(null));
+        await f.Chat.RegenerateCommand.ExecuteAsync(null);
+        Assert.AreEqual("User,Assistant", Kinds(f.Chat));
+        Assert.AreEqual("Risposta rifatta.", f.Chat.Items[1].Text);
+
+        f.Chat.EditLastCommand.Execute(null);
+        Assert.IsTrue(f.Chat.IsEditingLast);
+        Assert.AreEqual("domanda con un erore", f.Chat.InputText);
+        f.Chat.CancelEditCommand.Execute(null);
+        Assert.IsFalse(f.Chat.IsEditingLast);
+        Assert.AreEqual("", f.Chat.InputText);
+
+        f.Chat.EditLastCommand.Execute(null);
+        f.Chat.InputText = "domanda con un errore";
+        await f.Chat.SendCommand.ExecuteAsync(null);
+        Assert.AreEqual("User,Assistant", Kinds(f.Chat));
+        Assert.AreEqual("domanda con un errore", f.Chat.Items[0].Text);
+        Assert.AreEqual("Risposta alla domanda corretta.", f.Chat.Items[1].Text);
+        Assert.IsFalse(f.Chat.IsEditingLast);
+        Assert.AreEqual("domanda con un errore", f.Chat.Title);
+        Assert.IsFalse(f.Engine.Requests[^1].GetRawText().Contains("erore", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    [Description("FR-206, FR-207: la casella di ricerca filtra la cronologia mentre si scrive; Esporta salva la conversazione nel file scelto.")]
+    public async Task Cerca_ed_esporta()
+    {
+        await using var f = new Fixture();
+        f.Engine.ReplyText("La creatinina è 2,31 mg/dL.").ReplyText("La pressione è alta.");
+        f.Chat.InputText = "Esami di Bianchi";
+        await f.Chat.SendCommand.ExecuteAsync(null);
+        f.Chat.NewConversationCommand.Execute(null);
+        f.Chat.InputText = "Pressione di Rossi";
+        await f.Chat.SendCommand.ExecuteAsync(null);
+        await f.History.RefreshCommand.ExecuteAsync(null);
+        Assert.HasCount(2, f.History.Sessions);
+
+        f.History.SearchText = "creatinina";
+        for (var i = 0; i < 200 && f.History.Sessions.Count != 1; i++)
+        {
+            await Task.Delay(20);
+        }
+
+        Assert.AreEqual("Esami di Bianchi", f.History.Sessions.Single().Title);
+
+        var target = Path.Combine(f.Work, "esportata.md");
+        f.Dialogs.SaveAnswer = target;
+        await f.History.ExportCommand.ExecuteAsync(f.History.Sessions[0]);
+        CollectionAssert.Contains(f.Dialogs.Asked, "salva:Esami di Bianchi.md");
+        var saved = await File.ReadAllTextAsync(target);
+        StringAssert.Contains(saved, "# Esami di Bianchi");
+        StringAssert.Contains(saved, "La creatinina è 2,31 mg/dL.");
     }
 
     private sealed class FakeModelHost : IModelHost

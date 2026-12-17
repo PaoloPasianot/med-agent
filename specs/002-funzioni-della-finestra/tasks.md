@@ -4,10 +4,21 @@
 
 ## Blocco A. Le basi della chat
 
-- [ ] **T31** Markdown: lettore (Presentation) e resa in `RichTextBlock` (App). FR-201.
-- [ ] **T32** *Allega*. FR-202.
-- [ ] **T33** *Copia*, *Rifai*, *Modifica*. FR-203 … FR-205.
-- [ ] **T34** Ricerca nella cronologia ed esportazione. FR-206, FR-207.
+- [~] **T31** Markdown: lettore (Presentation) e resa in `RichTextBlock` (App). FR-201.
+  `Presentation/Markdown/MarkdownParser.cs`, `App/Services/Markdown.cs`.
+  P: `Legge_gli_stili_in_linea` (9 casi), `Legge_i_blocchi`, `Regge_il_testo_incompleto`.
+  *Il lettore è provato; la resa a schermo compila contro WinUI ma nessuno l'ha ancora vista:
+  una tabella è mostrata a colonne allineate con un carattere a larghezza fissa.*
+- [~] **T32** *Allega*. FR-202. P: `Allega_copia_rifai_modifica`.
+  *La finestra di scelta dei file di Windows non è provata.*
+- [x] **T33** *Copia*, *Rifai*, *Modifica*. FR-203 … FR-205.
+  `Core/Agents/ConversationService.cs` (`RegenerateAsync`, `EditLastAsync`).
+  C: `Rifai_sostituisce_l_ultima_risposta`, `Modifica_sostituisce_l_ultimo_messaggio`.
+  P: `Allega_copia_rifai_modifica`.
+- [~] **T34** Ricerca nella cronologia ed esportazione. FR-206, FR-207.
+  `Core/Sessions/SessionStore.cs` (`SearchAsync`), `Core/Agents/ConversationExporter.cs`.
+  C: `Cerca_nelle_conversazioni`, `Esporta_in_Markdown`. P: `Cerca_ed_esporta`.
+  *La finestra "Salva con nome" di Windows non è provata.*
 
 ## Blocco B. Il modello
 

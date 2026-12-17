@@ -99,7 +99,7 @@ try {
     Wait-For 'la finestra' { $app.MainWindowHandle -ne 0 } 60 | Out-Null
 
     # 1. All'avvio: navigazione, chat vuota, avviso del modello spento. I testi vengono dalle risorse.
-    foreach ($name in 'Chat', 'Cronologia', 'Ricette', 'Impostazioni', 'Nuova chat', 'Riassumi', 'Invia', 'Come posso aiutarti?', 'Il modello è spento') {
+    foreach ($name in 'Chat', 'Cronologia', 'Ricette', 'Impostazioni', 'Nuova chat', 'Riassumi', 'Rifai', 'Modifica', 'Allega', 'Invia', 'Come posso aiutarti?', 'Il modello è spento') {
         Wait-Name $name 60 | Out-Null
     }
     $tree = @(Get-Tree)
@@ -123,6 +123,8 @@ try {
     Open-Page { $_.Name -eq 'Cronologia' } 'Cronologia'
     Wait-Name 'Cancella tutto' | Out-Null
     Wait-Name 'Rinomina' | Out-Null          # la conversazione appena fatta è stata salvata
+    Wait-Name 'Esporta' | Out-Null
+    Wait-Name 'Cerca nelle conversazioni' | Out-Null
     Save-Shot '3-cronologia'
     Open-Page { $_.Name -eq 'Ricette' } 'Ricette'
     Wait-For 'la pagina delle ricette' { Get-Tree | Where-Object { $_.Name -like 'Nessuna ricetta*' } | Select-Object -First 1 } | Out-Null

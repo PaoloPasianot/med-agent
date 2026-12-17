@@ -14,6 +14,18 @@ public interface IDialogService
 
     /// <summary>Fa scegliere un file; <c>null</c> se il medico annulla.</summary>
     Task<string?> PickFileAsync();
+
+    /// <summary>Fa scegliere uno o più file (FR-202); nessuno se il medico annulla.</summary>
+    Task<IReadOnlyList<string>> PickFilesAsync();
+
+    /// <summary>Fa scegliere dove salvare un file Markdown (FR-207); <c>null</c> se il medico annulla.</summary>
+    Task<string?> PickSaveFileAsync(string suggestedName);
+}
+
+/// <summary>Gli appunti di Windows (FR-203).</summary>
+public interface IClipboardService
+{
+    void SetText(string text);
 }
 
 /// <summary>

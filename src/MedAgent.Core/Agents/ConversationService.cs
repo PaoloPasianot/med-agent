@@ -41,6 +41,12 @@ public interface IConversation
 
     /// <summary>Fa riassumere la conversazione al modello (FR-042).</summary>
     IAsyncEnumerable<AgentEvent> SummarizeAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Toglie l'ultima risposta e richiama il modello sulla stessa domanda (FR-204).</summary>
+    IAsyncEnumerable<AgentEvent> RegenerateAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Sostituisce l'ultimo messaggio del medico, e la sua risposta, con un testo nuovo (FR-205).</summary>
+    IAsyncEnumerable<AgentEvent> EditLastAsync(string text, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Quello che serve a una conversazione; lo prepara <see cref="ConversationFactory"/>.</summary>
@@ -128,6 +134,23 @@ public sealed class ConversationService : IConversation
     }
 
     public IAsyncEnumerable<AgentEvent> RetryAsync(CancellationToken cancellationToken = default) => RunAsync([], cancellationToken);
+
+    public IAsyncEnumerable<AgentEvent> RegenerateAsync(CancellationToken cancellationToken = default)
+    {
+        RemoveFromLastUserMessage(includingMessage: false);
+        return RunAsync([], cancellationToken);
+    }
+
+    public IAsyncEnumerable<AgentEvent> EditLastAsync(string text, CancellationToken cancellationToken = default)
+    {
+        if (RemoveFromLastUserMessage(includingMessage: true) == 0)
+        {
+            // Era il primo messaggio: il titolo si rifà dal testo nuovo.
+            _info = _info with { Title = "" };
+        }
+
+        return SendAsync(text, cancellationToken);
+    }
 
     public async IAsyncEnumerable<AgentEvent> SummarizeAsync([EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
@@ -327,6 +350,31 @@ public sealed class ConversationService : IConversation
             yield return new TurnCompleted(outcome);
             yield break;
         }
+    }
+
+    /// <summary>Toglie dalla conversazione quello che segue l'ultimo messaggio scritto dal medico (e, se
+    /// richiesto, anche quel messaggio). Restituisce quanti messaggi restano, o -1 se non c'era niente da togliere.</summary>
+    private int RemoveFromLastUserMessage(bool includingMessage)
+    {
+        _pending = null;
+        PendingApproval = null;
+        if (!_session.TryGetInMemoryChatHistory(out var history) || history is null)
+        {
+            return -1;
+        }
+
+        // Un messaggio del medico ha del testo da mostrare; le risposte alle conferme no.
+        var index = history.FindLastIndex(message => message.Role == ChatRole.User
+            && message.Contents.OfType<TextContent>().Any(text => !ToolMetadata.IsHidden(text) && text.Text.Length > 0));
+        if (index < 0)
+        {
+            return -1;
+        }
+
+        var keep = includingMessage ? index : index + 1;
+        history.RemoveRange(keep, history.Count - keep);
+        _session.SetInMemoryChatHistory(history);
+        return keep;
     }
 
     /// <summary>Le richieste a cui non serve il medico: argomenti illeggibili (FR-003) o strumento bloccato con "Mai" (FR-023).</summary>

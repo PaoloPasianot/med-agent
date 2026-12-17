@@ -2,6 +2,8 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using System.Text;
+using MedAgent.Core.Agents;
 using MedAgent.Core.Sessions;
 using MedAgent.Presentation.Services;
 
@@ -32,12 +34,19 @@ public sealed partial class HistoryViewModel : ObservableObject
 {
     private readonly ISessionStore _store;
     private readonly IDialogService _dialogs;
+    private readonly IConversationFactory _conversations;
+    private int _refreshes;
 
-    public HistoryViewModel(ISessionStore store, IDialogService dialogs)
+    public HistoryViewModel(ISessionStore store, IDialogService dialogs, IConversationFactory conversations)
     {
         _store = store;
         _dialogs = dialogs;
+        _conversations = conversations;
     }
+
+    /// <summary>Le parole da cercare nei titoli e nel testo delle conversazioni (FR-206).</summary>
+    [ObservableProperty]
+    public partial string SearchText { get; set; } = "";
 
     public ObservableCollection<SessionItemViewModel> Sessions { get; } = [];
 
@@ -50,7 +59,15 @@ public sealed partial class HistoryViewModel : ObservableObject
     [RelayCommand]
     private async Task RefreshAsync()
     {
-        var sessions = await Task.Run(() => _store.ListAsync());
+        // Se nel frattempo è partita un'altra ricerca, vale l'ultima.
+        var mine = ++_refreshes;
+        var query = SearchText;
+        var sessions = await Task.Run(() => _store.SearchAsync(query));
+        if (mine != _refreshes)
+        {
+            return;
+        }
+
         Sessions.Clear();
         foreach (var session in sessions)
         {
@@ -94,6 +111,31 @@ public sealed partial class HistoryViewModel : ObservableObject
         await Task.Run(() => _store.DeleteAsync(session.Id));
         Sessions.Remove(session);
         IsEmpty = Sessions.Count == 0;
+    }
+
+    /// <summary>Salva una conversazione in un file Markdown scelto dal medico (FR-207).</summary>
+    [RelayCommand]
+    private async Task ExportAsync(SessionItemViewModel? session)
+    {
+        if (session is null || await _dialogs.PickSaveFileAsync(FileName(session.Title)) is not { } path)
+        {
+            return;
+        }
+
+        var conversation = await Task.Run(() => _conversations.ResumeAsync(session.Id));
+        if (conversation is not null)
+        {
+            var markdown = ConversationExporter.ToMarkdown(conversation.Title, DateTimeOffset.Now, conversation.GetTranscript());
+            await File.WriteAllTextAsync(path, markdown, new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+        }
+    }
+
+    partial void OnSearchTextChanged(string value) => RefreshCommand.Execute(null);
+
+    private static string FileName(string title)
+    {
+        var name = string.Concat(title.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? ' ' : c)).Trim();
+        return (name.Length > 60 ? name[..60].Trim() : name.Length == 0 ? "conversazione" : name) + ".md";
     }
 
     [RelayCommand]

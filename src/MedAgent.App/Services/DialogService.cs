@@ -54,6 +54,29 @@ public sealed class DialogService : IDialogService
         return file?.Path;
     }
 
+    public async Task<IReadOnlyList<string>> PickFilesAsync()
+    {
+        var picker = new FileOpenPicker(Window().AppWindow.Id) { SuggestedStartLocation = PickerLocationId.DocumentsLibrary };
+        picker.FileTypeFilter.Add("*");
+        var files = await picker.PickMultipleFilesAsync();
+        return [.. files.Select(file => file.Path)];
+    }
+
+    public async Task<string?> PickSaveFileAsync(string suggestedName)
+    {
+        var picker = new FileSavePicker(Window().AppWindow.Id)
+        {
+            SuggestedStartLocation = PickerLocationId.DocumentsLibrary,
+            SuggestedFileName = Path.GetFileNameWithoutExtension(suggestedName),
+            DefaultFileExtension = ".md",
+        };
+        picker.FileTypeChoices.Add("Markdown", [".md"]);
+        var file = await picker.PickSaveFileAsync();
+        return file?.Path;
+    }
+
+    private Window Window() => _window ?? throw new InvalidOperationException("La finestra non è ancora stata collegata.");
+
     private XamlRoot Root() =>
         _window?.Content?.XamlRoot ?? throw new InvalidOperationException("La finestra non è ancora stata collegata.");
 }

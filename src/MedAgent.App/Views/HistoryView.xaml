@@ -7,6 +7,7 @@
     <Grid Padding="{StaticResource PagePadding}" RowSpacing="12">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -19,15 +20,22 @@
             <Button x:Uid="DeleteAllButton" Grid.Column="1" Command="{x:Bind ViewModel.DeleteAllCommand}" />
         </Grid>
 
+        <TextBox
+            x:Uid="SearchBox"
+            Grid.Row="1"
+            MaxWidth="480"
+            HorizontalAlignment="Left"
+            Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
         <TextBlock
             x:Uid="HistoryEmpty"
-            Grid.Row="1"
+            Grid.Row="2"
             Foreground="{ThemeResource TextFillColorSecondaryBrush}"
             Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}" />
 
         <ListView
             x:Uid="SessionList"
-            Grid.Row="1"
+            Grid.Row="2"
             IsItemClickEnabled="True"
             ItemClick="OnSessionClick"
             ItemsSource="{x:Bind ViewModel.Sessions}"
@@ -39,6 +47,7 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="{x:Bind Title, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
@@ -47,8 +56,9 @@
                                 Style="{StaticResource CaptionTextBlockStyle}"
                                 Text="{x:Bind Updated}" />
                         </StackPanel>
-                        <Button x:Uid="RenameButton" Grid.Column="1" Click="OnRenameClick" />
-                        <Button x:Uid="DeleteButton" Grid.Column="2" Click="OnDeleteClick" />
+                        <Button x:Uid="ExportButton" Grid.Column="1" Click="OnExportClick" />
+                        <Button x:Uid="RenameButton" Grid.Column="2" Click="OnRenameClick" />
+                        <Button x:Uid="DeleteButton" Grid.Column="3" Click="OnDeleteClick" />
                     </Grid>
                 </DataTemplate>
             </ListView.ItemTemplate>

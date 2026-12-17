@@ -28,9 +28,15 @@
         </DataTemplate>
 
         <DataTemplate x:Key="AssistantTemplate" x:DataType="vm:ChatItemViewModel">
-            <Border Margin="0,4,48,4" HorizontalAlignment="Left" Style="{StaticResource CardBorderStyle}">
-                <TextBlock IsTextSelectionEnabled="True" Text="{x:Bind Text, Mode=OneWay}" TextWrapping="Wrap" />
-            </Border>
+            <StackPanel Margin="0,4,48,4" HorizontalAlignment="Left" Spacing="4">
+                <Border Style="{StaticResource CardBorderStyle}">
+                    <RichTextBlock
+                        services:Markdown.Text="{x:Bind Text, Mode=OneWay}"
+                        IsTextSelectionEnabled="True"
+                        TextWrapping="Wrap" />
+                </Border>
+                <Button x:Uid="CopyButton" Click="OnCopyClick" />
+            </StackPanel>
         </DataTemplate>
 
         <DataTemplate x:Key="ReasoningTemplate" x:DataType="vm:ChatItemViewModel">
@@ -110,6 +116,8 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock
                 VerticalAlignment="Center"
@@ -128,8 +136,10 @@
                     ShowPaused="{x:Bind ViewModel.IsUsageWarning, Mode=OneWay}"
                     Value="{x:Bind ViewModel.UsagePercent, Mode=OneWay}" />
             </StackPanel>
-            <Button x:Uid="SummarizeButton" Grid.Column="2" Command="{x:Bind ViewModel.SummarizeCommand}" />
-            <Button x:Uid="NewChatButton" Grid.Column="3" Command="{x:Bind ViewModel.NewConversationCommand}">
+            <Button x:Uid="EditLastButton" Grid.Column="2" Command="{x:Bind ViewModel.EditLastCommand}" />
+            <Button x:Uid="RegenerateButton" Grid.Column="3" Command="{x:Bind ViewModel.RegenerateCommand}" />
+            <Button x:Uid="SummarizeButton" Grid.Column="4" Command="{x:Bind ViewModel.SummarizeCommand}" />
+            <Button x:Uid="NewChatButton" Grid.Column="5" Command="{x:Bind ViewModel.NewConversationCommand}">
                 <Button.KeyboardAccelerators>
                     <KeyboardAccelerator Key="N" Modifiers="Control" />
                 </Button.KeyboardAccelerators>
@@ -201,21 +211,44 @@
             </StackPanel>
         </Border>
 
-        <Grid Grid.Row="3" ColumnSpacing="8">
+        <Grid Grid.Row="3" ColumnSpacing="8" RowSpacing="8">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
+            <InfoBar
+                x:Uid="EditingBar"
+                Grid.ColumnSpan="3"
+                IsClosable="False"
+                IsOpen="{x:Bind ViewModel.IsEditingLast, Mode=OneWay}"
+                Severity="Informational">
+                <InfoBar.ActionButton>
+                    <Button x:Uid="CancelEditButton" Command="{x:Bind ViewModel.CancelEditCommand}" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+            <Button
+                x:Uid="AttachButton"
+                Grid.Row="1"
+                VerticalAlignment="Bottom"
+                Command="{x:Bind ViewModel.AttachCommand}" />
             <TextBox
                 x:Name="InputBox"
                 x:Uid="InputBox"
+                Grid.Row="1"
+                Grid.Column="1"
                 MaxHeight="160"
                 AcceptsReturn="True"
                 PreviewKeyDown="OnInputKeyDown"
                 Text="{x:Bind ViewModel.InputText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                 TextWrapping="Wrap" />
             <StackPanel
-                Grid.Column="1"
+                Grid.Row="1"
+                Grid.Column="2"
                 VerticalAlignment="Bottom"
                 Orientation="Horizontal"
                 Spacing="8">

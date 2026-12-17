@@ -13,14 +13,19 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
 {
     private readonly IConversationFactory _factory;
     private readonly string _workingDirectory;
+    private readonly IDialogService? _dialogs;
+    private readonly IClipboardService? _clipboard;
     private IConversation? _conversation;
     private CancellationTokenSource? _turn;
     private ChatItemViewModel? _answer;
     private ChatItemViewModel? _reasoning;
 
-    public ChatViewModel(IConversationFactory factory, string? workingDirectory = null)
+    public ChatViewModel(
+        IConversationFactory factory, string? workingDirectory = null, IDialogService? dialogs = null, IClipboardService? clipboard = null)
     {
         _factory = factory;
+        _dialogs = dialogs;
+        _clipboard = clipboard;
         _workingDirectory = workingDirectory ?? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
     }
 
@@ -32,13 +37,19 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SendCommand), nameof(StopCommand), nameof(NewConversationCommand), nameof(RetryCommand), nameof(SummarizeCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RegenerateCommand), nameof(EditLastCommand), nameof(AttachCommand))]
     [NotifyCanExecuteChangedFor(nameof(AllowOnceCommand), nameof(AlwaysAllowCommand), nameof(DenyCommand))]
     public partial bool IsBusy { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPendingApproval))]
     [NotifyCanExecuteChangedFor(nameof(SendCommand), nameof(AllowOnceCommand), nameof(AlwaysAllowCommand), nameof(DenyCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RegenerateCommand), nameof(EditLastCommand))]
     public partial ApprovalViewModel? PendingApproval { get; set; }
+
+    /// <summary>Il medico sta riscrivendo il suo ultimo messaggio: all'invio lo sostituisce (FR-205).</summary>
+    [ObservableProperty]
+    public partial bool IsEditingLast { get; set; }
 
     /// <summary>Il modello non ha risposto: si può riprovare (FR-013).</summary>
     [ObservableProperty]
@@ -121,9 +132,90 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         var text = InputText.Trim();
         InputText = "";
         var conversation = _conversation ??= await Task.Run(() => _factory.CreateAsync(new ConversationRequest(_workingDirectory)));
+        var replacing = IsEditingLast;
+        IsEditingLast = false;
+        if (replacing)
+        {
+            RemoveFromLastUserItem(includingItem: true);
+        }
+
         Items.Add(new ChatItemViewModel(ChatItemKind.User, text));
         OnPropertyChanged(nameof(IsEmpty));
-        await RunAsync(token => conversation.SendAsync(text, token));
+        await RunAsync(replacing ? token => conversation.EditLastAsync(text, token) : token => conversation.SendAsync(text, token));
+    }
+
+    /// <summary>Fa scegliere dei file e ne mette i percorsi nel messaggio (FR-202).</summary>
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private async Task AttachAsync()
+    {
+        if (_dialogs is null)
+        {
+            return;
+        }
+
+        foreach (var path in await _dialogs.PickFilesAsync())
+        {
+            AddFilePath(path);
+        }
+    }
+
+    /// <summary>Copia negli appunti il testo di una voce, com'è stato scritto (FR-203).</summary>
+    [RelayCommand]
+    private void Copy(ChatItemViewModel? item)
+    {
+        if (item is not null)
+        {
+            _clipboard?.SetText(item.Kind == ChatItemKind.Tool ? item.Result : item.Text);
+        }
+    }
+
+    /// <summary>Toglie l'ultima risposta e richiama il modello sulla stessa domanda (FR-204).</summary>
+    [RelayCommand(CanExecute = nameof(CanRework))]
+    private Task RegenerateAsync()
+    {
+        var conversation = _conversation!;
+        IsEditingLast = false;
+        RemoveFromLastUserItem(includingItem: false);
+        return RunAsync(conversation.RegenerateAsync);
+    }
+
+    /// <summary>Riporta l'ultimo messaggio nella casella, per correggerlo (FR-205).</summary>
+    [RelayCommand(CanExecute = nameof(CanRework))]
+    private void EditLast()
+    {
+        if (Items.LastOrDefault(i => i.Kind == ChatItemKind.User) is { } last)
+        {
+            InputText = last.Text;
+            IsEditingLast = true;
+        }
+    }
+
+    [RelayCommand]
+    private void CancelEdit()
+    {
+        IsEditingLast = false;
+        InputText = "";
+    }
+
+    private bool CanRework() => !IsBusy && PendingApproval is null && _conversation is not null && Items.Any(i => i.Kind == ChatItemKind.User);
+
+    private void RemoveFromLastUserItem(bool includingItem)
+    {
+        var index = -1;
+        for (var i = Items.Count - 1; i >= 0 && index < 0; i--)
+        {
+            index = Items[i].Kind == ChatItemKind.User ? i : -1;
+        }
+
+        if (index < 0)
+        {
+            return;
+        }
+
+        for (var i = Items.Count - 1; i >= (includingItem ? index : index + 1); i--)
+        {
+            Items.RemoveAt(i);
+        }
     }
 
     private bool CanSend() => !IsBusy && PendingApproval is null && !string.IsNullOrWhiteSpace(InputText);
@@ -138,6 +230,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         Items.Clear();
         PendingApproval = null;
         CanRetry = false;
+        IsEditingLast = false;
         Title = "";
         UsagePercent = 0;
         UsageLevel = UsageLevel.Normal;
@@ -222,6 +315,8 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
             }
         }
 
+        RegenerateCommand.NotifyCanExecuteChanged();
+        EditLastCommand.NotifyCanExecuteChanged();
         ConversationSaved?.Invoke(this, EventArgs.Empty);
     }
 

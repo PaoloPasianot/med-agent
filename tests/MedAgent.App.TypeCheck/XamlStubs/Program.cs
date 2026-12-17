@@ -220,7 +220,9 @@ foreach (var file in xamlFiles)
             if (attributeName.Contains('.', StringComparison.Ordinal))
             {
                 // Una proprietà associata: Grid.Row, AutomationProperties.Name.
-                checks.AppendLine(CultureInfo.InvariantCulture, $"            _ = nameof({attributeName}Property); // {Where(attribute)}");
+                var owner = attribute.Name.NamespaceName.StartsWith("using:", StringComparison.Ordinal)
+                    ? $"global::{attribute.Name.NamespaceName[6..]}." : "";
+                checks.AppendLine(CultureInfo.InvariantCulture, $"            _ = nameof({owner}{attributeName}Property); // {Where(attribute)}");
             }
             else if (events.Contains(attributeName))
             {

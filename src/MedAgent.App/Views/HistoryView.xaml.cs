@@ -24,6 +24,9 @@ public sealed partial class HistoryView : UserControl
     private void OnSessionClick(object sender, ItemClickEventArgs e) =>
         ViewModel.OpenCommand.Execute(e.ClickedItem as SessionItemViewModel);
 
+    private void OnExportClick(object sender, RoutedEventArgs e) =>
+        ViewModel.ExportCommand.Execute((sender as FrameworkElement)?.DataContext as SessionItemViewModel);
+
     private void OnRenameClick(object sender, RoutedEventArgs e) =>
         ViewModel.RenameCommand.Execute((sender as FrameworkElement)?.DataContext as SessionItemViewModel);
 

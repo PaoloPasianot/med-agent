@@ -24,6 +24,9 @@ public interface ISessionStore
     /// <summary>Dalla più recente.</summary>
     Task<IReadOnlyList<SessionInfo>> ListAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Le conversazioni che contengono tutte le parole, nel titolo o nei messaggi (FR-206).</summary>
+    Task<IReadOnlyList<SessionInfo>> SearchAsync(string query, CancellationToken cancellationToken = default);
+
     Task<SessionRecord?> LoadAsync(string id, CancellationToken cancellationToken = default);
 
     Task RenameAsync(string id, string title, CancellationToken cancellationToken = default);
@@ -110,6 +113,43 @@ public sealed class SessionStore : ISessionStore
         }
 
         return sessions;
+    }
+
+    public async Task<IReadOnlyList<SessionInfo>> SearchAsync(string query, CancellationToken cancellationToken = default)
+    {
+        var words = (query ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (words.Length == 0)
+        {
+            return await ListAsync(cancellationToken);
+        }
+
+        // Il contenuto è cifrato: non lo può cercare il database, lo si legge una conversazione alla volta.
+        await using var connection = await OpenAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT id, titolo, creata, aggiornata, cartella, token_contesto, stato FROM sessioni ORDER BY aggiornata DESC, id DESC;";
+        var matches = new List<SessionInfo>();
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            var info = ReadInfo(reader);
+            string text;
+            try
+            {
+                text = info.Title + "\n" + SessionText.Extract(Encoding.UTF8.GetString(_protector.Unprotect((byte[])reader[6])));
+            }
+            catch (Exception e) when (e is CryptographicException or System.Text.Json.JsonException)
+            {
+                // Una conversazione che non si riesce a leggere non ferma la ricerca.
+                text = info.Title;
+            }
+
+            if (words.All(word => text.Contains(word, StringComparison.CurrentCultureIgnoreCase)))
+            {
+                matches.Add(info);
+            }
+        }
+
+        return matches;
     }
 
     public async Task<SessionRecord?> LoadAsync(string id, CancellationToken cancellationToken = default)

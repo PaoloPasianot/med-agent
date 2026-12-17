@@ -234,4 +234,49 @@
   <data name="RetryButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>Richiama il modello sull'ultimo messaggio</value>
   </data>
+  <data name="CopyButton.Content" xml:space="preserve">
+    <value>Copia</value>
+  </data>
+  <data name="CopyButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Copia la risposta negli appunti</value>
+  </data>
+  <data name="EditLastButton.Content" xml:space="preserve">
+    <value>Modifica</value>
+  </data>
+  <data name="EditLastButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Correggi il tuo ultimo messaggio</value>
+  </data>
+  <data name="RegenerateButton.Content" xml:space="preserve">
+    <value>Rifai</value>
+  </data>
+  <data name="RegenerateButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Rifà l'ultima risposta</value>
+  </data>
+  <data name="EditingBar.Title" xml:space="preserve">
+    <value>Stai correggendo l'ultimo messaggio</value>
+  </data>
+  <data name="EditingBar.Message" xml:space="preserve">
+    <value>All'invio sostituisce il messaggio e la sua risposta.</value>
+  </data>
+  <data name="CancelEditButton.Content" xml:space="preserve">
+    <value>Annulla</value>
+  </data>
+  <data name="AttachButton.Content" xml:space="preserve">
+    <value>Allega</value>
+  </data>
+  <data name="AttachButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Scegli uno o più documenti</value>
+  </data>
+  <data name="SearchBox.PlaceholderText" xml:space="preserve">
+    <value>Cerca nelle conversazioni</value>
+  </data>
+  <data name="SearchBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Cerca nelle conversazioni</value>
+  </data>
+  <data name="ExportButton.Content" xml:space="preserve">
+    <value>Esporta</value>
+  </data>
+  <data name="ExportButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Salva la conversazione in un file</value>
+  </data>
 </root>
