@@ -22,8 +22,13 @@
 
 ## Blocco B. Il modello
 
-- [ ] **T35** Avvio e arresto dalle impostazioni; token e velocità. FR-210, FR-211.
+- [~] **T35** Avvio e arresto dalle impostazioni; token e velocità. FR-210, FR-211.
+  `Core/Agents/ConversationService.cs` (`TurnMeasured`), `Presentation/ViewModels/MainViewModel.cs`.
+  C: `Misura_i_token_scritti`. P: `Stato_del_modello`, `Chat_con_uno_strumento`.
+  *Il tempo comprende la lettura del prompt, quindi la velocità mostrata è più bassa di quella di
+  sola scrittura. L'arresto del motore vero non è provato.*
 - [ ] **T36** Scelta del modello. FR-212.
+  *Non cominciato: va prima letto come l'installazione distingue E4B e 26B (contesto, esperti in RAM).*
 
 ## Blocco C. Estensioni, desktop, skill
 

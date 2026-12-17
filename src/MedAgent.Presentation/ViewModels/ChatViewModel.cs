@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MedAgent.Core.Agents;
@@ -58,6 +59,10 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     public partial string Title { get; set; } = "";
+
+    /// <summary>Token scritti e velocità dell'ultima risposta (FR-211); vuoto finché non ce n'è una.</summary>
+    [ObservableProperty]
+    public partial string LastTurnInfo { get; set; } = "";
 
     [ObservableProperty]
     public partial int UsagePercent { get; set; }
@@ -231,6 +236,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         PendingApproval = null;
         CanRetry = false;
         IsEditingLast = false;
+        LastTurnInfo = "";
         Title = "";
         UsagePercent = 0;
         UsageLevel = UsageLevel.Normal;
@@ -361,6 +367,11 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
                 break;
             case UsageUpdated usage:
                 ShowUsage(usage.Usage);
+                break;
+            case TurnMeasured measured:
+                var statistics = measured.Statistics;
+                LastTurnInfo = string.Create(CultureInfo.CurrentCulture,
+                    $"{statistics.OutputTokens} token in {statistics.ModelTime.TotalSeconds:0} s ({statistics.TokensPerSecond:0.0} al secondo)");
                 break;
             case Notice notice:
                 AddNotice(notice.Kind, notice.Message);

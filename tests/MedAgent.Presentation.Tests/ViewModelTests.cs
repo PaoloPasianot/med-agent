@@ -146,6 +146,8 @@ public sealed class ViewModelTests
         Assert.IsFalse(tool.IsRunning);
         Assert.AreEqual("La glicemia è 98 mg/dL.", f.Chat.Items[3].Text);
         Assert.AreEqual(77, f.Chat.UsagePercent);
+        StringAssert.StartsWith(f.Chat.LastTurnInfo, "120 token in ", "FR-211: token scritti e tempo dell'ultima risposta");
+        StringAssert.EndsWith(f.Chat.LastTurnInfo, "al secondo)");
         Assert.IsTrue(f.Chat.IsUsageWarning);
         Assert.AreEqual("Com'è la glicemia?", f.Chat.Title);
         Assert.IsFalse(f.Chat.IsBusy);
@@ -472,7 +474,11 @@ public sealed class ViewModelTests
             return Task.CompletedTask;
         }
 
-        public Task StopAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task StopAsync(CancellationToken cancellationToken = default)
+        {
+            Ready = false;
+            return Task.CompletedTask;
+        }
     }
 
     [TestMethod]
@@ -499,6 +505,14 @@ public sealed class ViewModelTests
         Assert.IsTrue(main.IsModelReady);
         Assert.IsFalse(main.ShowModelStopped);
         Assert.IsFalse(main.HasModelError);
+
+        // FR-210: a modello acceso si può fermare, e Avvia non serve.
+        Assert.IsFalse(main.StartModelCommand.CanExecute(null));
+        Assert.IsTrue(main.StopModelCommand.CanExecute(null));
+        await main.StopModelCommand.ExecuteAsync(null);
+        Assert.IsTrue(main.IsModelStopped);
+        Assert.IsFalse(main.StopModelCommand.CanExecute(null));
+        Assert.IsTrue(main.StartModelCommand.CanExecute(null));
 
         host.CanStart = false;
         Assert.IsFalse(new MainViewModel(host, f.Chat, f.History, f.Recipes, f.Settings).StartModelCommand.CanExecute(null));

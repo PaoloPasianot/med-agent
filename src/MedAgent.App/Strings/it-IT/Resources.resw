@@ -279,4 +279,19 @@
   <data name="ExportButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>Salva la conversazione in un file</value>
   </data>
+  <data name="ModelRunningText.Text" xml:space="preserve">
+    <value>Il modello è acceso.</value>
+  </data>
+  <data name="ModelStoppedText.Text" xml:space="preserve">
+    <value>Il modello è spento.</value>
+  </data>
+  <data name="StartModelSettingsButton.Content" xml:space="preserve">
+    <value>Avvia</value>
+  </data>
+  <data name="StopModelButton.Content" xml:space="preserve">
+    <value>Ferma</value>
+  </data>
+  <data name="StopModelButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Ferma il modello e libera la memoria del PC</value>
+  </data>
 </root>

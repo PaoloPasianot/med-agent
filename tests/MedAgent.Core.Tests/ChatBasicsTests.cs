@@ -34,6 +34,24 @@ public sealed class ChatBasicsTests
     }
 
     [TestMethod]
+    [Description("FR-211: dopo una risposta si sa quanti token ha scritto il modello, sommando le chiamate del turno.")]
+    public async Task Misura_i_token_scritti()
+    {
+        await using var home = new TestHome();
+        var file = home.WriteFile("a.txt", "x");
+        home.Engine.ReplyToolCall("read_document", System.Text.Json.JsonSerializer.Serialize(new { path = file })).ReplyText("Fatto.", completionTokens: 35);
+        var conversation = await home.NewConversationAsync();
+
+        var events = await conversation.SendAsync("leggi").CollectAsync();
+
+        var statistics = events.OfType<TurnMeasured>().Single().Statistics;
+        Assert.AreEqual(20 + 35, statistics.OutputTokens);
+        Assert.IsGreaterThan(TimeSpan.Zero, statistics.ModelTime);
+        Assert.IsGreaterThan(0, statistics.TokensPerSecond);
+        Assert.AreEqual(0, new TurnStatistics(10, TimeSpan.Zero).TokensPerSecond);
+    }
+
+    [TestMethod]
     [Description("FR-205: Modifica sostituisce l'ultimo messaggio e la sua risposta; se era il primo, cambia anche il titolo.")]
     public async Task Modifica_sostituisce_l_ultimo_messaggio()
     {

@@ -130,7 +130,7 @@ try {
     Wait-For 'la pagina delle ricette' { Get-Tree | Where-Object { $_.Name -like 'Nessuna ricetta*' } | Select-Object -First 1 } | Out-Null
     Save-Shot '4-ricette'
     Open-Page { $_.Id -eq 'SettingsItem' -or $_.Name -in 'Impostazioni', 'Settings' } 'Impostazioni'
-    foreach ($name in 'Permessi', 'Scelte salvate', 'Strumenti', 'Leggi un documento', 'Esegui un comando') { Wait-Name $name | Out-Null }
+    foreach ($name in 'Permessi', 'Scelte salvate', 'Strumenti', 'Leggi un documento', 'Esegui un comando', 'Il modello è spento.', 'Ferma') { Wait-Name $name | Out-Null }
     Save-Shot '5-impostazioni'
     Open-Page { $_.Name -eq 'Chat' } 'Chat'
     Wait-Name 'prova della finestra' | Out-Null

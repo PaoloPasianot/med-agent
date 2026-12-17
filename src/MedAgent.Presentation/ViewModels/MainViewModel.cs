@@ -54,12 +54,13 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>Vero finché non si sa che il modello risponde: la barra dell'avviso resta nascosta al primo controllo.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowModelStopped))]
+    [NotifyPropertyChangedFor(nameof(ShowModelStopped), nameof(IsModelStopped))]
+    [NotifyCanExecuteChangedFor(nameof(StopModelCommand), nameof(StartModelCommand))]
     public partial bool IsModelReady { get; set; } = true;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowModelStopped))]
-    [NotifyCanExecuteChangedFor(nameof(StartModelCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StartModelCommand), nameof(StopModelCommand))]
     public partial bool IsModelStarting { get; set; }
 
     [ObservableProperty]
@@ -70,6 +71,8 @@ public sealed partial class MainViewModel : ObservableObject
     public bool ShowModelStopped => !IsModelReady && !IsModelStarting;
 
     public bool HasModelError => ModelError.Length > 0;
+
+    public bool IsModelStopped => !IsModelReady;
 
     public bool CanStartModel => _model.CanStart;
 
@@ -103,7 +106,18 @@ public sealed partial class MainViewModel : ObservableObject
         }
     }
 
-    private bool CanStartNow() => !IsModelStarting && _model.CanStart;
+    private bool CanStartNow() => !IsModelStarting && !IsModelReady && _model.CanStart;
+
+    /// <summary>Ferma il modello, per liberare la memoria del PC (FR-210).</summary>
+    [RelayCommand(CanExecute = nameof(CanStopNow))]
+    private async Task StopModelAsync()
+    {
+        Chat.StopCommand.Execute(null);
+        await Task.Run(() => _model.StopAsync());
+        IsModelReady = await Task.Run(() => _model.IsReadyAsync());
+    }
+
+    private bool CanStopNow() => IsModelReady && !IsModelStarting;
 
     partial void OnCurrentPageChanged(AppPage value)
     {

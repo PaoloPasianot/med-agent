@@ -135,6 +135,10 @@
                     ShowError="{x:Bind ViewModel.IsUsageCritical, Mode=OneWay}"
                     ShowPaused="{x:Bind ViewModel.IsUsageWarning, Mode=OneWay}"
                     Value="{x:Bind ViewModel.UsagePercent, Mode=OneWay}" />
+                <TextBlock
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Text="{x:Bind ViewModel.LastTurnInfo, Mode=OneWay}" />
             </StackPanel>
             <Button x:Uid="EditLastButton" Grid.Column="2" Command="{x:Bind ViewModel.EditLastCommand}" />
             <Button x:Uid="RegenerateButton" Grid.Column="3" Command="{x:Bind ViewModel.RegenerateCommand}" />

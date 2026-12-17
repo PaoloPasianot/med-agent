@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using MedAgent.Core.Configuration;
@@ -215,12 +216,17 @@ public sealed class ConversationService : IConversation
         var answered = false;
         var reasoned = false;
         var retriedAfterOverflow = false;
+
+        // Il tempo del modello: l'orologio si ferma mentre lavora uno strumento o si aspetta il medico.
+        long outputTokens = 0;
+        var modelTime = TimeSpan.Zero;
         for (var rejections = 0; ; rejections++)
         {
             ChatFinishReason? finish = null;
             ToolApprovalRequestContent? request = null;
             ModelException? failure = null;
             var cancelled = false;
+            var modelStarted = Stopwatch.GetTimestamp();
 
             var updates = _agent.RunStreamingAsync(next, _session, cancellationToken: cancellationToken).GetAsyncEnumerator(cancellationToken);
             try
@@ -262,11 +268,14 @@ public sealed class ConversationService : IConversation
                                 yield return new ReasoningDelta(reasoning.Text);
                                 break;
                             case FunctionCallContent call:
+                                modelTime += Stopwatch.GetElapsedTime(modelStarted);
+                                modelStarted = Stopwatch.GetTimestamp();
                                 yield return new ToolStarted(call.CallId, call.Name, Texts.ToolDisplayName(call.Name), Transcript.DescribeArguments(call));
                                 break;
                             case FunctionResultContent result:
                                 // La risposta che conta è quella scritta dopo l'ultimo strumento.
                                 answered = false;
+                                modelStarted = Stopwatch.GetTimestamp();
                                 var output = Transcript.ResultText(result);
                                 yield return new ToolCompleted(result.CallId, output, Transcript.IsError(output));
                                 break;
@@ -277,6 +286,7 @@ public sealed class ConversationService : IConversation
                                 var used = usage.Details.TotalTokenCount
                                     ?? (usage.Details.InputTokenCount ?? 0) + (usage.Details.OutputTokenCount ?? 0);
                                 Usage = Usage with { UsedTokens = (int)Math.Min(used, int.MaxValue) };
+                                outputTokens += usage.Details.OutputTokenCount ?? 0;
                                 break;
                         }
                     }
@@ -285,6 +295,11 @@ public sealed class ConversationService : IConversation
             finally
             {
                 await updates.DisposeAsync();
+            }
+
+            if (request is null)
+            {
+                modelTime += Stopwatch.GetElapsedTime(modelStarted);
             }
 
             if (cancelled)
@@ -347,6 +362,11 @@ public sealed class ConversationService : IConversation
             }
 
             await SaveAsync();
+            if (outputTokens > 0)
+            {
+                yield return new TurnMeasured(new TurnStatistics((int)Math.Min(outputTokens, int.MaxValue), modelTime));
+            }
+
             yield return new TurnCompleted(outcome);
             yield break;
         }

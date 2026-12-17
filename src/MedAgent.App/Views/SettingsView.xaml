@@ -81,6 +81,12 @@
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         IsTextSelectionEnabled="True"
                         Text="{x:Bind ViewModel.ModelEndpoint}" />
+                    <StackPanel Margin="0,8,0,0" Orientation="Horizontal" Spacing="8">
+                        <TextBlock x:Uid="ModelRunningText" VerticalAlignment="Center" Visibility="{x:Bind Main.IsModelReady, Mode=OneWay}" />
+                        <TextBlock x:Uid="ModelStoppedText" VerticalAlignment="Center" Visibility="{x:Bind Main.IsModelStopped, Mode=OneWay}" />
+                        <Button x:Uid="StartModelSettingsButton" Command="{x:Bind Main.StartModelCommand}" />
+                        <Button x:Uid="StopModelButton" Command="{x:Bind Main.StopModelCommand}" />
+                    </StackPanel>
                     <TextBlock x:Uid="PrivacyNote" Margin="0,8,0,0" TextWrapping="Wrap" />
                     <TextBlock
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"

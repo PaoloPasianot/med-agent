@@ -24,6 +24,7 @@ public sealed partial class MainWindow : Window
         ChatPage.ViewModel = viewModel.Chat;
         HistoryPage.ViewModel = viewModel.History;
         RecipesPage.ViewModel = viewModel.Recipes;
+        SettingsPage.Main = viewModel;
         SettingsPage.ViewModel = viewModel.Settings;
 
         if (configurationError is not null)

@@ -23,8 +23,17 @@ public sealed record ApprovalRequested(ApprovalRequest Request) : AgentEvent;
 /// <summary>Il contesto occupato dopo l'ultima richiesta al modello (FR-040).</summary>
 public sealed record UsageUpdated(ContextUsage Usage) : AgentEvent;
 
+/// <summary>Quanto ha scritto il modello in questo turno e in quanto tempo, strumenti esclusi (FR-211).</summary>
+public sealed record TurnStatistics(int OutputTokens, TimeSpan ModelTime)
+{
+    public double TokensPerSecond => ModelTime.TotalSeconds > 0 ? OutputTokens / ModelTime.TotalSeconds : 0;
+}
+
 /// <summary>Un avviso per il medico.</summary>
 public sealed record Notice(NoticeKind Kind, string Message) : AgentEvent;
+
+/// <summary>Le misure del turno appena finito (FR-211).</summary>
+public sealed record TurnMeasured(TurnStatistics Statistics) : AgentEvent;
 
 /// <summary>Il turno è finito.</summary>
 public sealed record TurnCompleted(TurnOutcome Outcome) : AgentEvent;
