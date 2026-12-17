@@ -2,6 +2,12 @@ using System.Runtime.InteropServices;
 
 namespace MedAgent.Desktop;
 
+/// <summary>Windows non ha accettato tasti o mouse simulati.</summary>
+internal sealed class InputRejectedException(int error) : InvalidOperationException($"SendInput ha dato errore {error}")
+{
+    public int Error { get; } = error;
+}
+
 /// <summary>Tastiera e mouse attraverso SendInput, la funzione di Windows per l'ingresso simulato.</summary>
 internal static class NativeInput
 {
@@ -87,9 +93,10 @@ internal static class NativeInput
 
     private static void Send(List<Input> inputs)
     {
-        if (inputs.Count > 0)
+        if (inputs.Count > 0 && SendInput((uint)inputs.Count, [.. inputs], Marshal.SizeOf<Input>()) != inputs.Count)
         {
-            _ = SendInput((uint)inputs.Count, [.. inputs], Marshal.SizeOf<Input>());
+            // Windows scarta l'ingresso simulato verso un programma con più privilegi (avviato come amministratore).
+            throw new InputRejectedException(Marshal.GetLastPInvokeError());
         }
     }
 

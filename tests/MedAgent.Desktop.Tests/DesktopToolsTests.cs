@@ -66,6 +66,14 @@ public sealed partial class DesktopToolsTests
 
         public bool IsChecked => _window.Dispatcher.Invoke(() => _check.IsChecked == true);
 
+        /// <summary>Il controllo che ha il fuoco della tastiera, per capire dove vanno i tasti.</summary>
+        public string Focused => _window.Dispatcher.Invoke(() => System.Windows.Input.Keyboard.FocusedElement switch
+        {
+            null => "(niente)",
+            TextBox => "casella",
+            var other => other.GetType().Name,
+        });
+
         public bool IsForeground => _window.Dispatcher.Invoke(() => GetForegroundWindow() == new WindowInteropHelper(_window).Handle);
 
         public void Dispose() => _window.Dispatcher.Invoke(() =>
@@ -148,16 +156,20 @@ public sealed partial class DesktopToolsTests
         var box = IdOf(look, "Casella \"Cognome\"");
         await CallAsync(tools, DesktopTools.ActTool, new { id = box, action = "type", text = "da cancellare" });
 
-        // Tab porta il fuoco sulla casella (è il primo controllo); poi seleziona tutto e cancella.
-        var pressed = await CallAsync(tools, DesktopTools.KeysTool, new { window = Title, keys = "tab ctrl+a delete" });
+        // Un clic sulla casella: non dichiara altro modo di essere usata, quindi è un clic vero del mouse.
+        var clicked = await CallAsync(tools, DesktopTools.ActTool, new { id = box, action = "click" });
         if (!window.IsForeground)
         {
-            Assert.Inconclusive("Windows non ha dato il primo piano alla finestra di prova: i tasti qui non si possono provare.");
+            Assert.Inconclusive("Windows non ha dato il primo piano alla finestra di prova: mouse e tasti qui non si possono provare.");
             return;
         }
 
-        StringAssert.StartsWith(pressed, "Premuto tab ctrl+a delete nella finestra", pressed);
-        Assert.AreEqual("", window.BoxText, "ctrl+a e delete svuotano la casella");
+        StringAssert.Contains(clicked, "(clic del mouse)", clicked);
+        Assert.AreEqual("casella", window.Focused, "il clic del mouse deve dare il fuoco alla casella");
+
+        var pressed = await CallAsync(tools, DesktopTools.KeysTool, new { window = Title, keys = "ctrl+a delete" });
+        StringAssert.StartsWith(pressed, "Premuto ctrl+a delete nella finestra", pressed);
+        Assert.AreEqual("", window.BoxText, $"ctrl+a e delete svuotano la casella (fuoco su: {window.Focused})");
 
         NativeInput.TypeText("Bianchi è 2,31 µg");
         await Task.Delay(500);

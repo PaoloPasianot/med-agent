@@ -25,6 +25,8 @@ public sealed class DesktopTools
     private const int MaxElements = 160;
     private const int MaxDepth = 40;
     private const int MaxLabel = 80;
+    private const string RejectedInput =
+        "Errore: Windows non ha accettato tasti o mouse simulati. Succede con i programmi avviati come amministratore: dillo al medico.";
     private static readonly TimeSpan SettleTime = TimeSpan.FromMilliseconds(400);
 
     // I controlli che si possono usare anche quando non dichiarano di prendere il fuoco della tastiera.
@@ -200,6 +202,10 @@ public sealed class DesktopTools
             await Task.Delay(SettleTime, cancellationToken);
             return done + ". Guarda di nuovo la finestra con desktop_look per vedere il risultato.";
         }
+        catch (InputRejectedException)
+        {
+            return RejectedInput;
+        }
         catch (Exception e) when (e is ElementNotAvailableException or ElementNotEnabledException or InvalidOperationException or NoClickablePointException)
         {
             return $"Errore: {target.Label} non si può più usare ({e.GetType().Name}). Guarda di nuovo la finestra con desktop_look.";
@@ -237,10 +243,17 @@ public sealed class DesktopTools
         // I tasti vanno alla finestra in primo piano: prima la si porta davanti.
         NativeInput.BringToFront(Read(() => (nint)root.Current.NativeWindowHandle));
         await Task.Delay(SettleTime, cancellationToken);
-        foreach (var chord in chords)
+        try
         {
-            NativeInput.PressChord(chord);
-            await Task.Delay(60, cancellationToken);
+            foreach (var chord in chords)
+            {
+                NativeInput.PressChord(chord);
+                await Task.Delay(120, cancellationToken);
+            }
+        }
+        catch (InputRejectedException)
+        {
+            return RejectedInput;
         }
 
         await Task.Delay(SettleTime, cancellationToken);
