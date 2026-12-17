@@ -42,7 +42,7 @@ sudo apt install tesseract-ocr tesseract-ocr-ita
 ```
 
 ```bash
-git clone -b claude/elegant-feynman-wm0i4j https://github.com/PaoloPasianot/med-agent
+git clone -b claude/determined-ride-jnfe39 https://github.com/PaoloPasianot/med-agent
 ```
 
 ```bash
@@ -75,7 +75,7 @@ installarlo.
 Non servono programmi da installare prima: il motore arriva già compilato.
 
 1. Scarica il pacchetto:
-   [med-agent.zip](https://github.com/PaoloPasianot/med-agent/archive/refs/heads/claude/elegant-feynman-wm0i4j.zip).
+   [med-agent.zip](https://github.com/PaoloPasianot/med-agent/archive/refs/heads/claude/determined-ride-jnfe39.zip).
    Poi tasto destro sul file, **Estrai tutto**.
 2. Nella cartella estratta apri `pacchetto\windows` e fai doppio clic su **`INSTALLA.bat`**.
    Se Windows mostra un avviso di sicurezza ("Windows ha protetto il PC" oppure "Apri file"),
@@ -265,7 +265,7 @@ Il piano completo, dal documento a Millewin, è in [flusso-medico.md](flusso-med
 Prima di poter scrivere in Millewin bisogna sapere come sono fatte le sue finestre. La sonda lo
 guarda sul PC del medico, senza installare MedAgent:
 
-1. Scarica il [pacchetto](https://github.com/PaoloPasianot/med-agent/archive/refs/heads/claude/elegant-feynman-wm0i4j.zip),
+1. Scarica il [pacchetto](https://github.com/PaoloPasianot/med-agent/archive/refs/heads/claude/determined-ride-jnfe39.zip),
    estrailo e apri `pacchetto\windows`.
 2. Apri Millewin sulla finestra da esaminare. Meglio con un **paziente di prova**.
 3. Doppio clic su **`SONDA.bat`**. Entro 8 secondi clicca sulla finestra di Millewin e, dentro,
