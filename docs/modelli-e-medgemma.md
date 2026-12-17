@@ -388,6 +388,26 @@ token: così 4 thread sembravano veloci quanto 8 (156 contro 164 ms a token), ma
 intera ne hanno impiegati circa 240, cioè 4,2 token/s. Su Windows il motore chiede anche al sistema di non
 rallentarlo come processo in background (EcoQoS di Windows 11).
 
+**Un E4B più leggero? (17 dicembre).** Unsloth pubblica l'E4B solo in varianti "UD". Misurate sullo stesso
+testo clinico (4 blocchi da 256 token), contro la UD-Q8_K_XL come riferimento quasi senza perdite: KL medio
+tra le distribuzioni del token successivo, quante volte il token più probabile coincide, e quanti GB di
+matrici si leggono a ogni token.
+
+| Variante | File | Matrici lette a ogni token | KL dal Q8 | Stesso token più probabile | Perplessità |
+|---|---|---|---|---|---|
+| UD-Q8_K_XL (riferimento) | 8,71 GB | | 0 | 100% | 8,48 |
+| **UD-Q4_K_XL (attuale)** | 5,13 GB | 3,32 GB | 0,010 | 96,5% | 8,80 |
+| UD-Q3_K_XL | 4,59 GB | 3,07 GB | 0,025 | 95,1% | 8,73 |
+| UD-IQ3_XXS | 3,76 GB | 2,55 GB | 0,054 | 91,3% | 8,72 |
+
+La perplessità su circa 500 token è troppo rumorosa per distinguerle: le differenze vere le mostra il KL.
+La Q3_K_XL risparmia soprattutto sulla tabella degli embedding per strato, di cui a ogni token si legge una
+riga sola, quindi legge solo il 7% di byte in meno per una divergenza due volte e mezzo più alta. La
+IQ3_XXS legge il 23% in meno, ma si allontana dal riferimento cinque volte più dell'attuale e sceglie un
+token diverso una volta su undici invece che su ventinove. Sul server di prova (4 core, motore AVX2 come
+quello di Windows) le tre scrivono alla stessa velocità, 6,1 token/s, perché lì il limite è il calcolo;
+sul Ryzen, dove il limite è più vicino alla memoria, il guadagno della IQ3_XXS va misurato.
+
 **Non ancora fatto (in ordine di priorità):**
 
 1. **Misure sul Mac dei kernel NEON**; sul PC Windows, la scrittura con i thread scelti dal motore.
