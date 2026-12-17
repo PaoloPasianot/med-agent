@@ -92,7 +92,9 @@ Non servono programmi da installare prima: il motore arriva già compilato.
    sotto. Un referto sul desktop è, per esempio,
    `medagent referto "%USERPROFILE%\Desktop\referto.pdf"` (funziona in entrambi).
 
-Per il modello più grande: `INSTALLA.bat 26b` dal Prompt dei comandi, nella stessa cartella.
+Per il modello più grande, nella stessa cartella: `INSTALLA.bat 26b` dal Prompt dei comandi,
+oppure `.\INSTALLA.bat 26b` da PowerShell (che non lancia i file della cartella corrente
+senza `.\` davanti).
 
 Cosa cambia rispetto a Linux e macOS:
 - **PDF:** si leggono con pypdf, installato nel Python di MedAgent, invece che con `pdftotext`.
