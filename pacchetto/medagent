@@ -18,7 +18,10 @@ avvia() {
     echo "Avvio il modello $MODELLO_ID (dopo l'accensione del PC la prima volta può volerci qualche minuto)..."
     # Il server ascolta solo su 127.0.0.1: dall'esterno del PC non è raggiungibile.
     cap=(); [ -n "${CAP:-}" ] && cap=(--cap "$CAP")
-    nohup "$PY" "$COLI" serve --model "$DIR_MODELLO" --ctx "$CTX" --port "$PORTA" \
+    # Il motore salva qui lo stato già letto del prompt di sistema (istruzioni e strumenti, mai il
+    # testo dei messaggi), così una nuova sessione non lo rilegge: `medagent pulisci` lo cancella.
+    mkdir -p "$MEDAGENT_HOME/cache" && chmod 700 "$MEDAGENT_HOME/cache"
+    GEMMA4_KV_DIR="$MEDAGENT_HOME/cache" nohup "$PY" "$COLI" serve --model "$DIR_MODELLO" --ctx "$CTX" --port "$PORTA" \
         --model-id "$MODELLO_ID" ${cap[@]+"${cap[@]}"} >"$MEDAGENT_HOME/log/server.log" 2>&1 &
     pid=$!
     for _ in $(seq 1 600); do
@@ -123,7 +126,8 @@ ferma)
 pulisci)
     pulisci_log
     rm -rf "$MEDAGENT_HOME/goose/data/sessions"
-    echo "Cancellati lo storico delle chat e i log delle richieste di goose." ;;
+    rm -f "$MEDAGENT_HOME"/cache/*.g4kv "$MEDAGENT_HOME"/cache/*.g4kv.tmp
+    echo "Cancellati lo storico delle chat, i log delle richieste di goose e il prompt di sistema salvato." ;;
 stato)
     if attivo; then echo "Modello $MODELLO_ID attivo su $URL"; else echo "Modello spento"; fi
     "$PY" -I "$MEDAGENT_HOME/strumenti/finestra.py" --casa "$MEDAGENT_HOME" --stato ;;
@@ -137,7 +141,7 @@ Uso: medagent [comando]
   estrai FILE          la scheda di un documento (paziente, esami, diagnosi, terapie),
                        con ogni voce ricontrollata sul testo; --json FILE la salva
   ricetta NOME [k=v]   esegue una ricetta di $MEDAGENT_HOME/ricette
-  pulisci              cancella lo storico delle chat di goose
+  pulisci              cancella lo storico delle chat e il prompt di sistema salvato
   avvia | ferma | stato
 I documenti: .pdf (anche scansionati), .docx, .doc, .rtf, .odt, .txt, .html, immagini, .p7m.
 EOF

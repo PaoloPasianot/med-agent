@@ -141,7 +141,7 @@ Poi apri un nuovo terminale.
 | `medagent estrai FILE` | la scheda del documento: paziente, esami, diagnosi, terapie, consigli, con ogni voce ricontrollata sul testo |
 | `medagent` | chat con l'agente goose: puoi chiedergli di leggere file e di lanciare comandi; prima di ogni comando chiede conferma; `/exit` per uscire |
 | `medagent chiedi "DOMANDA"` | apre la chat con questa domanda (per esempio `medagent chiedi "riassumi lettera.docx"`); `/exit` per uscire |
-| `medagent pulisci` | cancella lo storico delle chat di goose |
+| `medagent pulisci` | cancella lo storico delle chat di goose e il prompt di sistema salvato |
 | `medagent stato` | dice se il modello e la finestra sono accesi |
 | `medagent ferma` | chiude la finestra, spegne il modello e libera la RAM |
 
@@ -307,6 +307,13 @@ centinaio di token: `medagent` mostra questo ragionamento (in inglese, in grigio
 "Thinking:") mentre si forma. Per nasconderlo: `MEDAGENT_PENSIERO=no medagent`. Dalla
 seconda domanda in poi il modello riusa il prompt già letto.
 
+Le istruzioni e gli strumenti che goose manda all'inizio di ogni chat (circa 1.250
+token) il modello li legge una volta sola: lo stato che ne risulta viene salvato in
+`~/medagent/cache` e riletto alle sessioni successive, anche dopo `medagent ferma` o il
+riavvio del PC. Sul server di prova la prima risposta di una nuova sessione parte dopo
+3 secondi invece di 30. Ogni file pesa circa 83 MB con l'E4B e 470 MB con il 26B; ne
+restano al massimo quattro. Si rigenerano da soli quando il motore viene ricompilato.
+
 Il log del modello (`~/medagent/log/server.log`) ha una riga per ogni richiesta, con i
 token letti e generati e i tempi (nessun testo): è il dato che serve per capire dove va
 il tempo su un PC.
@@ -322,6 +329,10 @@ il tempo su un PC.
   `medagent pulisci` cancella anche lo storico delle chat. `medagent referto` e
   `medagent estrai` non passano da goose e non salvano niente, a meno di chiederlo con
   `--json`.
+- Il motore salva in `~/medagent/cache` lo stato già letto del solo turno di sistema
+  (le istruzioni di MedAgent e la descrizione degli strumenti): il testo dei messaggi
+  e dei documenti non ci finisce mai, perché sta sempre nel turno dell'utente. I file
+  sono leggibili solo dal tuo utente, e `medagent pulisci` li cancella.
 - La finestra tiene su disco, in `schede/`, le schede dei documenti non ancora finiti (con il
   testo del documento), e in `registro/` l'elenco dei valori che ha battuto nel gestionale. Le
   schede spariscono con **Fatto**; il registro resta, perché serve a ricostruire cosa è stato

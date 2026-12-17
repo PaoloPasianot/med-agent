@@ -115,7 +115,14 @@ else
     git clone -q --depth 1 --branch "$COLIBRI_RAMO" "$COLIBRI_URL" "$COLIBRI"
 fi
 rm -f "$COLIBRI/c/gemma4"   # sempre ricompilato: così vale l'OpenMP installato adesso
-make -C "$COLIBRI/c" -s gemma4 >"$MEDAGENT_HOME/log/compilazione.log" 2>&1 \
+OPZ_MAKE=()
+# Sui Mac Apple Silicon i kernel NEON del motore usano il prodotto scalare int8 (sdot): il clang
+# di Apple lo abilita già di suo; se questo non lo fa, compila per il processore di questa macchina.
+if [ "$(uname -s)" = Darwin ] && [ "$(uname -m)" = arm64 ] \
+   && ! echo | clang -dM -E -x c - 2>/dev/null | grep -q __ARM_FEATURE_DOTPROD; then
+    OPZ_MAKE=(ARCH=native)
+fi
+make -C "$COLIBRI/c" -s gemma4 ${OPZ_MAKE[@]+"${OPZ_MAKE[@]}"} >"$MEDAGENT_HOME/log/compilazione.log" 2>&1 \
     || { tail -20 "$MEDAGENT_HOME/log/compilazione.log"; errore "compilazione fallita (log: $MEDAGENT_HOME/log/compilazione.log)"; }
 if grep -q 'libomp not found\|single-threaded' "$MEDAGENT_HOME/log/compilazione.log"; then
     echo "  ATTENZIONE: compilato senza OpenMP, cioè su un solo core: sarà molto lento (brew install libomp, poi rilancia)."
