@@ -1,0 +1,43 @@
+AZIENDA SANITARIA DI PROVA - DOCUMENTO FINTO PER I TEST DI MEDAGENT
+Dipartimento di Medicina di Laboratorio - Presidio Ospedaliero di Udine
+
+REFERTO DI LABORATORIO
+
+Paziente: ROSSI MARIO                         Sesso: M
+Nato il: 03/05/1950                           Codice fiscale: RSSMRA50E03X000I
+Richiesta n. 2611204417                       Data prelievo: 12/11/2026 07:42
+Medico richiedente: Dott.ssa Bianchi Laura    Data referto: 12/11/2026
+
+ESAME                            RISULTATO    U.M.             VALORI DI RIFERIMENTO
+
+EMATOLOGIA
+Emocromo
+  Globuli bianchi (WBC)             6,84      10^3/uL          4,00 - 10,00
+  Globuli rossi (RBC)               3,92 *    10^6/uL          4,50 - 5,90
+  Emoglobina (HGB)                  11,2 *    g/dL             13,5 - 17,5
+  Ematocrito (HCT)                  34,1 *    %                40,0 - 52,0
+  MCV                               87,0      fL               80,0 - 98,0
+  Piastrine (PLT)                   212       10^3/uL          150 - 400
+
+CHIMICA CLINICA
+  Glicemia                          138 *     mg/dL            70 - 100
+  Emoglobina glicata (HbA1c)        58 *      mmol/mol         20 - 42
+  Creatinina                        1,48 *    mg/dL            0,70 - 1,20
+  eGFR (CKD-EPI)                    47 *      mL/min/1,73m2    > 60
+  Sodio                             139       mmol/L           136 - 145
+  Potassio                          5,3 *     mmol/L           3,5 - 5,1
+  Colesterolo totale                184       mg/dL            < 200
+  Colesterolo HDL                   41        mg/dL            > 40
+  Colesterolo LDL                   118 *     mg/dL            < 100
+  Trigliceridi                      126       mg/dL            < 150
+  AST (GOT)                         24        U/L              < 40
+  ALT (GPT)                         31        U/L              < 41
+  TSH                               2,31      mUI/L            0,27 - 4,20
+  Ferritina                         18 *      ng/mL            30 - 400
+
+ESAME URINE
+  Proteine                          30 *      mg/dL            assenti
+  Glucosio                          assente                    assente
+
+I valori contrassegnati con * sono fuori dall'intervallo di riferimento.
+Referto firmato digitalmente dal Dirigente del Laboratorio.

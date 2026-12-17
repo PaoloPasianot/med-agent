@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ClinicalDocument xmlns="urn:hl7-org:v3">
+  <title>Referto di Medicina di Laboratorio - DOCUMENTO FINTO PER I TEST DI MEDAGENT</title>
+  <effectiveTime value="20261112074200+0100"/>
+  <recordTarget><patientRole>
+    <id root="2.16.840.1.113883.2.9.4.3.2" extension="RSSMRA50E03X000I"/>
+    <patient><name><family>ROSSI</family><given>MARIO</given></name>
+      <administrativeGenderCode code="M"/><birthTime value="19500503"/></patient>
+  </patientRole></recordTarget>
+  <component><structuredBody><component><section>
+    <title>Chimica clinica</title>
+    <text><table><thead><tr><th>Esame</th><th>Risultato</th><th>Unità</th><th>Riferimento</th></tr></thead>
+      <tbody><tr><td>Creatinina</td><td>1,48</td><td>mg/dL</td><td>0,70 - 1,20</td></tr>
+      <tr><td>Potassio</td><td>5,3</td><td>mmol/L</td><td>3,5 - 5,1</td></tr></tbody></table></text>
+  </section></component></structuredBody></component>
+</ClinicalDocument>

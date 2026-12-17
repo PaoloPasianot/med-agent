@@ -1,45 +1,5 @@
 #!/usr/bin/env bash
-# leggi FILE...: stampa il testo di un documento (txt, pdf, docx, odt) senza
-# creare file. medagent lo usa per i referti, il modello per leggere i file.
-set -uo pipefail
-
-# Toglie i caratteri di controllo (il salto pagina dei PDF, per esempio) tranne
-# tabulazione e a capo: goose li rifiuta nelle ricette.
-pulisci() { LC_ALL=C tr -d '\000-\010\013\014\016-\037'; }
-
-[ $# -ge 1 ] || { echo "Uso: leggi FILE..."; exit 2; }
-stato=0
-for f in "$@"; do
-    [ $# -gt 1 ] && printf '===== %s =====\n' "$f"
-    if [ ! -f "$f" ]; then echo "File non trovato: $f"; stato=1; continue; fi
-    est="$(printf '%s' "${f##*.}" | tr '[:upper:]' '[:lower:]')"
-    case "$est" in
-    pdf)
-        if ! command -v pdftotext >/dev/null; then
-            echo "Manca pdftotext: installa poppler-utils (Linux) o poppler (macOS)."; stato=1; continue
-        fi
-        testo="$(pdftotext -layout "$f" - 2>/dev/null | pulisci)"
-        if [ -z "$(printf '%s' "$testo" | tr -d '[:space:]')" ]; then
-            echo "Il PDF non contiene testo (probabilmente è una scansione): serve l'OCR, non ancora disponibile."
-            stato=1
-        else
-            printf '%s\n' "$testo"
-        fi ;;
-    docx|odt)
-        python3 -I -c '
-import re, sys, zipfile
-path, est = sys.argv[1], sys.argv[2]
-parte = "word/document.xml" if est == "docx" else "content.xml"
-xml = zipfile.ZipFile(path).read(parte).decode("utf-8", "replace")
-fine = r"</w:p>|<w:br/>|<w:tab/>" if est == "docx" else r"</text:p>|</text:h>|<text:line-break/>|<text:tab/>"
-xml = re.sub(fine, lambda m: "\t" if "tab" in m.group(0) else "\n", xml)
-testo = re.sub(r"<[^>]+>", "", xml)
-for a, b in (("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&apos;", "'"'"'"), ("&amp;", "&")):
-    testo = testo.replace(a, b)
-print(testo.strip())
-' "$f" "$est" | pulisci || stato=1 ;;
-    *)
-        pulisci <"$f" ;;
-    esac
-done
-exit $stato
+# leggi FILE...: stampa il testo di un documento (testo, PDF anche scansionato, Word, OpenDocument,
+# pagine web, immagini, file firmati .p7m) senza creare file. Fa tutto leggi.py, qui accanto:
+# medagent lo usa per i referti, il modello per leggere i file dalla shell di goose.
+exec "${MEDAGENT_PY:-python3}" -I "$(cd "$(dirname "$0")" && pwd)/leggi.py" "$@"
