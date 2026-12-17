@@ -362,9 +362,22 @@ nuovo, con un secondo prompt dopo di esso e con un file danneggiato. Il file pes
 rilegge in 0,05 s; la richiesta legge 123 token in 2,8 s invece di 1.366 in 27-30 s. Per il 26B il
 file sarebbe di circa 470 MB.
 
+**Prime misure su un PC Windows (17 dicembre):** Ryzen 7 5800X3D (8 core Zen 3, AVX2, DDR4), installatore
+nativo. `medagent referto`: 972 token letti in 17,5 s (55,6 token/s), 273 scritti in 47,5 s (5,8 token/s).
+Chat con goose: la prima sessione legge e salva il turno di sistema (1.222 token in 23,3 s), la sessione
+dopo `medagent ferma` lo rilegge da disco in 0,06 s e legge 11 token in 0,2 s.
+
+**I thread di scrittura scelti dal motore.** Sul 5800X3D la scrittura va più veloce con 6 thread che con
+tutti gli 8 core (7,18 contro 6,21 token/s): scrivere un token è un passaggio sui pesi, limitato dalla
+memoria, dove gli ultimi core costano più di quanto rendono, mentre la lettura del prompt vuole tutti i
+core. Nessun risultato dipende dal numero di thread (logit identici al bit con 2 e 4 thread), quindi il
+motore usa una squadra sua per la scrittura: in modalità server parte da tutti i core, ne toglie uno alla
+volta misurando 8 token per volta e tiene il più veloce; lo scrive nel log (`writing with N threads`).
+`GEMMA4_DECODE_THREADS` la fissa a mano.
+
 **Non ancora fatto (in ordine di priorità):**
 
-1. **Misure sul Mac dei kernel NEON**, e su un PC Windows da studio.
+1. **Misure sul Mac dei kernel NEON**; sul PC Windows, la scrittura con i thread scelti dal motore.
 2. **Il ragionamento in chat:** prima di ogni risposta o strumento il modello ragiona per 300-500 token
    (circa un minuto qui). Si vede mentre si forma, ma resta tempo.
 3. Catalogo di `coli setup`, modello operativo veloce (Gemma 4 E2B, stesso motore), goose Desktop.
