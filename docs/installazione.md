@@ -116,13 +116,24 @@ installa nella home di Linux, non in `/mnt/c`.
 ./med-agent/pacchetto/installa.sh 26b
 ```
 
-Installa MedGemma 2 26B-A4B: 17 GB su disco. In RAM tiene solo una parte degli
-"esperti" del modello (32 per strato su 128, circa 6 GB in tutto) e legge gli altri
-dal disco quando servono. Serve un SSD: da un disco meccanico è inutilizzabile. Con
-più RAM libera va più veloce: `MEDAGENT_CAP=64 ./med-agent/pacchetto/installa.sh 26b`
-ne tiene 64 (circa 9 GB). Nelle prove ha risposto meglio dell'E4B a una domanda sui
-farmaci da rivedere con un eGFR di 35, ma è più lento. Diventa il modello attivo;
-rilanciando `installa.sh` senza argomenti si torna all'E4B (non viene riscaricato).
+Installa MedGemma 2 26B-A4B: 17 GB su disco. Il modello è fatto di 128 "esperti" per
+strato, di cui ne usa 8 a ogni token. L'installatore decide quanti tenerne in RAM in
+base alla RAM del PC, lasciando spazio agli altri programmi:
+
+| RAM del PC | Esperti in RAM | RAM usata dal modello |
+|---|---|---|
+| 32 GB o più | tutti (128) | circa 17 GB |
+| 24 GB | 64 | circa 9 GB |
+| 16 GB | 32 | circa 6 GB |
+| meno | 16 | circa 4,5 GB |
+
+Gli esperti che restano fuori si leggono dal disco quando servono: serve un SSD, da un
+disco meccanico è inutilizzabile. Con tutti gli esperti in RAM il 26B legge a ogni token
+più o meno quanto l'E4B. Per scegliere a mano: `MEDAGENT_CAP=64 ./med-agent/pacchetto/installa.sh 26b`
+(su Windows `set MEDAGENT_CAP=64` prima di `INSTALLA.bat 26b`). Nelle prove ha risposto
+meglio dell'E4B a una domanda sui farmaci da rivedere con un eGFR di 35. Diventa il
+modello attivo; rilanciando l'installatore senza argomenti si torna all'E4B (non viene
+riscaricato).
 
 ## Uso
 

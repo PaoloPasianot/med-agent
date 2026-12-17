@@ -34,10 +34,8 @@ e4b)
     GGUF="medgemma-2-26B-A4B-it-UD-Q4_K_XL.gguf"
     SHA256="9744ed7f62c5e371355a0ffebb990e23d21c2736faa0ee7a5affa9de50c63956"
     BYTE=17010980672
-    # 32 esperti per strato in RAM: circa 6 GB in tutto, il resto letto dal disco.
-    # Senza limite il motore prende quasi tutta la RAM libera (più veloce, ma
-    # lascia poco al resto del PC). MEDAGENT_CAP lo cambia.
-    SERVE_GB=18; RAM_MIN_GB=8; CAP="${MEDAGENT_CAP:-32}" ;;
+    # Gli esperti per strato tenuti in RAM si scelgono sotto, dalla RAM del PC; MEDAGENT_CAP a mano.
+    SERVE_GB=18; RAM_MIN_GB=8; CAP="${MEDAGENT_CAP:-}" ;;
 *)
     echo "Uso: $0 [e4b|26b]"; exit 2 ;;
 esac
@@ -98,6 +96,14 @@ fi
 
 echo "  RAM: $MEM_GB GB"
 [ "$MEM_GB" -ge "$RAM_MIN_GB" ] || echo "  ATTENZIONE: con meno di $RAM_MIN_GB GB di RAM il modello $SCELTA sarà molto lento o non partirà."
+if [ "$SCELTA" = 26b ] && [ -z "$CAP" ]; then
+    # Esperti per strato tenuti in RAM (su 128), lasciando spazio agli altri programmi: tutti con
+    # 32 GB (il modello ne usa circa 17), 64 con 24 GB (circa 9), 32 con 16 GB (circa 6), 16 sotto
+    # (circa 4,5). Gli altri si leggono dal disco quando servono: più ne restano fuori, più è lento.
+    if [ "$MEM_GB" -ge 30 ]; then CAP=128; elif [ "$MEM_GB" -ge 22 ]; then CAP=64
+    elif [ "$MEM_GB" -ge 14 ]; then CAP=32; else CAP=16; fi
+    echo "  esperti del 26B tenuti in RAM: $CAP per strato su 128"
+fi
 
 mkdir -p "$MEDAGENT_HOME"/{bin,strumenti,compiti,modelli,log,ricette,goose/config/skills,goose/casa}
 LIBERI_GB=$(df -Pk "$MEDAGENT_HOME" | awk 'NR==2 {printf "%d", $4/1048576}')

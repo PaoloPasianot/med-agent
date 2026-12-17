@@ -30,8 +30,8 @@ switch ($Modello.ToLower()) {
         $ModelloId = 'medgemma-2-26b'; $HfRepo = 'unsloth/medgemma-2-26B-A4B-it-GGUF'
         $Gguf = 'medgemma-2-26B-A4B-it-UD-Q4_K_XL.gguf'
         $Sha256 = '9744ed7f62c5e371355a0ffebb990e23d21c2736faa0ee7a5affa9de50c63956'; $Byte = 17010980672
-        # 32 esperti per strato in RAM: circa 6 GB in tutto, il resto letto dal disco
-        $ServeGb = 18; $RamMinGb = 8; $Cap = if ($env:MEDAGENT_CAP) { $env:MEDAGENT_CAP } else { '32' }
+        # gli esperti per strato tenuti in RAM si scelgono sotto, dalla RAM del PC; MEDAGENT_CAP a mano
+        $ServeGb = 18; $RamMinGb = 8; $Cap = if ($env:MEDAGENT_CAP) { $env:MEDAGENT_CAP } else { '' }
     }
     default { Write-Host 'Uso: INSTALLA.bat [e4b|26b]'; exit 2 }
 }
@@ -72,6 +72,13 @@ $MemGb = [math]::Floor((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemor
 Write-Host "  RAM: $MemGb GB"
 if ($MemGb -lt $RamMinGb) {
     Write-Host "  ATTENZIONE: con meno di $RamMinGb GB di RAM il modello $Modello sarà molto lento o non partirà." -ForegroundColor Yellow
+}
+if ($ModelloId -eq 'medgemma-2-26b' -and -not $Cap) {
+    # Esperti per strato tenuti in RAM (su 128), lasciando spazio agli altri programmi: tutti con
+    # 32 GB (il modello ne usa circa 17), 64 con 24 GB (circa 9), 32 con 16 GB (circa 6), 16 sotto
+    # (circa 4,5). Gli altri si leggono dal disco quando servono: più ne restano fuori, più è lento.
+    $Cap = if ($MemGb -ge 30) { '128' } elseif ($MemGb -ge 22) { '64' } elseif ($MemGb -ge 14) { '32' } else { '16' }
+    Write-Host "  esperti del 26B tenuti in RAM: $Cap per strato su 128"
 }
 foreach ($d in 'bin', 'strumenti', 'strumenti\pagina', 'arrivo', 'compiti', 'modelli', 'log', 'ricette', 'goose\config\skills') {
     New-Item -ItemType Directory -Force -Path (Join-Path $MedHome $d) | Out-Null
