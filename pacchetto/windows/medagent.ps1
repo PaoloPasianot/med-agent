@@ -136,9 +136,11 @@ switch ($comando) {
         $ErrorActionPreference = $vecchia
         # quello che fosse rimasto acceso: motori e gateway che girano da questa cartella, il router
         $cartella = (Join-Path $MedHome 'colibri\c').ToLower()
+        $llama = (Join-Path $MedHome 'llama').ToLower()
         $router = $Router.ToLower()
         Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
             ($_.Name -eq 'gemma4.exe' -and $_.ExecutablePath -and $_.ExecutablePath.ToLower().StartsWith($cartella)) -or
+            ($_.Name -eq 'llama-server.exe' -and $_.ExecutablePath -and $_.ExecutablePath.ToLower().StartsWith($llama)) -or
             ($_.Name -like 'python*' -and $_.CommandLine -and ($_.CommandLine.ToLower().Contains($cartella) -or
                                                                $_.CommandLine.ToLower().Contains($router)))
         } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
@@ -153,6 +155,37 @@ switch ($comando) {
         & $Py -I $Router stato --casa $MedHome --porta $conf.porta
         & $Py -I (Join-Path $Strumenti 'finestra.py') --casa $MedHome --stato
     }
+    'hardware' {
+        # Com'è fatto questo PC (processore, RAM, schede video, disco) e in quali modi ci possono
+        # girare i modelli; se la misura è già stata fatta, cosa ha scelto e se va rifatta.
+        & $Py -I (Join-Path $Strumenti 'piano.py') --casa $MedHome --misura @resto
+        exit $LASTEXITCODE
+    }
+    'motore' {
+        # llama.cpp, il secondo motore, per le schede video: `medagent motore installa` scarica i
+        # pacchetti che servono a questo PC (o quelli indicati: vulkan, cuda-12.4, cuda-13.5, cpu).
+        $azione = if ($resto.Count -gt 0) { $resto[0] } else { 'stato' }
+        if ($azione -eq 'installa') {
+            # un modello acceso tiene aperte le librerie di llama.cpp, che Windows non lascia sostituire
+            $vecchia = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+            & $Py -I $Router ferma --casa $MedHome --porta $conf.porta | Out-Null
+            $ErrorActionPreference = $vecchia
+            $argomenti = @('installa', '--casa', $MedHome)
+            if ($resto.Count -gt 1) { $argomenti += @('--varianti', $resto[1]) }
+        } elseif ($azione -eq 'stato') {
+            $argomenti = @('stato', '--casa', $MedHome)
+        } else {
+            Write-Host 'Uso: medagent motore [installa [VARIANTI] | stato]'; exit 2
+        }
+        & $Py -I (Join-Path $Strumenti 'motori.py') @argomenti
+        exit $LASTEXITCODE
+    }
+    'misura' {
+        # Prova i modelli su questo PC in ogni modo possibile (il nostro motore, llama.cpp sulla
+        # scheda) e scrive in piano.json quale usare: qualche minuto, con i modelli spenti.
+        & $Py -I (Join-Path $Strumenti 'misura.py') --casa $MedHome --porta $conf.porta --ctx $conf.ctx @resto
+        exit $LASTEXITCODE
+    }
     default {
         Write-Host @"
 Uso: medagent [comando]
@@ -166,6 +199,9 @@ Uso: medagent [comando]
   ricetta NOME [k=v]   esegue una ricetta di $MedHome\ricette
   pulisci              cancella lo storico delle chat e il prompt di sistema salvato
   avvia | ferma | stato  i modelli: "veloce" per la chat e le schede, "clinico" per i referti
+  hardware             com'è fatto questo PC e come ci possono girare i modelli
+  motore installa      scarica llama.cpp, il motore per le schede video, se a questo PC serve
+  misura               prova i modelli su questo PC e sceglie il modo più veloce per ognuno
 I documenti: .pdf (anche scansionati), .docx, .doc, .rtf, .odt, .txt, .html, immagini, .p7m.
 "@
     }

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """motori.py: i motori che fanno girare i modelli: come si installano e come si lanciano.
 
-    motori.py installa --casa DIR [--varianti vulkan,cuda-12.4]   scarica llama.cpp (build fissata)
+    motori.py installa --casa DIR [--varianti vulkan,cuda-12.4]   scarica llama.cpp (build fissata);
+                                                                  senza varianti, quelle che il piano
+                                                                  chiede per questo PC (piano.py)
     motori.py stato --casa DIR                                    cosa c'è e quali schede vede
 
 I motori sono due. "colibri" è il nostro gemma4 nel fork di Colibri: gira sul processore, tiene
@@ -17,6 +19,7 @@ non servono. Solo libreria standard di Python.
 """
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 import platform
@@ -335,6 +338,13 @@ def comando(casa, modello, profilo, porta, ctx, modo, chiave=""):
 
 # ---------------------------------------------------------------- riga di comando
 
+def _accanto(nome):
+    spec = importlib.util.spec_from_file_location(nome, os.path.join(os.path.dirname(os.path.abspath(__file__)), nome + ".py"))
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("azione", choices=("installa", "stato"))
@@ -350,10 +360,20 @@ def main():
     try:
         if a.azione == "installa":
             varianti = [v.strip() for v in a.varianti.split(",") if v.strip()]
-            if not varianti:
-                sys.exit("Quali varianti? Per esempio: --varianti vulkan")
+            if not varianti:   # quelle che servono a questo PC, dalla scansione
+                hardware, piano = _accanto("hardware"), _accanto("piano")
+                proposta = piano.piano(hardware.rileva(a.casa))
+                varianti = (proposta.get("llama") or {}).get("varianti") or []
+                if not varianti:
+                    print("Su questo PC llama.cpp non serve: i modelli girano sul processore con il nostro motore.")
+                    for nota in proposta["note"]:
+                        print(f"Nota: {nota}")
+                    return
+                grandi = sum(b for v in varianti for _, b, _ in PACCHETTI.get(sistema_e_arch() + (v,), []))
+                print(f"Per questo PC: {', '.join(varianti)} ({grandi / 1e6:.0f} MB da scaricare)")
             fatto = installa_llama(a.casa, varianti)
-            print(f"llama.cpp {fatto['build']} installato in {dir_llama(a.casa)} ({', '.join(fatto['varianti'])})")
+            print(f"llama.cpp {fatto['build']} installato in {dir_llama(a.casa)} ({', '.join(fatto['varianti'])}).")
+            print("Ora `medagent misura` prova i modelli su questo PC e sceglie come farli girare.")
         presente = llama_installato(a.casa)
         if not presente:
             print("llama.cpp non è installato.")

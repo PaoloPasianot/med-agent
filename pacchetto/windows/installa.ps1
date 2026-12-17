@@ -151,9 +151,11 @@ function Ferma-Modello {
         $ErrorActionPreference = $vecchia
     }
     $cartella = (Join-Path $Colibri 'c').ToLower()
+    $llama = (Join-Path $MedHome 'llama').ToLower()                   # llama.cpp, se è installato
     $router = (Join-Path $MedHome 'strumenti\router.py').ToLower()   # il router dei modelli
     Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
         ($_.Name -eq 'gemma4.exe' -and $_.ExecutablePath -and $_.ExecutablePath.ToLower().StartsWith($cartella)) -or
+        ($_.Name -eq 'llama-server.exe' -and $_.ExecutablePath -and $_.ExecutablePath.ToLower().StartsWith($llama)) -or
         ($_.Name -like 'python*' -and $_.CommandLine -and ($_.CommandLine.ToLower().Contains($cartella) -or
                                                            $_.CommandLine.ToLower().Contains($router)))
     } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
@@ -243,9 +245,12 @@ Copy-Item -Recurse -Force (Join-Path $Pacchetto 'goose\skills') $skills
 Copy-Item -Force (Join-Path $Pacchetto 'ricette\*.yaml') (Join-Path $MedHome 'ricette')
 Copy-Item -Force (Join-Path $Pacchetto 'compiti\*.md') (Join-Path $MedHome 'compiti')
 foreach ($f in 'chiedi', 'estrai', 'leggi.py', 'scheda.py', 'modello.py', 'finestra.py', 'coda.py', 'tastiera.py', 'router.py', 'consulto.py',
+             'hardware.py', 'piano.py', 'motori.py', 'misura.py',
              'pagina\index.html', 'pagina\pagina.css', 'pagina\pagina.js') {
     Copy-Item -Force (Join-Path $Pacchetto $f) (Join-Path $MedHome "strumenti\$f")
 }
+# I moduli di RAM e le NPU, che hardware.py chiede a Windows con PowerShell
+Copy-Item -Force (Join-Path $Qui 'hardware.ps1') (Join-Path $MedHome 'strumenti\hardware.ps1')
 Copy-Item -Force (Join-Path $Qui 'leggi.cmd') (Join-Path $MedHome 'strumenti\leggi.cmd')
 # L'OCR di Windows per scansioni e foto, chiamato da leggi.py
 Copy-Item -Force (Join-Path $Qui 'ocr.ps1') (Join-Path $MedHome 'strumenti\ocr.ps1')
@@ -302,3 +307,11 @@ Dal terminale, aprendone uno NUOVO (PowerShell o Prompt dei comandi):
   medagent clinico               la chat con il modello clinico
   medagent ferma                 spegne i modelli e libera la RAM
 "@
+
+# Com'è fatto questo PC e come ci possono girare i modelli: se c'è una scheda video che vale la
+# prova, dice come usarla (medagent motore installa, poi medagent misura). Un errore qui non conta.
+Passo 'Questo PC'
+$vecchia = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+& $Py -I (Join-Path $MedHome 'strumenti\piano.py') --casa $MedHome 2>$null
+if ($LASTEXITCODE -ne 0) { Write-Host "  (non riesco a leggere com'è fatto il PC: medagent hardware)" }
+$ErrorActionPreference = $vecchia

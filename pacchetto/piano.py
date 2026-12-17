@@ -376,6 +376,35 @@ def rapporto(p):
     return "\n".join(righe)
 
 
+def stato_misura(casa, hw, p, llama_installato):
+    """Le righe che dicono a che punto è questo PC: cosa ha scelto la misura, se va rifatta, cosa
+    manca per usare la scheda video. llama_installato: {"varianti": [...]} o None."""
+    righe = []
+    try:
+        with open(os.path.join(casa, "piano.json"), encoding="utf-8") as f:
+            misurato = json.load(f)
+    except (OSError, ValueError):
+        misurato = None
+    servono = (p.get("llama") or {}).get("varianti") or []
+    mancano = [v for v in servono if v not in ((llama_installato or {}).get("varianti") or [])]
+    if misurato and isinstance(misurato.get("modelli"), dict):
+        righe.append(f"Misurato il {misurato.get('quando', '?')}:")
+        for modello, voce in misurato["modelli"].items():
+            scelto = next((m for m in voce.get("modi", []) if m.get("id") == voce.get("scelto")), {})
+            m = scelto.get("misura") or {}
+            velocita = (f": legge {m['lettura']:g} token/s, scrive {m['scrittura']:g}".replace(".", ",")
+                        if m.get("lettura") and m.get("scrittura") else "")
+            righe.append(f"  {MODELLI.get(modello, {}).get('nome', modello)} gira con {voce.get('scelto')}{velocita}")
+        if misurato.get("impronta") != hw.get("impronta"):
+            righe.append("  ATTENZIONE: dopo la misura il PC è cambiato (scheda video, driver o RAM): rifalla con `medagent misura`")
+    if mancano:
+        righe.append("Per usare la scheda video: `medagent motore installa` (scarica llama.cpp: "
+                     + ", ".join(NOMI_VARIANTI.get(v, v) for v in mancano) + "), poi `medagent misura`")
+    elif servono and not misurato:
+        righe.append("llama.cpp è installato ma questo PC non è ancora stato misurato: `medagent misura`")
+    return righe
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--casa", help="la cartella di MedAgent")
@@ -401,6 +430,12 @@ def main():
         print(hardware.rapporto(hw))
         print()
         print(rapporto(p))
+        if a.casa:
+            spec = importlib.util.spec_from_file_location("motori", os.path.join(os.path.dirname(os.path.abspath(__file__)), "motori.py"))
+            motori = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(motori)
+            for riga in stato_misura(os.path.abspath(a.casa), hw, p, motori.llama_installato(os.path.abspath(a.casa))):
+                print(riga)
 
 
 if __name__ == "__main__":

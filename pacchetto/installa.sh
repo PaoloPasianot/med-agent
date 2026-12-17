@@ -208,7 +208,8 @@ install -m 755 "$QUI/medagent-shell" "$MEDAGENT_HOME/bin/medagent-shell"
 install -m 755 "$QUI/leggi" "$MEDAGENT_HOME/strumenti/leggi"
 install -m 755 "$QUI/chiedi" "$MEDAGENT_HOME/strumenti/chiedi"
 install -m 755 "$QUI/estrai" "$MEDAGENT_HOME/strumenti/estrai"
-for modulo in leggi.py scheda.py modello.py finestra.py coda.py tastiera.py router.py consulto.py; do
+for modulo in leggi.py scheda.py modello.py finestra.py coda.py tastiera.py router.py consulto.py \
+              hardware.py piano.py motori.py misura.py; do
     install -m 644 "$QUI/$modulo" "$MEDAGENT_HOME/strumenti/$modulo"
 done
 mkdir -p "$MEDAGENT_HOME/strumenti/pagina" "$MEDAGENT_HOME/arrivo"
@@ -232,3 +233,9 @@ Per usarlo:
 Per scrivere solo "medagent", aggiungi questa riga a ~/.bashrc (o ~/.zshrc):
   export PATH="$MEDAGENT_HOME/bin:\$PATH"
 EOF
+
+# Com'è fatto questo PC e come ci possono girare i modelli: se c'è una scheda video che vale la
+# prova, dice come usarla (medagent motore installa, poi medagent misura). Un errore qui non conta.
+passo "Questo PC"
+"$PY" -I "$MEDAGENT_HOME/strumenti/piano.py" --casa "$MEDAGENT_HOME" 2>/dev/null \
+    || echo "  (non riesco a leggere com'è fatto il PC: medagent hardware)"

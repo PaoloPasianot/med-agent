@@ -132,6 +132,28 @@ pulisci)
 stato)
     "$PY" -I "$ROUTER" stato --casa "$MEDAGENT_HOME" --porta "$PORTA"
     "$PY" -I "$MEDAGENT_HOME/strumenti/finestra.py" --casa "$MEDAGENT_HOME" --stato ;;
+hardware)
+    # Com'è fatto questo PC (processore, RAM, schede video, disco) e in quali modi ci possono girare
+    # i modelli; se la misura è già stata fatta, cosa ha scelto e se va rifatta.
+    exec "$PY" -I "$MEDAGENT_HOME/strumenti/piano.py" --casa "$MEDAGENT_HOME" --misura "$@" ;;
+motore)
+    # llama.cpp, il secondo motore, per le schede video: `medagent motore installa` scarica i
+    # pacchetti che servono a questo PC (o quelli indicati: vulkan, cuda-12.4, cuda-13.5, metal, cpu).
+    azione="${1:-stato}"
+    case "$azione" in
+    installa)
+        "$PY" -I "$ROUTER" ferma --casa "$MEDAGENT_HOME" --porta "$PORTA" >/dev/null 2>&1 || true
+        if [ -n "${2:-}" ]; then
+            exec "$PY" -I "$MEDAGENT_HOME/strumenti/motori.py" installa --casa "$MEDAGENT_HOME" --varianti "$2"
+        fi
+        exec "$PY" -I "$MEDAGENT_HOME/strumenti/motori.py" installa --casa "$MEDAGENT_HOME" ;;
+    stato) exec "$PY" -I "$MEDAGENT_HOME/strumenti/motori.py" stato --casa "$MEDAGENT_HOME" ;;
+    *) echo "Uso: medagent motore [installa [VARIANTI] | stato]"; exit 2 ;;
+    esac ;;
+misura)
+    # Prova i modelli su questo PC in ogni modo possibile (il nostro motore, llama.cpp sulla scheda)
+    # e scrive in piano.json quale usare: qualche minuto, con i modelli spenti.
+    exec "$PY" -I "$MEDAGENT_HOME/strumenti/misura.py" --casa "$MEDAGENT_HOME" --porta "$PORTA" --ctx "$CTX" "$@" ;;
 *)
     cat <<EOF
 Uso: medagent [comando]
@@ -145,6 +167,9 @@ Uso: medagent [comando]
   ricetta NOME [k=v]   esegue una ricetta di $MEDAGENT_HOME/ricette
   pulisci              cancella lo storico delle chat e il prompt di sistema salvato
   avvia | ferma | stato  i modelli: "veloce" per la chat e le schede, "clinico" per i referti
+  hardware             com'è fatto questo PC e come ci possono girare i modelli
+  motore installa      scarica llama.cpp, il motore per le schede video, se a questo PC serve
+  misura               prova i modelli su questo PC e sceglie il modo più veloce per ognuno
 I documenti: .pdf (anche scansionati), .docx, .doc, .rtf, .odt, .txt, .html, immagini, .p7m.
 EOF
     ;;
