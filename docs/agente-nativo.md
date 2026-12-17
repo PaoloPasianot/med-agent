@@ -1,7 +1,8 @@
 # L'agente nativo: MedAgent senza goose
 
-*17 dicembre 2026. Stato: scritto e provato su Linux; **non ancora compilato né avviato su Windows,
-non ancora provato con MedGemma**. Il pacchetto in `pacchetto/` usa ancora goose.*
+*17 dicembre 2026. Stato: scritto e provato in automatico su Linux e su Windows; **nessuno ha ancora
+visto né usato la finestra, e niente è stato provato con MedGemma**. Il pacchetto in `pacchetto/`
+usa ancora goose.*
 
 L'agente che parla con il modello locale è stato riscritto con lo stack Microsoft: C# e .NET 10,
 Microsoft Agent Framework, WinUI 3. Fa quello che il pacchetto chiedeva a goose (chat, una domanda,
@@ -91,17 +92,19 @@ un sì scritto. Un comando non si può autorizzare una volta per tutte.
 | ViewModel | 8 prove con i servizi veri | tutte riuscite |
 | Applicazione WinUI: codice C# | Compilato su Linux contro gli assembly veri di Windows App SDK 2.7.2, con gli analizzatori | compila |
 | Applicazione WinUI: viste XAML | 717 controlli generati dalle viste e verificati dal compilatore C#: ogni elemento, proprietà, evento, percorso `x:Bind`, `x:Uid` con la sua risorsa, nome per le tecnologie assistive | tutti riusciti; quattro errori messi apposta sono stati trovati |
-| **Applicazione WinUI compilata e avviata** | **Non fatto.** Il compilatore XAML di WinUI gira solo su Windows | da fare (T21) |
-| **Su Windows:** `cmd /C`, chiusura dell'albero dei processi, cifratura DPAPI | **Non provato** | da fare (T22) |
+| Su Windows (`windows-latest`, nel flusso di lavoro) | L'applicazione compilata dal compilatore XAML; poi aperta, con il controllo che la finestra resti aperta venti secondi; le 102 prove, che lì usano `cmd /C` e la cifratura DPAPI | compila; la finestra "MedAgent" si apre e resta; prove riuscite |
+| **La finestra guardata e usata da una persona** | **Non fatto**: aspetto, tastiera, lettore di schermo, trascinamento, una conversazione vera | da fare (T21) |
+| **Su Windows:** chiusura dell'albero dei processi, rifiuto dei comandi su più righe | **Non provato**: le prove sono scritte per bash | da fare (T22) |
 | **Con MedGemma vero** | **Non provato.** Non sappiamo come il modello usa gli strumenti con i nomi nuovi né quanto tempo impiega | da fare (T23) |
 
-Il flusso di lavoro `.github/workflows/agente-nativo.yml` compila l'applicazione su Windows a ogni
-modifica: è il primo posto in cui il compilatore XAML la vede.
+Il flusso di lavoro `.github/workflows/agente-nativo.yml` rifà tutto questo a ogni modifica, su
+Linux e su Windows. Dei suoi risultati qui si è potuto leggere l'esito di ogni lavoro e le
+annotazioni, non il registro completo.
 
 ## Che cosa manca prima di togliere goose dal pacchetto
 
-1. Compilare e aprire l'applicazione su Windows e correggere ciò che emerge (T21).
-2. Provare su Windows comandi, interruzione e cifratura delle sessioni (T22).
+1. Aprire l'applicazione su un PC Windows, usarla, e correggere ciò che emerge (T21).
+2. Provare su Windows l'interruzione di un comando lungo (T22).
 3. Un giro completo con MedGemma 2 sul PC di prova, misurando i tempi contro goose (T23).
 4. Solo allora, sostituire goose negli script di installazione (T24).
 

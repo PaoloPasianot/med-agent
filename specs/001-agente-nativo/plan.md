@@ -150,8 +150,9 @@ La trascrizione mostrata si ricava dallo stato: una sola copia dei dati.
 | `MedAgent.Cli` | Avviata davvero contro il server finto | Linux |
 | Codice C# di `MedAgent.App` | Compilato contro gli assembly veri di Windows App SDK (`tests/MedAgent.App.TypeCheck`) | Linux |
 | Viste XAML | Dalle viste si genera codice C# che nomina ogni elemento, proprietà, evento, percorso `x:Bind` e risorsa `x:Uid`: se un nome non esiste, la compilazione fallisce. Controlla anche che ogni controllo abbia un nome per le tecnologie assistive | Linux |
-| `MedAgent.App` compilata dal compilatore XAML e avviata | **Non in questo ambiente**: il compilatore XAML richiede Windows. La compila il flusso di lavoro `agente-nativo.yml` su `windows-latest` | Windows, da fare |
-| DPAPI, `cmd /C`, chiusura dell'albero dei processi su Windows | **Non provato** | Windows, da fare |
+| `MedAgent.App` compilata dal compilatore XAML e aperta | Nel flusso di lavoro `agente-nativo.yml`: compila, poi apre l'applicazione e controlla che la finestra resti | Windows (`windows-latest`) |
+| DPAPI e `cmd /C` | Le stesse prove, che su Windows prendono quei rami | Windows (`windows-latest`) |
+| La finestra usata da una persona; chiusura dell'albero dei processi su Windows | **Non provato** | Windows, da fare |
 | Con MedGemma vero | **Non provato** | PC di prova, da fare |
 
 ## 8. Rischi

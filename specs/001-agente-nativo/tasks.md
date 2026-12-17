@@ -5,7 +5,8 @@
 Ogni compito dice quali requisiti di [spec.md](spec.md) copre, dov'è il codice e quale prova lo
 esercita. Lo stato:
 
-- `[x]` fatto e provato qui (Linux);
+- `[x]` fatto e provato (su Linux qui, e su Windows nel flusso di lavoro `agente-nativo.yml`, dove
+  dice "Windows");
 - `[~]` scritto, ma una parte non è provata dove deve girare: è scritto quale;
 - `[ ]` da fare.
 
@@ -46,8 +47,9 @@ Le prove stanno in `tests/MedAgent.Core.Tests` (sigla **C**) e `tests/MedAgent.P
   `ShellRunner.cs`, `DocumentReader.cs`.
   C: `Legge_documenti_ed_elenca_cartelle`, `Usa_il_lettore_configurato`, `Scrive_un_file`,
   `Esegue_un_comando`, `Ferma_un_comando_con_i_suoi_figli`.
-  *`cmd /C`, il rifiuto dei comandi su più righe e la chiusura dei processi su Windows non sono
-  provati; il lettore vero (`leggi.py`) è stato sostituito nelle prove da uno finto.*
+  *Su Windows le prove delle conversazioni lanciano comandi veri con `cmd /C` e passano; il rifiuto
+  dei comandi su più righe e la chiusura dell'albero dei processi su Windows non hanno una prova.
+  Il lettore vero (`leggi.py`) è stato sostituito nelle prove da uno finto.*
 - [x] **T09** Rischio dei comandi (FR-025). `Core/Tools/CommandRiskAnalyzer.cs`.
   C: `Riconosce_i_comandi_rischiosi` (14 comandi), `Non_avvisa_sui_comandi_innocui` (6).
 - [x] **T10** Regole e scelte salvate (FR-020 … FR-024). `Core/Permissions/`.
@@ -70,10 +72,11 @@ Le prove stanno in `tests/MedAgent.Core.Tests` (sigla **C**) e `tests/MedAgent.P
   C: `Il_contesto_si_compatta_senza_chiamare_il_modello`, `Riassume_su_richiesta`,
   `Contesto_superato_e_errori_del_modello`.
   *La compattazione usa la stima dei token di Agent Framework, non il tokenizzatore di Gemma.*
-- [~] **T14** Sessioni (FR-050 … FR-054). `Core/Sessions/`.
+- [x] **T14** Sessioni (FR-050 … FR-054). `Core/Sessions/`.
   C: `Ritrova_e_riprende_le_conversazioni`, `La_cancellazione_toglie_il_contenuto_dal_disco`,
   `I_dati_sono_riservati_all_utente`, `Una_conversazione_non_salvata_non_lascia_tracce`,
-  `Protegge_e_rilegge_il_contenuto`. *La cifratura DPAPI (FR-053) gira solo su Windows: non provata.*
+  `Protegge_e_rilegge_il_contenuto`. La cifratura DPAPI (FR-053) è esercitata da queste prove
+  quando girano su Windows.
 
 ## Fase 5. Ricette ed estensioni
 
@@ -97,9 +100,10 @@ Le prove stanno in `tests/MedAgent.Core.Tests` (sigla **C**) e `tests/MedAgent.P
   P: `Chat_con_uno_strumento`, `Conferma_nella_chat`, `Stop_riprova_ed_errori`, `Trascina_un_file`,
   `Cronologia`, `Ricette`, `Impostazioni`, `Stato_del_modello`.
 - [~] **T19** Applicazione WinUI 3 (FR-100 … FR-108). `src/MedAgent.App/`.
-  *Il codice C# compila contro gli assembly veri di Windows App SDK e i nomi usati dalle viste sono
-  verificati (T20). **Non è stata compilata dal compilatore XAML né avviata**: aspetto, navigazione
-  da tastiera, lettore di schermo e trascinamento dei file sono da provare su Windows.
+  Su Windows (`windows-latest`) il compilatore XAML la compila, e il flusso di lavoro la apre e
+  controlla che la finestra "MedAgent" resti aperta venti secondi.
+  ***Nessuno l'ha ancora vista né usata**: aspetto, navigazione da tastiera, lettore di schermo,
+  trascinamento dei file e una conversazione vera dentro la finestra sono da provare su un PC.
   Le risposte sono mostrate come testo semplice: il Markdown non è interpretato.*
 - [x] **T20** Controllo dell'applicazione senza compilatore XAML (FR-106, FR-107).
   `tests/MedAgent.App.TypeCheck/`. 717 controlli; quattro errori messi apposta (percorso `x:Bind`,
@@ -107,9 +111,11 @@ Le prove stanno in `tests/MedAgent.Core.Tests` (sigla **C**) e `tests/MedAgent.P
 
 ## Fase 7. Da fare su Windows e con il modello vero
 
-- [ ] **T21** Compilare e avviare `MedAgent.App` su Windows; correggere ciò che emerge.
-  Il flusso di lavoro `agente-nativo.yml` la compila su `windows-latest`.
-- [ ] **T22** Provare su Windows: `cmd /C`, chiusura dell'albero dei processi, DPAPI.
+- [~] **T21** Compilare e avviare `MedAgent.App` su Windows; correggere ciò che emerge.
+  *Fatto nel flusso di lavoro: compila e la finestra si apre. Da fare a mano: guardarla e usarla.*
+- [~] **T22** Provare su Windows: `cmd /C`, chiusura dell'albero dei processi, DPAPI.
+  *`cmd /C` e DPAPI passano nelle prove su Windows; la chiusura dell'albero dei processi e il
+  rifiuto dei comandi su più righe no: le loro prove sono scritte per bash.*
 - [ ] **T23** Un giro completo con MedGemma 2: lettura di un documento, un comando con conferma;
   tempi a confronto con goose (NFR-1, spec.md §8).
 - [ ] **T24** Sostituire goose negli script di installazione (dopo T21–T23).
