@@ -24,11 +24,13 @@ Come ci si è arrivati, nell'ordine dello sviluppo guidato dalle specifiche:
 
 | Progetto | Che cos'è | Dove gira |
 |---|---|---|
-| `src/MedAgent.Core` | L'agente: client del modello, strumenti, permessi, conversazioni, sessioni, ricette, estensioni MCP | Windows, Linux, macOS |
+| `src/MedAgent.Core` | L'agente: client del modello, strumenti, permessi, conversazioni, sessioni, ricette, estensioni MCP, schede dei documenti | Windows, Linux, macOS |
 | `src/MedAgent.Cli` | La riga di comando `medagent-agente` | Windows, Linux, macOS |
 | `src/MedAgent.Presentation` | I ViewModel dell'applicazione | Windows, Linux, macOS |
 | `src/MedAgent.App` | L'applicazione WinUI 3 | Windows 10 (19041) e successivi |
-| `tests/MedAgent.Core.Tests`, `tests/MedAgent.Presentation.Tests` | 102 prove, con un motore finto che parla come quello vero | ovunque |
+| `src/MedAgent.Desktop` | Controllo del desktop e tastiera della scrittura guidata | Windows |
+| `tests/MedAgent.Core.Tests`, `tests/MedAgent.Presentation.Tests` | 162 prove, con un motore finto che parla come quello vero | ovunque |
+| `tests/MedAgent.Desktop.Tests` | 4 prove su una finestra vera | Windows |
 | `tests/MedAgent.App.TypeCheck` | Il controllo dell'applicazione WinUI dove il compilatore XAML non c'è | Linux, macOS |
 
 ## Provarlo su un PC Windows
@@ -92,6 +94,50 @@ finestra di prova, scrivono in una casella, premono un pulsante, cambiano una sp
 vero del mouse e premono tasti. **Non è stato provato con MedGemma che decide i passi, né su
 Millewin.** Resta possibile aggiungere Windows-MCP a mano come estensione, ma non serve più.
 
+## Le schede: dal documento al gestionale
+
+La pagina *Schede* fa quello che oggi fa `medagent finestra`, dentro l'applicazione.
+
+1. **Il documento entra in coda.** Si salva o si stampa in PDF nella cartella `arrivo` (dentro la
+   cartella di MedAgent; *Apri la cartella di arrivo* la mostra), oppure si sceglie con *Aggiungi
+   documenti*. Un file entra in coda quando ha smesso di cambiare.
+2. **Il modello lo trascrive**, un documento alla volta e solo quando è acceso; a modello spento il
+   documento aspetta. Poi, senza modello, ogni voce è ricercata nel testo del documento.
+3. **La scheda si rilegge.** In alto il paziente e le voci da controllare per prime, con il motivo
+   (un valore che nel documento non c'è, un valore non accanto al suo esame, una frase riscritta).
+   Un risultato si corregge scrivendoci sopra; resta anche quello letto. La spunta sceglie gli
+   esami da scrivere: di partenza solo quelli ritrovati nel documento.
+4. **Si scrive nel gestionale.** Con *Copia*, oppure con la scrittura guidata: si spunta *Ho
+   controllato: nel gestionale è aperto questo paziente*, si preme *Inizia a scrivere*, si mette il
+   cursore nel campo e si preme **Ctrl+Alt+V**: MedAgent batte lì il prossimo valore. Ctrl+Alt+S
+   salta una voce, Ctrl+Alt+Z torna indietro. Che cosa battere per ogni esame lo dice il modello
+   di battitura, per esempio `{risultato}{TAB}`.
+5. ***Fatto*** cancella la scheda e, se lo si chiede, il documento.
+
+Le regole della scrittura guidata sono quelle di oggi: non si scrive senza la conferma del
+paziente; il primo programma in cui si scrive diventa quello della scheda e in un altro non si
+scrive; la pagina avvisa se nel titolo della finestra non c'è il nome del paziente; ogni valore
+scritto finisce nel registro (`dati/registro`).
+
+Da sapere:
+
+- **Non tenere aperte insieme questa pagina e `medagent finestra`**: sorvegliano la stessa cartella
+  di arrivo e leggerebbero due volte lo stesso documento.
+- Elenco e schede stanno in `dati/schede`, cifrati per l'utente di Windows come le conversazioni.
+  Il registro delle scritture è in chiaro, perché serve a rileggere che cosa è stato scritto e dove.
+- Il documento originale non è mostrato dentro la pagina: *Apri il documento* lo apre con il
+  programma di Windows, da tenere accanto. Il testo letto è in fondo alla scheda.
+- I tasti si cambiano in `impostazioni.json`, per esempio `"Typing": { "WriteKey": "f9" }`. Se
+  Windows non concede un tasto, perché lo usa un altro programma, la pagina lo dice.
+
+Come è stato provato: il controllo delle voci sul testo dà gli stessi risultati della versione
+Python su 28 documenti (177 esami), e le regole della scrittura guidata lo stesso stato su 65 passi;
+quindici comportamenti rotti apposta sono stati tutti scoperti dalle prove. Su Windows, nel flusso
+di lavoro, la tastiera vera scrive in una finestra di prova e i tasti globali funzionano, e
+l'applicazione mette in coda un documento salvato nella cartella di arrivo. **Non è stato provato
+con MedGemma che trascrive, né scrivendo in Millewin; la scheda aperta a schermo nessuno l'ha
+ancora vista.**
+
 ## L'aspetto: il design system di Microsoft
 
 L'applicazione usa **Fluent 2**, il design system di Windows 11 e delle applicazioni Microsoft 365
@@ -103,7 +149,7 @@ di oggi (Word, Excel, Outlook), attraverso WinUI 3: non ridisegna niente.
 | Colori | Nessun colore scritto nel codice: solo pennelli del tema, quindi tema chiaro, scuro e contrasto elevato seguono Windows, e il colore d'accento è quello scelto dall'utente | La build fallisce su un colore fisso |
 | Caratteri | Segoe UI Variable con gli stili della scala tipografica (titolo, sottotitolo, corpo, didascalia); Cascadia Mono per comandi e risultati | La build fallisce su una dimensione fissa |
 | Spaziature e angoli | Multipli di 4; angoli dal tema (4 e 8) | La build fallisce su un valore fuori griglia |
-| Risorse di tema | 15 chiavi, tutte presenti in Windows App SDK | La build cerca ogni chiave nelle risorse di WinUI |
+| Risorse di tema | 16 chiavi, tutte presenti in Windows App SDK | La build cerca ogni chiave nelle risorse di WinUI |
 | Materiali, icone | Sfondo Mica; icone Segoe Fluent | |
 | Lingua | Italiano anche su un Windows in un'altra lingua, compresi i testi che scrive WinUI | Su Windows: *Impostazioni*, *Chiudi menu di navigazione* |
 | Tastiera | Invio manda, Maiusc+Invio va a capo, Ctrl+N nuova chat, Esc ferma; con Alt compaiono le lettere di scelta, come in Office | Da provare a mano |
@@ -183,8 +229,12 @@ un sì scritto. Un comando non si può autorizzare una volta per tutte.
 | ViewModel | 8 prove con i servizi veri | tutte riuscite |
 | Applicazione WinUI: codice C# | Compilato su Linux contro gli assembly veri di Windows App SDK 2.7.2, con gli analizzatori | compila |
 | Applicazione WinUI: viste XAML | Oltre 700 controlli generati dalle viste e verificati dal compilatore C#: ogni elemento, proprietà, evento, percorso `x:Bind`, `x:Uid` con la sua risorsa, nome per le tecnologie assistive, regole di Fluent Design | tutti riusciti; nove errori messi apposta sono stati trovati |
-| Su Windows (`windows-latest`, nel flusso di lavoro) | L'applicazione compilata dal compilatore XAML; le 102 prove, che lì usano `cmd /C` e la cifratura DPAPI | compila; prove riuscite |
-| La finestra, su Windows | `tests/windows/prova-finestra.ps1` la apre e la usa attraverso l'accessibilità di Windows, come un lettore di schermo: controlli e testi all'avvio, un messaggio a modello spento, le quattro pagine | tutto trovato; ogni controllo ha un nome; a modello spento compare l'avviso e l'applicazione resta aperta |
+| Su Windows (`windows-latest`, nel flusso di lavoro) | L'applicazione compilata dal compilatore XAML; le 162 prove, che lì usano `cmd /C` e la cifratura DPAPI | compila; prove riuscite |
+| La finestra, su Windows | `tests/windows/prova-finestra.ps1` la apre e la usa attraverso l'accessibilità di Windows, come un lettore di schermo: controlli e testi all'avvio, un messaggio a modello spento, le cinque pagine, un documento salvato nella cartella di arrivo che compare in coda | tutto trovato; ogni controllo ha un nome; a modello spento compare l'avviso e l'applicazione resta aperta |
+| Schede: controllo sul testo e scrittura guidata | Confronto con la versione Python su casi generati da `pacchetto/scheda.py` e `pacchetto/tastiera.py`: 28 documenti (177 esami), 8 trascrizioni a pezzi, 65 passi di scrittura | stessi risultati |
+| Schede: le prove stesse | Quindici comportamenti rotti apposta (scrivere senza conferma del paziente o in un altro programma, schede in chiaro sul disco, documento cancellato senza chiederlo, risposta troncata taciuta…) | ogni volta almeno una prova è fallita |
+| Scrittura guidata, su Windows | La tastiera vera scrive in una finestra di prova (virgole, accenti, simboli, Tab), dice in quale programma e finestra ha scritto; i tasti globali scrivono e saltano; un tasto già preso è segnalato | 4 prove del desktop riuscite, nessuna saltata |
+| **Schede con MedGemma vero e in Millewin** | **Non provato.** La trascrizione è provata con un motore finto, la scrittura su una finestra di prova; la scheda aperta a schermo nessuno l'ha vista | da fare |
 | **La finestra guardata e usata da una persona** | **Non fatto**: aspetto, tastiera, lettore di schermo vero, trascinamento, una conversazione con il modello | da fare (T21) |
 | **Su Windows:** chiusura dell'albero dei processi, rifiuto dei comandi su più righe | **Non provato**: le prove sono scritte per bash | da fare (T22) |
 | **Con MedGemma vero** | **Non provato.** Non sappiamo come il modello usa gli strumenti con i nomi nuovi né quanto tempo impiega | da fare (T23) |
