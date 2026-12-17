@@ -213,8 +213,8 @@ try {
         $window = $Automation::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children,
             (New-Object System.Windows.Automation.PropertyCondition $Automation::NameProperty, 'Gestionale di prova - Prova Finestra'))
         if ($window) {
-            $box = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
-                (New-Object System.Windows.Automation.PropertyCondition $Automation::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit))
+            $box = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) |
+                Where-Object { $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Edit' } | Select-Object -First 1
         }
     }
     if (-not $box) { throw 'La finestra del gestionale di prova non si è aperta' }
