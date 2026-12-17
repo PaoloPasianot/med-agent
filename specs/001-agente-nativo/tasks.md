@@ -100,19 +100,23 @@ Le prove stanno in `tests/MedAgent.Core.Tests` (sigla **C**) e `tests/MedAgent.P
   P: `Chat_con_uno_strumento`, `Conferma_nella_chat`, `Stop_riprova_ed_errori`, `Trascina_un_file`,
   `Cronologia`, `Ricette`, `Impostazioni`, `Stato_del_modello`.
 - [~] **T19** Applicazione WinUI 3 (FR-100 … FR-108). `src/MedAgent.App/`.
-  Su Windows (`windows-latest`) il compilatore XAML la compila, e il flusso di lavoro la apre e
-  controlla che la finestra "MedAgent" resti aperta venti secondi.
-  ***Nessuno l'ha ancora vista né usata**: aspetto, navigazione da tastiera, lettore di schermo,
-  trascinamento dei file e una conversazione vera dentro la finestra sono da provare su un PC.
+  Su Windows (`windows-latest`) il compilatore XAML la compila, e `tests/windows/prova-finestra.ps1`
+  la apre e la usa attraverso l'accessibilità di Windows: testi e controlli all'avvio, un messaggio
+  a modello spento, le quattro pagine.
+  ***Nessuna persona l'ha ancora vista né usata**: aspetto, navigazione da tastiera, lettore di
+  schermo vero, trascinamento dei file e una conversazione con il modello sono da provare su un PC.
+  Le immagini della finestra si scaricano dalla pagina dell'esecuzione del flusso di lavoro.
   Le risposte sono mostrate come testo semplice: il Markdown non è interpretato.*
 - [x] **T20** Controllo dell'applicazione senza compilatore XAML (FR-106, FR-107).
-  `tests/MedAgent.App.TypeCheck/`. 717 controlli; quattro errori messi apposta (percorso `x:Bind`,
-  proprietà, gestore di un evento, risorsa) sono stati trovati.
+  `tests/MedAgent.App.TypeCheck/`. Oltre 700 controlli, e le regole di Fluent Design che una
+  macchina può controllare: colori solo dal tema, spaziature a multipli di 4, caratteri dalla scala
+  tipografica, risorse di tema esistenti. Nove errori messi apposta sono stati trovati.
 
 ## Fase 7. Da fare su Windows e con il modello vero
 
 - [~] **T21** Compilare e avviare `MedAgent.App` su Windows; correggere ciò che emerge.
-  *Fatto nel flusso di lavoro: compila e la finestra si apre. Da fare a mano: guardarla e usarla.*
+  *Fatto nel flusso di lavoro: compila, si apre, e una prova la usa attraverso l'accessibilità.
+  Da fare a mano: guardarla e usarla.*
 - [~] **T22** Provare su Windows: `cmd /C`, chiusura dell'albero dei processi, DPAPI.
   *`cmd /C` e DPAPI passano nelle prove su Windows; la chiusura dell'albero dei processi e il
   rifiuto dei comandi su più righe no: le loro prove sono scritte per bash.*

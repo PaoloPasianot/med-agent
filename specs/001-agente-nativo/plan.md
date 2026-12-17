@@ -134,7 +134,7 @@ La trascrizione mostrata si ricava dallo stato: una sola copia dei dati.
 | [Microsoft.Extensions.AI](https://learn.microsoft.com/dotnet/ai/microsoft-extensions-ai): il provider è un `IChatClient`, gli strumenti sono `AIFunction` | `LocalChatClient`, `Tools/` | Prove |
 | [Agent Framework](https://learn.microsoft.com/agent-framework/): approvazione con `ToolApprovalRequestContent` | `ConversationService` | Prove |
 | [Linee guida per l'interazione persona-AI](https://learn.microsoft.com/ai/guidelines-human-ai-interaction/) | G1-G2 testo iniziale che dice cosa sa fare e che può sbagliare; G7-G8 *Stop* e *Rifiuta* sempre visibili; G9 *Riprova*; G11 schede degli strumenti e ragionamento; G17 impostazioni dei permessi | Revisione |
-| [Fluent Design per Windows](https://learn.microsoft.com/windows/apps/design/): `NavigationView`, Mica, barra del titolo estesa, risorse di tema, scala tipografica, spaziatura a multipli di 4 | `MainWindow.xaml`, stili in `App.xaml` | Revisione su Windows |
+| [Fluent Design per Windows](https://learn.microsoft.com/windows/apps/design/): `NavigationView`, Mica, barra del titolo estesa, risorse di tema, scala tipografica, spaziatura a multipli di 4 | `MainWindow.xaml`, stili in `App.xaml` | `MedAgent.App.TypeCheck` fa fallire la build su colori fissi, spaziature fuori griglia, dimensioni di carattere fisse, risorse di tema inesistenti; l'aspetto resta da guardare su Windows |
 | [Accessibilità](https://learn.microsoft.com/windows/apps/design/accessibility/accessibility): `AutomationProperties.Name`, ordine di tabulazione, tasti di scelta rapida, nessun colore fisso | Viste | `MedAgent.App.TypeCheck`; Accessibility Insights su Windows (da fare) |
 | [MVVM Toolkit](https://learn.microsoft.com/dotnet/communitytoolkit/mvvm/), `x:Bind` | `MedAgent.Presentation` | `MedAgent.App.TypeCheck`: ogni percorso `x:Bind` è compilato |
 | [Localizzazione](https://learn.microsoft.com/windows/apps/design/globalizing/globalizing-portal): `x:Uid` e `.resw` | `Strings/it-IT/Resources.resw` | `MedAgent.App.TypeCheck`: ogni `x:Uid` ha le sue voci e ogni voce è usata |
@@ -152,7 +152,8 @@ La trascrizione mostrata si ricava dallo stato: una sola copia dei dati.
 | Viste XAML | Dalle viste si genera codice C# che nomina ogni elemento, proprietà, evento, percorso `x:Bind` e risorsa `x:Uid`: se un nome non esiste, la compilazione fallisce. Controlla anche che ogni controllo abbia un nome per le tecnologie assistive | Linux |
 | `MedAgent.App` compilata dal compilatore XAML e aperta | Nel flusso di lavoro `agente-nativo.yml`: compila, poi apre l'applicazione e controlla che la finestra resti | Windows (`windows-latest`) |
 | DPAPI e `cmd /C` | Le stesse prove, che su Windows prendono quei rami | Windows (`windows-latest`) |
-| La finestra usata da una persona; chiusura dell'albero dei processi su Windows | **Non provato** | Windows, da fare |
+| La finestra aperta e usata | `tests/windows/prova-finestra.ps1`, attraverso UI Automation: testi, nomi dei controlli, un messaggio, le quattro pagine | Windows (`windows-latest`) |
+| La finestra guardata e usata da una persona; chiusura dell'albero dei processi su Windows | **Non provato** | Windows, da fare |
 | Con MedGemma vero | **Non provato** | PC di prova, da fare |
 
 ## 8. Rischi

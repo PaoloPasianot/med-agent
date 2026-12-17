@@ -29,6 +29,34 @@ Come ci si è arrivati, nell'ordine dello sviluppo guidato dalle specifiche:
 | `tests/MedAgent.Core.Tests`, `tests/MedAgent.Presentation.Tests` | 102 prove, con un motore finto che parla come quello vero | ovunque |
 | `tests/MedAgent.App.TypeCheck` | Il controllo dell'applicazione WinUI dove il compilatore XAML non c'è | Linux, macOS |
 
+## L'aspetto: il design system di Microsoft
+
+L'applicazione usa **Fluent 2**, il design system di Windows 11 e delle applicazioni Microsoft 365
+di oggi (Word, Excel, Outlook), attraverso WinUI 3: non ridisegna niente.
+
+| Che cosa | Come è fatto | Chi lo controlla |
+|---|---|---|
+| Controlli | Solo quelli di WinUI: `NavigationView`, `TitleBar`, `InfoBar`, `ListView`, `Expander`, `ProgressBar`, `ToggleSwitch`, `ContentDialog`. Nessun controllo disegnato da noi | Su Windows, 30 elementi su 30 della finestra risultano di WinUI |
+| Colori | Nessun colore scritto nel codice: solo pennelli del tema, quindi tema chiaro, scuro e contrasto elevato seguono Windows, e il colore d'accento è quello scelto dall'utente | La build fallisce su un colore fisso |
+| Caratteri | Segoe UI Variable con gli stili della scala tipografica (titolo, sottotitolo, corpo, didascalia); Cascadia Mono per comandi e risultati | La build fallisce su una dimensione fissa |
+| Spaziature e angoli | Multipli di 4; angoli dal tema (4 e 8) | La build fallisce su un valore fuori griglia |
+| Risorse di tema | 15 chiavi, tutte presenti in Windows App SDK | La build cerca ogni chiave nelle risorse di WinUI |
+| Materiali, icone | Sfondo Mica; icone Segoe Fluent | |
+| Lingua | Italiano anche su un Windows in un'altra lingua, compresi i testi che scrive WinUI | Su Windows: *Impostazioni*, *Chiudi menu di navigazione* |
+| Tastiera | Invio manda, Maiusc+Invio va a capo, Ctrl+N nuova chat, Esc ferma; con Alt compaiono le lettere di scelta, come in Office | Da provare a mano |
+
+**Rispetto a Word ed Excel.** Stessi controlli, colori, caratteri e icone. La differenza è la
+disposizione: Word ed Excel hanno la barra multifunzione, MedAgent ha la navigazione a sinistra
+come Outlook nuovo, Teams, le Impostazioni di Windows e Copilot. È una scelta: WinUI 3 non ha
+una barra multifunzione, e Microsoft la indica per i programmi con molti comandi; qui i comandi
+sono una manciata. Da Office vengono invece la barra dei messaggi sotto il titolo (*Il modello è
+spento* con *Avvia*, come *Visualizzazione protetta* con *Abilita modifica*), le lettere di scelta
+con Alt, le descrizioni dei pulsanti con la scorciatoia, le impostazioni in fondo al menu.
+
+**Che cosa non è verificato:** come appare. Nessuna persona ha ancora guardato la finestra. Il
+flusso di lavoro salva un'immagine della finestra a ogni passo della prova: si scaricano dalla
+pagina dell'esecuzione su GitHub, alla voce *finestra*.
+
 ## Compilare e provare
 
 Serve l'SDK di .NET 10. Su Ubuntu 24.04: `sudo apt-get install dotnet-sdk-10.0`.
@@ -91,9 +119,10 @@ un sì scritto. Un comando non si può autorizzare una volta per tutte.
 | La riga di comando vera | L'eseguibile avviato contro un motore finto in un altro processo: lettura senza conferma, comando con avviso e rifiuto, sessione salvata | funziona; nei log nessun contenuto |
 | ViewModel | 8 prove con i servizi veri | tutte riuscite |
 | Applicazione WinUI: codice C# | Compilato su Linux contro gli assembly veri di Windows App SDK 2.7.2, con gli analizzatori | compila |
-| Applicazione WinUI: viste XAML | 717 controlli generati dalle viste e verificati dal compilatore C#: ogni elemento, proprietà, evento, percorso `x:Bind`, `x:Uid` con la sua risorsa, nome per le tecnologie assistive | tutti riusciti; quattro errori messi apposta sono stati trovati |
-| Su Windows (`windows-latest`, nel flusso di lavoro) | L'applicazione compilata dal compilatore XAML; poi aperta, con il controllo che la finestra resti aperta venti secondi; le 102 prove, che lì usano `cmd /C` e la cifratura DPAPI | compila; la finestra "MedAgent" si apre e resta; prove riuscite |
-| **La finestra guardata e usata da una persona** | **Non fatto**: aspetto, tastiera, lettore di schermo, trascinamento, una conversazione vera | da fare (T21) |
+| Applicazione WinUI: viste XAML | Oltre 700 controlli generati dalle viste e verificati dal compilatore C#: ogni elemento, proprietà, evento, percorso `x:Bind`, `x:Uid` con la sua risorsa, nome per le tecnologie assistive, regole di Fluent Design | tutti riusciti; nove errori messi apposta sono stati trovati |
+| Su Windows (`windows-latest`, nel flusso di lavoro) | L'applicazione compilata dal compilatore XAML; le 102 prove, che lì usano `cmd /C` e la cifratura DPAPI | compila; prove riuscite |
+| La finestra, su Windows | `tests/windows/prova-finestra.ps1` la apre e la usa attraverso l'accessibilità di Windows, come un lettore di schermo: controlli e testi all'avvio, un messaggio a modello spento, le quattro pagine | tutto trovato; ogni controllo ha un nome; a modello spento compare l'avviso e l'applicazione resta aperta |
+| **La finestra guardata e usata da una persona** | **Non fatto**: aspetto, tastiera, lettore di schermo vero, trascinamento, una conversazione con il modello | da fare (T21) |
 | **Su Windows:** chiusura dell'albero dei processi, rifiuto dei comandi su più righe | **Non provato**: le prove sono scritte per bash | da fare (T22) |
 | **Con MedGemma vero** | **Non provato.** Non sappiamo come il modello usa gli strumenti con i nomi nuovi né quanto tempo impiega | da fare (T23) |
 
