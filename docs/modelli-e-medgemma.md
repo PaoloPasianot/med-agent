@@ -406,7 +406,9 @@ riga sola, quindi legge solo il 7% di byte in meno per una divergenza due volte 
 IQ3_XXS legge il 23% in meno, ma si allontana dal riferimento cinque volte più dell'attuale e sceglie un
 token diverso una volta su undici invece che su ventinove. Sul server di prova (4 core, motore AVX2 come
 quello di Windows) le tre scrivono alla stessa velocità, 6,1 token/s, perché lì il limite è il calcolo;
-sul Ryzen, dove il limite è più vicino alla memoria, il guadagno della IQ3_XXS va misurato.
+sul Ryzen 7 5800X3D (7 thread, motore AVX2) la IQ3_XXS scrive a 8,3 token/s contro 6,9-7,2 dell'attuale,
+il 18% in più. Non basta a giustificare una divergenza cinque volte più alta in un uso clinico: resta il
+modello attuale, e la IQ3_XXS non entra nell'installatore.
 
 **Non ancora fatto (in ordine di priorità):**
 
