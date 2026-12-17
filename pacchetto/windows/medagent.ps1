@@ -28,6 +28,9 @@ function Prepara-Goose {
     $env:GOOSE_SYSTEM_PROMPT_FILE_PATH = Join-Path $MedHome 'goose\sistema.md'
     $env:GOOSE_CONTEXT_LIMIT = $conf.ctx
     if (-not $env:GOOSE_MAX_TOKENS) { $env:GOOSE_MAX_TOKENS = '2048' }
+    # goose non manda una temperatura e il gateway userebbe 0,7: per scegliere gli strumenti (il
+    # consulto clinico, prima di tutto) il modello veloce è più costante con 0,2.
+    if (-not $env:GOOSE_TEMPERATURE) { $env:GOOSE_TEMPERATURE = '0.2' }
     $env:OPENAI_API_KEY = 'locale'
     # Il ragionamento del modello (in inglese, sotto "Thinking:") mentre si forma: prima di una
     # risposta ne scrive qualche centinaio di token, e senza vederlo sembra fermo.

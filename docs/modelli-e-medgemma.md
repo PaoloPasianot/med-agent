@@ -432,7 +432,29 @@ accesi insieme i modelli che stanno nella RAM lasciando 8 GB al resto del PC (E4
 richiesta per l'altro modello aspetta che quello acceso finisca la sua. Anche `avvia`, `ferma` e `stato`
 sono nel router, una volta sola per Windows, macOS e Linux. Provato qui con 15 GB di RAM, dove i due si
 alternano: accensione, scambi nei due sensi, richieste contemporanee, spegnimento, installazione da zero.
-Nella chat libera il modello veloce potrà chiedere un parere al clinico con uno strumento (prossimo passo).
+Sul Ryzen (64 GB) il router ha tenuto accesi entrambi i modelli; `medagent referto` sul 26B in 82 s.
+
+**Il consulto clinico deciso dal modello veloce: non affidabile con l'E4B.** `pacchetto/consulto.py` è un
+server MCP (solo libreria standard) con lo strumento `consulto_clinico`: il modello veloce lo chiama con la
+domanda e i dati del caso, risponde il clinico attraverso il router, il parere arriva al medico per intero
+(goose mostra il contenuto con `audience: user`) e al modello veloce solo una nota; il consulente ricorda
+gli scambi della sessione. Il server funziona; è la decisione dell'E4B a non reggere. Sette prove con la
+stessa domanda clinica in goose:
+
+| Prova | Come | Esito |
+|---|---|---|
+| 1 | regola nell'estensione, temperatura 0,7 | nessuna chiamata; ragionamento tagliato a 512, poi la stessa frase in loop fino a 2.048 token |
+| 2 | regola nel prompt di sistema, il parere visibile anche al modello | chiamata giusta; poi il parere riscritto per intero (77 s in più) |
+| 3 | il modello vede solo una nota con istruzioni | chiamata giusta; la nota ricopiata come risposta |
+| 4 | nota neutra | chiamata richiesta di nuovo, in loop |
+| 5 | nota "consulto concluso" | nessuna chiamata: chiede la lista dei farmaci |
+| 6 | regola in testa al prompt, temperatura 0,2 | **giusta**: una chiamata, poi una frase (132 s) |
+| 7 | come la 6, un'altra domanda (INR 3,8 in warfarin) | chiamata giusta, poi richiesta identica sei volte |
+
+Un modello da 4B non sceglie in modo costante quando chiedere aiuto e quando fermarsi, che è proprio
+il rischio di affidare la scelta a un modello. L'estensione resta nel pacchetto ma spenta. Due cose
+nate dalle prove restano accese: il motore chiude un turno che si ripete in loop (lo stesso blocco
+di token tre volte di fila), e goose usa temperatura 0,2.
 
 **Non ancora fatto (in ordine di priorità):**
 

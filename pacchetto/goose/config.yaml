@@ -5,8 +5,10 @@ OPENAI_HOST: http://127.0.0.1:@PORTA@
 OPENAI_BASE_PATH: v1/chat/completions
 GOOSE_TELEMETRY_ENABLED: false
 GOOSE_MODE: smart_approve
-# Solo l'estensione developer (leggere file, lanciare comandi): ogni estensione
-# in più allunga il prompt, e su un PC senza GPU ogni token in più costa tempo.
+# Solo l'estensione developer (leggere file, lanciare comandi): ogni estensione in più allunga il
+# prompt, e su un PC senza GPU ogni token in più costa tempo. Il consulto clinico (il parere del
+# modello clinico chiesto dal modello veloce, strumenti/consulto.py) è spento: nelle prove l'E4B a
+# volte non lo chiamava, a volte lo richiamava in loop (docs/modelli-e-medgemma.md).
 extensions:
   developer:
     enabled: true
@@ -15,6 +17,18 @@ extensions:
     description: Write and edit files, and execute shell commands
     display_name: Developer
     bundled: true
+  consulto:
+    enabled: false
+    type: stdio
+    name: consulto
+    description: Il parere del modello clinico di MedAgent
+    display_name: Consulto clinico
+    cmd: '@PY@'
+    args: ['-I', '@CONSULTO@', '--porta', '@PORTA@', '--compito', '@COMPITO_CONSULTO@']
+    envs: {}
+    env_keys: []
+    timeout: 900
+    bundled: null
   analyze: {enabled: false, type: platform, name: analyze, description: Analyze, display_name: Analyze, bundled: true}
   apps: {enabled: false, type: platform, name: apps, description: Apps, display_name: Apps, bundled: true}
   scheduler: {enabled: false, type: platform, name: scheduler, description: Scheduler, display_name: Scheduler, bundled: true}

@@ -229,7 +229,11 @@ function Installa-Modello($m) {
 Installa-Modello $E4b
 if ($Con26b) { Installa-Modello $M26b }
 $DirModello = Join-Path $MedHome "modelli\$ModelloId"
-$config = (Leggi-Testo (Join-Path $Pacchetto 'goose\config.yaml')).Replace('@PORTA@', $Porta).Replace('@MODELLO_ID@', $ModelloId)
+# I percorsi del consulto clinico, tra apici singoli nello YAML (un apice nel percorso si raddoppia)
+function Yaml-Apici([string]$t) { $t.Replace("'", "''") }
+$config = (Leggi-Testo (Join-Path $Pacchetto 'goose\config.yaml')).Replace('@PORTA@', $Porta).Replace('@MODELLO_ID@', $ModelloId).
+    Replace('@PY@', (Yaml-Apici $Py)).Replace('@CONSULTO@', (Yaml-Apici (Join-Path $MedHome 'strumenti\consulto.py'))).
+    Replace('@COMPITO_CONSULTO@', (Yaml-Apici (Join-Path $MedHome 'compiti\consulto.md')))
 Scrivi-Testo (Join-Path $MedHome 'goose\config\config.yaml') $config
 Scrivi-Testo (Join-Path $MedHome 'goose\sistema.md') (Leggi-Testo (Join-Path $Qui 'sistema.md'))
 # Sostituiscono le skill integrate di goose (ricerca web, documentazione di goose)
@@ -238,7 +242,7 @@ Remove-Item -Recurse -Force $skills -ErrorAction SilentlyContinue
 Copy-Item -Recurse -Force (Join-Path $Pacchetto 'goose\skills') $skills
 Copy-Item -Force (Join-Path $Pacchetto 'ricette\*.yaml') (Join-Path $MedHome 'ricette')
 Copy-Item -Force (Join-Path $Pacchetto 'compiti\*.md') (Join-Path $MedHome 'compiti')
-foreach ($f in 'chiedi', 'estrai', 'leggi.py', 'scheda.py', 'modello.py', 'finestra.py', 'coda.py', 'tastiera.py', 'router.py',
+foreach ($f in 'chiedi', 'estrai', 'leggi.py', 'scheda.py', 'modello.py', 'finestra.py', 'coda.py', 'tastiera.py', 'router.py', 'consulto.py',
              'pagina\index.html', 'pagina\pagina.css', 'pagina\pagina.js') {
     Copy-Item -Force (Join-Path $Pacchetto $f) (Join-Path $MedHome "strumenti\$f")
 }

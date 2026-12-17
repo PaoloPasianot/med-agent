@@ -185,7 +185,11 @@ else
 fi
 
 passo "Configuro goose (profilo separato in $MEDAGENT_HOME/goose)"
-sed -e "s#@PORTA@#$PORTA#g" -e "s#@MODELLO_ID@#$MODELLO_ID#g" \
+# I percorsi del consulto clinico, tra apici singoli nello YAML (un apice nel percorso si raddoppia)
+yaml_apici() { printf '%s' "$1" | sed "s/'/''/g"; }
+sed -e "s#@PORTA@#$PORTA#g" -e "s#@MODELLO_ID@#$MODELLO_ID#g" -e "s#@PY@#$(yaml_apici "$PY")#g" \
+    -e "s#@CONSULTO@#$(yaml_apici "$MEDAGENT_HOME/strumenti/consulto.py")#g" \
+    -e "s#@COMPITO_CONSULTO@#$(yaml_apici "$MEDAGENT_HOME/compiti/consulto.md")#g" \
     "$QUI/goose/config.yaml" >"$MEDAGENT_HOME/goose/config/config.yaml"
 cp "$QUI/goose/sistema.md" "$MEDAGENT_HOME/goose/sistema.md"
 # Sostituiscono le skill integrate di goose (ricerca web, documentazione di goose).
@@ -204,7 +208,7 @@ install -m 755 "$QUI/medagent-shell" "$MEDAGENT_HOME/bin/medagent-shell"
 install -m 755 "$QUI/leggi" "$MEDAGENT_HOME/strumenti/leggi"
 install -m 755 "$QUI/chiedi" "$MEDAGENT_HOME/strumenti/chiedi"
 install -m 755 "$QUI/estrai" "$MEDAGENT_HOME/strumenti/estrai"
-for modulo in leggi.py scheda.py modello.py finestra.py coda.py tastiera.py router.py; do
+for modulo in leggi.py scheda.py modello.py finestra.py coda.py tastiera.py router.py consulto.py; do
     install -m 644 "$QUI/$modulo" "$MEDAGENT_HOME/strumenti/$modulo"
 done
 mkdir -p "$MEDAGENT_HOME/strumenti/pagina" "$MEDAGENT_HOME/arrivo"

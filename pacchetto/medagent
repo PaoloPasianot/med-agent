@@ -32,6 +32,9 @@ prepara_goose() {
     export GOOSE_SYSTEM_PROMPT_FILE_PATH="$MEDAGENT_HOME/goose/sistema.md"
     export GOOSE_CONTEXT_LIMIT="$CTX"
     export GOOSE_MAX_TOKENS="${GOOSE_MAX_TOKENS:-2048}"
+    # goose non manda una temperatura e il gateway userebbe 0,7: per scegliere gli strumenti (il
+    # consulto clinico, prima di tutto) il modello veloce è più costante con 0,2.
+    export GOOSE_TEMPERATURE="${GOOSE_TEMPERATURE:-0.2}"
     export OPENAI_API_KEY=locale
     # Il ragionamento del modello (in inglese, in grigio sotto "Thinking:") mentre si forma:
     # prima di una risposta ne scrive qualche centinaio di token, e senza vederlo sembra

@@ -115,6 +115,11 @@ class Motore:
         cache = os.path.join(self.casa, "cache")
         os.makedirs(cache, exist_ok=True)
         ambiente = dict(os.environ, GEMMA4_KV_DIR=cache)
+        # Il modello veloce legge e usa gli strumenti: il suo ragionamento si ferma a 256 token (il
+        # clinico ne ha 512, il tetto del motore), salvo una scelta a mano. Più lungo girava a vuoto:
+        # con 512 una domanda sui farmaci arrivava al tetto e poi chiedeva solo altri dati.
+        if self.profilo == "veloce" and "GEMMA4_THINK_BUDGET" not in os.environ:
+            ambiente["GEMMA4_THINK_BUDGET"] = "256"
         log = open(os.path.join(self.casa, "log", f"modello-{self.id}.log"), "wb")
         # Windows: la console nascosta del router (medagent lo avvia senza finestra) passa al motore,
         # così nemmeno gemma4.exe apre una finestra; un gruppo suo, perché un Ctrl+C al router non lo
