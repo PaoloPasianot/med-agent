@@ -1,8 +1,9 @@
 # L'agente nativo: MedAgent senza goose
 
-*17 dicembre 2026. Stato: scritto e provato in automatico su Linux e su Windows; **nessuno ha ancora
-visto né usato la finestra, e niente è stato provato con MedGemma**. Il pacchetto in `pacchetto/`
-usa ancora goose.*
+*17 dicembre 2026. Stato: scritto e provato in automatico su Linux e su Windows. Aperta una prima
+volta su un PC Windows vero: la finestra si apre e MedGemma risponde. **Restano da provare con il
+modello la lettura di un documento, le conferme e i tempi, e alla finestra mancano ancora molte
+funzioni.** Il pacchetto in `pacchetto/` usa ancora goose.*
 
 L'agente che parla con il modello locale è stato riscritto con lo stack Microsoft: C# e .NET 10,
 Microsoft Agent Framework, WinUI 3. Fa quello che il pacchetto chiedeva a goose (chat, una domanda,

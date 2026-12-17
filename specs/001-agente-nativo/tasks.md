@@ -123,8 +123,12 @@ Le prove stanno in `tests/MedAgent.Core.Tests` (sigla **C**) e `tests/MedAgent.P
 - [~] **T22** Provare su Windows: `cmd /C`, chiusura dell'albero dei processi, DPAPI.
   *`cmd /C` e DPAPI passano nelle prove su Windows; la chiusura dell'albero dei processi e il
   rifiuto dei comandi su più righe no: le loro prove sono scritte per bash.*
-- [ ] **T23** Un giro completo con MedGemma 2: lettura di un documento, un comando con conferma;
+- [~] **T23** Un giro completo con MedGemma 2: lettura di un documento, un comando con conferma;
   tempi a confronto con goose (NFR-1, spec.md §8).
+  *17 dicembre 2026, riferito da chi l'ha provata sul proprio PC Windows con la cartella
+  `MedAgent-windows-x64`: la finestra si apre e MedGemma risponde a una domanda. Non sappiamo
+  ancora se ha letto un documento, se è comparsa una richiesta di conferma, né i tempi.
+  Giudizio sulla finestra: "mancano moltissime funzioni" (da precisare quali).*
 - [ ] **T24** Sostituire goose negli script di installazione (dopo T21–T23).
 
 ## Rimandato, con il motivo in research.md
