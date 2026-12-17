@@ -202,29 +202,25 @@ try {
     $hotkeys = Get-Tree | Where-Object { $_.Name -like 'Windows non concede*' } | Select-Object -First 1
     if ($hotkeys) { throw "I tasti globali non sono stati concessi: $($hotkeys.Name)" }
 
-    # Un "gestionale" di prova: un'altra finestra, di un altro programma, con una casella.
-    $target = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $PSScriptRoot 'gestionale-finto.ps1')`"" -PassThru
-    $box = $null
-    for ($i = 0; $i -lt 60 -and -not $box; $i++) {
+    # Un "gestionale" di prova: un'altra finestra, di un altro programma, con una casella che la riempie.
+    $received = Join-Path $OutDir 'gestionale-finto.txt'
+    if (Test-Path $received) { Remove-Item -Force $received }
+    $target = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $PSScriptRoot 'gestionale-finto.ps1')`"", '-OutFile', "`"$received`"" -PassThru
+    $window = $null
+    for ($i = 0; $i -lt 60 -and -not $window; $i++) {
         Start-Sleep -Milliseconds 500
         $window = $Automation::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition) |
             Where-Object { $_.Current.Name -eq 'Gestionale di prova - Prova Finestra' } | Select-Object -First 1
-        if ($window) {
-            $box = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) |
-                Where-Object { $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Edit' } | Select-Object -First 1
-        }
     }
-    if (-not $box) {
-        $open = ($Automation::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name }) -join ' | '
-        throw "La finestra del gestionale di prova non si è aperta (processo chiuso: $($target.HasExited)). Finestre aperte: $open"
-    }
-    Click-Element $box
+    if (-not $window) { throw "La finestra del gestionale di prova non si è aperta (processo chiuso: $($target.HasExited))" }
+    Start-Sleep -Seconds 1
+    Click-Element $window                 # al centro: la casella prende il cursore e la finestra il primo piano
     Start-Sleep -Milliseconds 500
-    Press-Keys 0x11, 0x12, 0x56          # Ctrl+Alt+V
+    Press-Keys 0x11, 0x12, 0x56          # Ctrl+Alt+V, come lo preme il medico
     $typed = ''
     for ($i = 0; $i -lt 20 -and $typed -ne '92'; $i++) {
         Start-Sleep -Milliseconds 500
-        $typed = $box.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+        if (Test-Path $received) { $typed = [System.IO.File]::ReadAllText($received) }
     }
     $said = (Get-Tree | Where-Object { $_.Name -like 'Scritto:*' -or $_.Name -like 'Scrive in*' -or $_.Name -like '*cursore*' -or $_.Name -like '*rifiutat*' } | ForEach-Object { $_.Name }) -join ' | '
     if ($typed -ne '92') { throw "Nel gestionale di prova è arrivato '$typed' invece di '92'. MedAgent dice: $said" }
