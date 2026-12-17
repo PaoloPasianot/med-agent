@@ -1,0 +1,65 @@
+namespace MedAgent.Core.Configuration;
+
+/// <summary>I percorsi della cartella di MedAgent (plan.md §5).</summary>
+public sealed class AppPaths
+{
+    public const string HomeVariable = "MEDAGENT_HOME";
+
+    public AppPaths(string home)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(home);
+        Home = Path.GetFullPath(home);
+    }
+
+    public string Home { get; }
+
+    public string EngineConfigJson => Path.Combine(Home, "medagent.json");
+
+    public string EngineConfigShell => Path.Combine(Home, "medagent.conf");
+
+    public string SettingsFile => Path.Combine(Home, "impostazioni.json");
+
+    public string DataDirectory => Path.Combine(Home, "dati");
+
+    public string SessionsDatabase => Path.Combine(DataDirectory, "sessioni.db");
+
+    public string PermissionsFile => Path.Combine(DataDirectory, "permessi.json");
+
+    public string LogDirectory => Path.Combine(Home, "log");
+
+    public string RecipesDirectory => Path.Combine(Home, "ricette");
+
+    public string EngineCacheDirectory => Path.Combine(Home, "cache");
+
+    public string ToolsDirectory => Path.Combine(Home, "strumenti");
+
+    public string DefaultSystemPromptFile => Path.Combine(Home, "agente", "sistema.md");
+
+    public string DefaultPersonalInstructionsFile => Path.Combine(Home, "agente", "istruzioni.md");
+
+    /// <summary>La cartella indicata da MEDAGENT_HOME, altrimenti <c>~/medagent</c>.</summary>
+    public static AppPaths FromEnvironment()
+    {
+        var home = Environment.GetEnvironmentVariable(HomeVariable);
+        if (string.IsNullOrWhiteSpace(home))
+        {
+            home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "medagent");
+        }
+
+        return new AppPaths(home);
+    }
+
+    /// <summary>Crea la cartella dei dati, leggibile solo dall'utente dove il sistema lo permette (FR-050).</summary>
+    public void EnsureDataDirectory()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            // Su Windows la cartella del profilo è già riservata all'utente.
+            Directory.CreateDirectory(DataDirectory);
+        }
+        else
+        {
+            Directory.CreateDirectory(DataDirectory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+}

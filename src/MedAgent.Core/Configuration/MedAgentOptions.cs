@@ -1,0 +1,111 @@
+using MedAgent.Core.Permissions;
+
+namespace MedAgent.Core.Configuration;
+
+/// <summary>Tutta la configurazione dell'agente (FR-080).</summary>
+public sealed class MedAgentOptions
+{
+    public ModelOptions Model { get; set; } = new();
+
+    public AgentOptions Agent { get; set; } = new();
+
+    public ToolOptions Tools { get; set; } = new();
+
+#pragma warning disable CA2227 // le opzioni si legano dalla configurazione: serve il set
+    public IList<ExtensionOptions> Extensions { get; set; } = [];
+#pragma warning restore CA2227
+}
+
+/// <summary>Il motore locale: dove risponde e come si avvia.</summary>
+public sealed class ModelOptions
+{
+    /// <summary>Indirizzo del motore. Deve essere di loopback (FR-001).</summary>
+    public string Host { get; set; } = "127.0.0.1";
+
+    public int Port { get; set; } = 8000;
+
+    public string ModelId { get; set; } = "medgemma";
+
+    /// <summary>Ampiezza del contesto del modello, in token.</summary>
+    public int ContextTokens { get; set; } = 8192;
+
+    /// <summary>Limite di token di una risposta.</summary>
+    public int MaxOutputTokens { get; set; } = 2048;
+
+    public float? Temperature { get; set; }
+
+    /// <summary>Programma che avvia il motore (di solito Python). Vuoto: l'agente non lo avvia.</summary>
+    public string? StartCommand { get; set; }
+
+#pragma warning disable CA2227
+    public IList<string> StartArguments { get; set; } = [];
+#pragma warning restore CA2227
+
+    /// <summary>Quanto aspettare che il motore sia pronto dopo l'avvio.</summary>
+    public int StartTimeoutSeconds { get; set; } = 600;
+
+    /// <summary>Attese tra un tentativo e l'altro prima del primo token (FR-005).</summary>
+    public int MaxRetries { get; set; } = 3;
+
+    public Uri Endpoint => new UriBuilder(Uri.UriSchemeHttp, Host, Port, "/v1/").Uri;
+}
+
+/// <summary>Il comportamento dell'agente.</summary>
+public sealed class AgentOptions
+{
+    public PermissionMode PermissionMode { get; set; } = PermissionMode.AskForChanges;
+
+    /// <summary>Quante volte il modello può usare strumenti in una sola richiesta (FR-010).</summary>
+    public int MaxToolIterations { get; set; } = 10;
+
+    /// <summary>Soglia di compattazione, come parte dello spazio per l'ingresso (FR-041).</summary>
+    public double CompactionThreshold { get; set; } = 0.8;
+
+    /// <summary>File con il prompt di sistema; se manca si usa quello predefinito.</summary>
+    public string? SystemPromptFile { get; set; }
+
+    /// <summary>File con le istruzioni personali del medico, aggiunte al prompt di sistema.</summary>
+    public string? PersonalInstructionsFile { get; set; }
+}
+
+/// <summary>Gli strumenti di base.</summary>
+public sealed class ToolOptions
+{
+    /// <summary>Strumenti accesi (FR-035).</summary>
+#pragma warning disable CA2227
+    public IList<string> Enabled { get; set; } = ["read_document", "list_directory", "write_file", "shell"];
+#pragma warning restore CA2227
+
+    /// <summary>Limite di caratteri del risultato di uno strumento (FR-034).</summary>
+    public int MaxOutputChars { get; set; } = 24_000;
+
+    /// <summary>Tempo massimo di un comando, se il modello non lo indica (FR-033).</summary>
+    public int ShellTimeoutSeconds { get; set; } = 300;
+
+    /// <summary>Se falso (predefinito) i comandi ricevono un proxy che non esiste (FR-033).</summary>
+    public bool NetworkEnabled { get; set; }
+
+    /// <summary>Il comando che legge un documento; vuoto: <c>strumenti/leggi</c> nella cartella di MedAgent.</summary>
+    public string? DocumentReaderCommand { get; set; }
+}
+
+/// <summary>Un server MCP locale (FR-070).</summary>
+public sealed class ExtensionOptions
+{
+    public string Name { get; set; } = "";
+
+    public bool Enabled { get; set; } = true;
+
+    public string Command { get; set; } = "";
+
+#pragma warning disable CA2227
+    public IList<string> Arguments { get; set; } = [];
+
+    public IDictionary<string, string> Environment { get; set; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Strumenti ammessi; vuoto significa tutti.</summary>
+    public IList<string> AvailableTools { get; set; } = [];
+#pragma warning restore CA2227
+
+    public int TimeoutSeconds { get; set; } = 300;
+}

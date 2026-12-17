@@ -1,0 +1,81 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using MedAgent.Core.Permissions;
+
+namespace MedAgent.Core.Configuration;
+
+/// <summary>Salva in <c>impostazioni.json</c> le scelte che il medico cambia dall'interfaccia (FR-104).</summary>
+public sealed class SettingsWriter
+{
+    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
+
+    private readonly AppPaths _paths;
+    private readonly MedAgentOptions _options;
+
+    public SettingsWriter(AppPaths paths, MedAgentOptions options)
+    {
+        _paths = paths;
+        _options = options;
+    }
+
+    /// <summary>Cambia la modalità dei permessi; vale dalla prossima conversazione.</summary>
+    public void SetPermissionMode(PermissionMode mode)
+    {
+        _options.Agent.PermissionMode = mode;
+        Update(root => Section(root, "Agent")["PermissionMode"] = mode.ToString());
+    }
+
+    /// <summary>Accende o spegne uno strumento di base; vale dalla prossima conversazione.</summary>
+    public void SetToolEnabled(string toolName, bool enabled)
+    {
+        var tools = _options.Tools.Enabled;
+        if (enabled && !tools.Contains(toolName, StringComparer.Ordinal))
+        {
+            tools.Add(toolName);
+        }
+        else if (!enabled)
+        {
+            tools.Remove(toolName);
+        }
+
+        Update(root =>
+        {
+            var list = new JsonArray();
+            foreach (var tool in tools)
+            {
+                list.Add(tool);
+            }
+
+            Section(root, "Tools")["Enabled"] = list;
+        });
+    }
+
+    private static JsonObject Section(JsonObject root, string name)
+    {
+        if (root[name] is not JsonObject section)
+        {
+            root[name] = section = [];
+        }
+
+        return section;
+    }
+
+    private void Update(Action<JsonObject> change)
+    {
+        JsonObject root;
+        try
+        {
+            root = File.Exists(_paths.SettingsFile) && JsonNode.Parse(File.ReadAllText(_paths.SettingsFile)) is JsonObject existing ? existing : [];
+        }
+        catch (JsonException)
+        {
+            root = [];
+        }
+
+        change(root);
+        Directory.CreateDirectory(_paths.Home);
+        var temporary = _paths.SettingsFile + ".tmp";
+        File.WriteAllText(temporary, root.ToJsonString(Indented));
+        File.Move(temporary, _paths.SettingsFile, overwrite: true);
+    }
+}
