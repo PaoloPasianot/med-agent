@@ -458,13 +458,20 @@ per la chat la fa il medico: `medagent` apre la chat con il modello veloce (e lo
 nate dalle prove restano accese: il motore chiude un turno che si ripete in loop (lo stesso blocco
 di token tre volte di fila), e goose usa temperatura 0,2.
 
+**La scheda video e un secondo motore (17 dicembre).** Il motore Gemma 4 del fork resta sul
+processore; per le schede video gli si affianca llama.cpp, scelto dopo una scansione del PC e una
+misura. Il progetto, le misure e cosa manca sono in [hardware-e-motori.md](hardware-e-motori.md).
+Sul server di prova, stessa richiesta e stessi pesi: il nostro motore legge a 63-66 token/s e
+scrive a 6,6-7,4; llama.cpp v1.2.0 sul processore legge a 117-120 e scrive a 5,2-5,8.
+
 **Non ancora fatto (in ordine di priorità):**
 
 1. **Misure sul Mac dei kernel NEON**; sul PC Windows, la scrittura con i thread scelti dal motore.
 2. **Il ragionamento in chat:** prima di ogni risposta o strumento il modello ragiona per 300-500 token
    (circa un minuto qui). Si vede mentre si forma, ma resta tempo.
 3. Catalogo di `coli setup`, modello operativo veloce (Gemma 4 E2B, stesso motore), goose Desktop.
-4. Immagini (torre visiva di Gemma 4) e percorsi GPU.
+4. Immagini (torre visiva di Gemma 4). I percorsi GPU nel nostro motore non servono più subito:
+   sulle schede gira llama.cpp ([hardware-e-motori.md](hardware-e-motori.md)).
 
 ### Rischi specifici
 

@@ -179,6 +179,11 @@ def scheda_utile(hw):
 
 # ---------------------------------------------------------------- i modi di un modello
 
+def _n(numero):
+    """Un numero come si scrive in italiano: 3,5."""
+    return f"{numero:g}".replace(".", ",")
+
+
 def _modo_colibri(hw, modello):
     ram = hw.get("memoria", {}).get("totale_gb") or 0
     cap = cap_esperti(ram) if modello == "medgemma-2-26b" else None
@@ -231,7 +236,7 @@ def modi(hw, modello, scheda=None):
                                           perche=f"tutto sulla scheda ({scheda['nome']}): in RAM restano solo le tabelle per strato"))
             elif utile >= 2.5:
                 elenco.append(_modo_llama(hw, scheda, modello, ram_gb=4.5, vram_gb=round(utile, 1), vram_min_gb=2.5,
-                                          perche=f"sulla scheda ({scheda['nome']}) gli strati che ci stanno in {utile:g} GB, "
+                                          perche=f"sulla scheda ({scheda['nome']}) gli strati che ci stanno in {_n(utile)} GB, "
                                                  "gli altri sul processore: quanto rende va misurato"))
         elif utile >= m["scheda_gb"]:
             elenco.append(_modo_llama(hw, scheda, modello, ram_gb=m["ram_su_scheda_gb"], vram_gb=m["scheda_gb"],
@@ -249,14 +254,15 @@ def modi(hw, modello, scheda=None):
                     "gli esperti letti dal disco NVMe con letture dirette, perché in RAM non stanno tutti"
                 elenco.append(_modo_llama(
                     hw, scheda, modello, id="llama-cuda-cache", esperti="cache", ram_gb=round(min(in_ram, max(budget, 6.0)), 1),
-                    vram_gb=round(utile, 1), vram_min_gb=m["densa_gb"], attesa={"scrittura": [15, 35]}, sperimentale=budget < in_ram,
+                    vram_gb=round(utile, 1), vram_min_gb=m["densa_gb"], sperimentale=budget < in_ram,
+                    **({"attesa": {"scrittura": [15, 35]}} if budget >= in_ram else {}),   # dal disco: nessuna misura pubblicata
                     perche=f"sulla scheda ({scheda['nome']}) la parte densa e gli esperti più usati, {dove}"))
             if budget >= in_ram - sulla:
                 elenco.append(_modo_llama(
                     hw, scheda, modello, ram_gb=round(in_ram - sulla, 1), vram_gb=round(utile, 1), vram_min_gb=m["densa_gb"],
                     attesa={"scrittura": [12, 30]},
                     perche=f"sulla scheda ({scheda['nome']}) la parte densa e gli esperti degli strati che ci stanno "
-                           f"(circa {sulla:.0f} GB su {m['esperti_gb']:g}), gli altri in RAM"))
+                           f"(circa {sulla:.0f} GB su {_n(m['esperti_gb'])}), gli altri in RAM"))
     elif scheda and scheda["tipo"] == "integrata":
         # Tutto nella RAM condivisa: serve che il modello ci stia insieme al resto del PC
         if scheda["utile_gb"] >= m["scheda_gb"] and budget >= m["scheda_gb"]:

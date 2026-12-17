@@ -6,6 +6,7 @@ già configurati, strumenti open source esistenti che i medici di solito non con
 
 - **Agente** (scelto): una distribuzione personalizzata di [goose](https://github.com/aaif-goose/goose) (Linux Foundation, Apache 2.0)
 - **Motore LLM locale**: [Colibri](https://github.com/JustVugg/colibri) (Apache 2.0), con modelli piccoli e veloci per l'interfaccia e modelli specializzati per la medicina
+- **Hardware diverso, motori diversi**: MedAgent guarda com'è fatto il PC, prova i modi in cui i modelli possono girarci e tiene il più veloce: il motore su Colibri sul processore, [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT) dove c'è una scheda video
 - **Un modello per compito**: profili *operativo*, *scrittura* e *clinico*, caricati e scaricati su richiesta da [llama-swap](https://github.com/mostlygeek/llama-swap) in base alla RAM del PC
 - **Azioni nei gestionali**: automazione di Windows tramite accessibilità ([Windows-MCP](https://github.com/CursorTouch/Windows-MCP))
 
@@ -32,3 +33,5 @@ medico con la sonda di `pacchetto/windows`.
 - [docs/flusso-medico.md](docs/flusso-medico.md): il flusso del medico, cosa manca, la scaletta
 - [docs/ricerca-iniziale.md](docs/ricerca-iniziale.md): agenti, modelli, privacy, normativa
 - [docs/modelli-e-medgemma.md](docs/modelli-e-medgemma.md): profili di modello per compito e piano per MedGemma 2 su Colibri
+- [docs/hardware-e-motori.md](docs/hardware-e-motori.md): la scansione dell'hardware, i due motori, la misura che sceglie; cosa è provato e cosa no
+- [docs/ricerca-motori-hardware.md](docs/ricerca-motori-hardware.md): la ricerca su motori e hardware (dicembre 2026), con le fonti

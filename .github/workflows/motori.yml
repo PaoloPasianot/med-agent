@@ -28,6 +28,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     defaults:
       run:
         shell: bash
@@ -40,6 +41,17 @@ jobs:
           else
             echo "PY=python" >> "$GITHUB_ENV"
           fi
+      - name: Quanto ci mette questa macchina a rifiutare una connessione a una porta chiusa
+        run: |
+          $PY - <<'FINE'
+          import socket, time
+          inizio = time.time()
+          try:
+              socket.create_connection(("127.0.0.1", 9), timeout=5).close()
+          except OSError as e:
+              print(type(e).__name__, e)
+          print(f"{time.time() - inizio:.2f} s")
+          FINE
       - name: La scansione di questa macchina
         run: |
           $PY --version
@@ -52,6 +64,7 @@ jobs:
       - name: Prove del piano e dell'installazione dei motori
         run: $PY pacchetto/prove/prova_piano.py
       - name: Prove del router e della misura, con motori finti
-        run: $PY pacchetto/prove/prova_router.py
+        timeout-minutes: 15
+        run: $PY pacchetto/prove/prova_router.py -v
       - name: llama.cpp vero, installato e acceso dal router
         run: $PY pacchetto/prove/prova_llama_vero.py ${{ matrix.os == 'windows-latest' && '--varianti vulkan' || '' }}

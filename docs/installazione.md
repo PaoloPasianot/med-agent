@@ -156,8 +156,11 @@ Poi apri un nuovo terminale.
 | `medagent chiedi "DOMANDA"` | apre la chat con questa domanda (per esempio `medagent chiedi "riassumi lettera.docx"`); `/exit` per uscire |
 | `medagent clinico` | la chat con il modello clinico invece del veloce (anche `medagent chiedi --clinico "..."`) |
 | `medagent pulisci` | cancella lo storico delle chat di goose e il prompt di sistema salvato |
-| `medagent stato` | dice quali modelli sono accesi, e se lo è la finestra |
+| `medagent stato` | dice quali modelli sono accesi (e con quale motore), e se lo è la finestra |
 | `medagent ferma` | chiude la finestra, spegne i modelli e libera la RAM |
+| `medagent hardware` | com'è fatto questo PC e [come ci possono girare i modelli](#la-scheda-video-e-il-secondo-motore) |
+| `medagent motore installa` | scarica llama.cpp, il motore per le schede video, se a questo PC serve |
+| `medagent misura` | prova i modelli su questo PC e sceglie il modo più veloce per ognuno |
 
 ### Due modelli: veloce e clinico
 
@@ -200,6 +203,44 @@ medagent ricetta analizza-referto "testo=$(~/medagent/strumenti/leggi referto.pd
 
 Mentre goose aspetta il modello mostra un'animazione. Per vedere anche il
 ragionamento del modello (in inglese), lancialo con `GOOSE_CLI_SHOW_THINKING=1 medagent`.
+
+### La scheda video e il secondo motore
+
+Appena installato, MedAgent fa girare i modelli sul processore, con il suo motore. Se il PC ha
+una scheda video che vale la prova (una dedicata con almeno 3,5 GB, una integrata recente, un Mac
+con Apple Silicon), l'installazione finisce dicendolo, e tre comandi la mettono al lavoro:
+
+```bash
+medagent hardware
+```
+
+```bash
+medagent motore installa
+```
+
+```bash
+medagent misura
+```
+
+Il primo mostra com'è fatto il PC e i modi in cui i modelli possono girarci, con le velocità
+attese. Il secondo scarica [llama.cpp](https://github.com/ggml-org/llama.cpp), il motore che sa
+usare le schede video, nei soli pacchetti che servono a quel PC (da 18 MB su un Mac a circa 800 MB
+con una scheda NVIDIA), in una versione fissata e verificata. Il terzo prova ogni modo sul PC vero
+con un referto finto (qualche minuto, a modelli spenti), scarta quelli che non rispondono giusto
+e scrive in `piano.json` quale usare. Da lì in poi tutto si usa come prima, e `medagent stato` dice
+con che motore è acceso ogni modello.
+
+Se un giorno la scheda non parte (un driver cambiato, la scheda tolta) il modello si accende lo
+stesso, sul processore. Dopo un cambio di scheda, di driver o di RAM, `medagent hardware` avvisa
+che la misura va rifatta. Per tornare al solo motore di MedAgent basta cancellare `piano.json`.
+
+Su Windows llama.cpp vuole le librerie Visual C++ di Microsoft, che quasi tutti i PC hanno già:
+se mancano, `medagent motore` lo dice e indica da dove installarle.
+
+**Questa parte è nuova e nessuna scheda video vera è stata ancora provata**: su Linux, Windows e
+macOS sono provati la scansione, l'installazione di llama.cpp e la sua accensione con un modello
+minuscolo, non le velocità. Come funziona, cosa è stato misurato e cosa no:
+[hardware-e-motori.md](hardware-e-motori.md).
 
 ## La finestra
 
@@ -412,6 +453,29 @@ python3 pacchetto/prove/prova_finestra.py
 La prima controlla la lettura dei formati e i controlli della scheda sui documenti finti; la
 seconda la coda, il servizio della finestra e la scrittura guidata, con un modello e una tastiera
 finti. Nessuna delle due usa il modello. Le prove dell'OCR si saltano se manca tesseract.
+
+Le prove di come girano i modelli: la scansione dell'hardware (anche di questo PC), il piano su
+PC finti, il router e la misura con motori finti.
+
+```bash
+python3 pacchetto/prove/prova_hardware.py
+```
+
+```bash
+python3 pacchetto/prove/prova_piano.py
+```
+
+```bash
+python3 pacchetto/prove/prova_router.py
+```
+
+Con la rete, llama.cpp vero scaricato, installato e acceso dal router con un modello da 1 MB:
+
+```bash
+python3 pacchetto/prove/prova_llama_vero.py
+```
+
+Queste quattro girano a ogni modifica su Linux, Windows e macOS (`.github/workflows/motori.yml`).
 
 Con Node e Playwright, la prova della pagina in un browser vero:
 

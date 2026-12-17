@@ -682,6 +682,17 @@ def _windows_ps1():
     return dati if isinstance(dati, dict) else {}
 
 
+def npu_vere(nomi):
+    """Tra i nomi che Windows dà per NPU, quelli che lo sono: "NPU" come parola (non dentro
+    "Input"), o i nomi dei produttori (Intel AI Boost, Qualcomm Hexagon, i "Neural Processing")."""
+    vere = []
+    for nome in nomi or []:
+        nome = str(nome).strip()
+        if nome and nome not in vere and (re.search(r"\bNPU\b", nome) or re.search(r"ai boost|neural proc|hexagon", nome, re.I)):
+            vere.append(nome)
+    return vere
+
+
 def _npu_linux():
     trovate = []
     for driver, nome in (("intel_vpu", "Intel NPU"), ("amdxdna", "AMD XDNA NPU")):
@@ -843,7 +854,7 @@ def rileva(casa=None, misura=False):
     hw["memoria"]["canali"] = canali(hw["memoria"]["moduli"])
     hw["schede"] = prova("schede video", lambda: schede_video(note, hw["memoria"].get("totale_gb"), hw["sistema"].get("arch")), [])
     if hw["sistema"]["nome"] == "Windows":
-        hw["npu"] = [str(n) for n in (extra.get("npu") or [])]
+        hw["npu"] = npu_vere(extra.get("npu"))
     else:
         hw["npu"] = prova("NPU", _npu_linux, []) if hw["sistema"]["nome"] == "Linux" else []
     hw["disco"] = prova("disco", lambda: disco(casa or os.path.expanduser("~")), {"cartella": casa, "libero_gb": None, "tipo": None})

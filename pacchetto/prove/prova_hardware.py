@@ -250,6 +250,12 @@ class DiscoEAltro(unittest.TestCase):
         self.assertEqual(hardware.alimentazione_da_pmset(testo), {"batteria": True, "a_batteria": True})
         self.assertEqual(hardware.alimentazione_da_pmset("Now drawing from 'AC Power'\n"), {"batteria": False, "a_batteria": False})
 
+    def test_npu(self):
+        nomi = ["Microsoft Hyper-V Input", "Intel(R) AI Boost", "NPU Compute Accelerator Device", "Intel(R) AI Boost",
+                "Qualcomm(R) Hexagon(TM) NPU", "HID-compliant input device", "", None]
+        self.assertEqual(hardware.npu_vere(nomi), ["Intel(R) AI Boost", "NPU Compute Accelerator Device", "Qualcomm(R) Hexagon(TM) NPU"])
+        self.assertEqual(hardware.npu_vere(None), [])
+
     def test_arch(self):
         self.assertEqual([hardware.arch_normale(a) for a in ("AMD64", "x86_64", "ARM64", "aarch64", "riscv64")],
                          ["x86_64", "x86_64", "arm64", "arm64", "riscv64"])

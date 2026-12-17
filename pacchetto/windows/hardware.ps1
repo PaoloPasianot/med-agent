@@ -12,7 +12,9 @@ $moduli = @(Get-CimInstance Win32_PhysicalMemory | ForEach-Object {
 # Una NPU è un dispositivo della classe ComputeAccelerator (Windows 11 24H2); prima di allora
 # compare con il suo nome tra i dispositivi di sistema.
 $filtro = "PNPClass='ComputeAccelerator' OR Name LIKE '%AI Boost%' OR Name LIKE '%NPU%' OR Name LIKE '%Neural Process%'"
-$npu = @(Get-CimInstance Win32_PnPEntity -Filter $filtro | Where-Object { $_.Status -eq 'OK' } |
+# (il filtro non distingue le maiuscole e prende anche "Input": la parola intera la controlla -cmatch)
+$npu = @(Get-CimInstance Win32_PnPEntity -Filter $filtro |
+    Where-Object { $_.Status -eq 'OK' -and ($_.PNPClass -eq 'ComputeAccelerator' -or $_.Name -cmatch '\bNPU\b' -or $_.Name -match 'AI Boost|Neural Process') } |
     ForEach-Object { [string]$_.Name } | Sort-Object -Unique)
 
 ConvertTo-Json -Compress -Depth 4 ([ordered]@{ moduli = $moduli; npu = $npu })

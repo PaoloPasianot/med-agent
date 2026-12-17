@@ -109,8 +109,8 @@ def _e_llama(pid):
         if os.path.exists(f"/proc/{pid}/cmdline"):
             with open(f"/proc/{pid}/cmdline", "rb") as f:
                 return b"llama-server" in f.read()
-        r = subprocess.run(["ps", "-p", str(pid), "-o", "comm="], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                           stderr=subprocess.DEVNULL, timeout=20)
+        r = subprocess.run(["ps", "-p", str(pid), "-o", "command="], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                           stderr=subprocess.DEVNULL, timeout=20)   # macOS: la riga di comando intera
         return b"llama-server" in r.stdout
     except (OSError, subprocess.SubprocessError):
         return False
