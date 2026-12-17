@@ -176,7 +176,12 @@ def _estrai(archivio, cartella):
                 continue
             if os.path.lexists(percorso):
                 os.remove(percorso)
-            os.symlink(a, percorso)
+            try:
+                os.symlink(a, percorso)
+            except OSError:   # dove i collegamenti non si possono creare, una copia
+                origine = os.path.join(os.path.dirname(percorso), a)
+                if os.path.isfile(origine):
+                    shutil.copyfile(origine, percorso)
 
 
 def installa_llama(casa, varianti, avanti=print):
@@ -217,6 +222,19 @@ def installa_llama(casa, varianti, avanti=print):
     if not os.path.isfile(llama_server(casa)):
         raise ErroreMotore("nel pacchetto di llama.cpp manca llama-server")
     return {"build": LLAMA_BUILD, "varianti": fatte}
+
+
+def manca_a_windows(casa):
+    """Le librerie Visual C++ di Microsoft che llama.cpp per Windows vuole e che questo PC non ha
+    (quasi tutti le hanno già, portate da altri programmi): senza, llama-server non parte."""
+    if os.name != "nt":
+        return []
+    cartelle = [os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32"), dir_llama(casa)]
+    return [n for n in ("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll")
+            if not any(os.path.isfile(os.path.join(c, n)) for c in cartelle)]
+
+
+VC_REDIST = "https://aka.ms/vs/17/release/vc_redist.x64.exe"
 
 
 # ---------------------------------------------------------------- llama.cpp: le schede che vede
@@ -379,6 +397,11 @@ def main():
             print("llama.cpp non è installato.")
             return
         print(f"llama.cpp {presente['build']}: {', '.join(presente['varianti'])}")
+        mancanti = manca_a_windows(a.casa)
+        if mancanti:
+            print(f"ATTENZIONE: su questo PC mancano le librerie Visual C++ di Microsoft ({', '.join(mancanti)}): senza, "
+                  f"llama.cpp non parte. Si installano da {VC_REDIST} (serve un amministratore); poi rilancia questo comando.")
+            return
         viste = dispositivi_llama(a.casa)
         for d in viste or []:
             print(f"  {d['id']}: {d['nome']} ({d['totale_gb']:g} GB, {d['libera_gb']:g} liberi)")

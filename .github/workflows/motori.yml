@@ -1,0 +1,57 @@
+# Le prove di come girano i modelli: la scansione dell'hardware, il piano, il router con i due
+# motori. Su Linux, Windows e macOS, perché la scansione interroga il sistema e llama.cpp si
+# scarica, si installa e si accende davvero su ognuno (con un modello minuscolo: le macchine di
+# GitHub non hanno una scheda video, e MedGemma lì non ci sta).
+name: Motori e hardware
+
+on:
+  push:
+    paths:
+      - "pacchetto/**"
+      - ".github/workflows/motori.yml"
+  pull_request:
+    paths:
+      - "pacchetto/**"
+      - ".github/workflows/motori.yml"
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+
+jobs:
+  prove:
+    name: Prove (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - name: Python della macchina
+        run: |
+          if command -v python3 >/dev/null 2>&1 && python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then
+            echo "PY=python3" >> "$GITHUB_ENV"
+          else
+            echo "PY=python" >> "$GITHUB_ENV"
+          fi
+      - name: La scansione di questa macchina
+        run: |
+          $PY --version
+          $PY pacchetto/hardware.py --misura
+          $PY pacchetto/hardware.py --json
+      - name: Il piano per questa macchina
+        run: $PY pacchetto/piano.py
+      - name: Prove della scansione
+        run: $PY pacchetto/prove/prova_hardware.py
+      - name: Prove del piano e dell'installazione dei motori
+        run: $PY pacchetto/prove/prova_piano.py
+      - name: Prove del router e della misura, con motori finti
+        run: $PY pacchetto/prove/prova_router.py
+      - name: llama.cpp vero, installato e acceso dal router
+        run: $PY pacchetto/prove/prova_llama_vero.py ${{ matrix.os == 'windows-latest' && '--varianti vulkan' || '' }}
