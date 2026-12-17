@@ -12,6 +12,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\MedAgent.Core\MedAgent.Core.csproj" />
+    <ProjectReference Include="..\..\src\MedAgent.Cli\MedAgent.Cli.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />

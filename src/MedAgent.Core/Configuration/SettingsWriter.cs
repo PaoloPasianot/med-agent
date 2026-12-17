@@ -28,12 +28,12 @@ public sealed class SettingsWriter
     /// <summary>Accende o spegne uno strumento di base; vale dalla prossima conversazione.</summary>
     public void SetToolEnabled(string toolName, bool enabled)
     {
-        var tools = _options.Tools.Enabled;
-        if (enabled && !tools.Contains(toolName, StringComparer.Ordinal))
+        var tools = _options.Tools.Disabled;
+        if (!enabled && !tools.Contains(toolName, StringComparer.Ordinal))
         {
             tools.Add(toolName);
         }
-        else if (!enabled)
+        else if (enabled)
         {
             tools.Remove(toolName);
         }
@@ -46,7 +46,7 @@ public sealed class SettingsWriter
                 list.Add(tool);
             }
 
-            Section(root, "Tools")["Enabled"] = list;
+            Section(root, "Tools")["Disabled"] = list;
         });
     }
 

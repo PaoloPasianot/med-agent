@@ -129,6 +129,8 @@ public sealed class ModelHost : IModelHost, IDisposable
 
             if (process.HasExited)
             {
+                // Aspetta anche la fine dell'output, così il motivo è nel file di log.
+                await process.WaitForExitAsync(cancellationToken);
                 Log.EngineState(_logger, "terminato");
                 throw new InvalidOperationException($"Il modello non è partito (dettagli in {log}).");
             }

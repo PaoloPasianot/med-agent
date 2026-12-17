@@ -73,7 +73,7 @@ public sealed class ToolTests
         StringAssert.StartsWith(lines[2], "esami.txt  (17 B");
         StringAssert.StartsWith(await InvokeAsync(tools, "list_directory", new { path = "nessuna" }), "Errore: cartella non trovata");
 
-        var (onlyRead, _, _) = Create(o => o.Enabled = ["read_document"]);
+        var (onlyRead, _, _) = Create(o => o.Disabled = ["shell", "write_file", "LIST_DIRECTORY"]);
         Assert.HasCount(1, onlyRead.Create());
     }
 

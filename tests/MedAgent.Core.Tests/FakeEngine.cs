@@ -61,7 +61,7 @@ internal sealed class FakeEngine : IAsyncDisposable
     }
 
     /// <summary>Una chiamata a uno strumento: un solo blocco alla fine, come fa il motore.</summary>
-    public FakeEngine ReplyToolCall(string name, string arguments, string? reasoning = null)
+    public FakeEngine ReplyToolCall(string name, string arguments, string? reasoning = null, string? id = null)
     {
         var chunks = new List<string>();
         if (reasoning is not null)
@@ -71,7 +71,7 @@ internal sealed class FakeEngine : IAsyncDisposable
 
         chunks.Add(Delta(new
         {
-            tool_calls = new[] { new { index = 0, id = "call_" + Guid.NewGuid().ToString("N")[..8], type = "function", function = new { name, arguments } } },
+            tool_calls = new[] { new { index = 0, id = id ?? "call_" + Guid.NewGuid().ToString("N")[..8], type = "function", function = new { name, arguments } } },
         }));
         return ReplyChunks(chunks, "tool_calls", 100, 20);
     }

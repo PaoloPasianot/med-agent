@@ -107,6 +107,29 @@ public sealed class ConversationTests
     }
 
     [TestMethod]
+    [Description("FR-011: un motore che ripete gli identificatori delle chiamate non fa perdere né la chiamata né il rifiuto.")]
+    public async Task Identificatori_ripetuti_dal_motore()
+    {
+        await using var home = new TestHome();
+        var file = home.WriteFile("a.txt", "contenuto");
+        home.Engine.ReplyToolCall("read_document", Json("path", file), id: "call_0")
+            .ReplyToolCall("shell", Json("command", "echo ciao"), id: "call_0")
+            .ReplyText("Non l'ho eseguito.");
+        var conversation = await home.NewConversationAsync();
+
+        await conversation.SendAsync("leggi e poi esegui").CollectAsync();
+        await conversation.ResolveApprovalAsync(ApprovalDecision.Deny).CollectAsync();
+
+        var request = home.Engine.Requests[^1].GetProperty("messages").EnumerateArray().ToList();
+        CollectionAssert.AreEqual(
+            (string[])["system", "user", "assistant", "tool", "assistant", "tool"],
+            request.Select(m => m.GetProperty("role").GetString()).ToArray());
+        Assert.AreNotEqual(request[3].GetProperty("tool_call_id").GetString(), request[5].GetProperty("tool_call_id").GetString());
+        StringAssert.Contains(request[5].GetProperty("content").GetString(), Texts.DeniedByUser);
+        Assert.HasCount(2, conversation.GetTranscript().Where(i => i.Kind == TranscriptKind.Tool).ToList());
+    }
+
+    [TestMethod]
     [Description("S2; FR-022, FR-023, FR-032: Consenti sempre su write_file è salvato e la volta dopo non chiede; la conferma dice il percorso e se il file esiste.")]
     public async Task Consenti_sempre_vale_per_le_volte_dopo()
     {

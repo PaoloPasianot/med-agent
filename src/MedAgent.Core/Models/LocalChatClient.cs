@@ -56,6 +56,10 @@ public sealed class LocalChatClient : IChatClient
         ArgumentNullException.ThrowIfNull(messages);
         var messageList = messages as IReadOnlyCollection<ChatMessage> ?? [.. messages];
         var body = OpenAIRequestWriter.Write(messageList, options, _options);
+        // Gli identificatori già usati nella conversazione: un motore che li ripete (call_0, call_1…)
+        // farebbe confondere una chiamata nuova con una vecchia.
+        var usedCallIds = messageList.SelectMany(m => m.Contents).OfType<FunctionCallContent>().Select(c => c.CallId)
+            .ToHashSet(StringComparer.Ordinal);
         Log.ModelRequest(_logger, options?.ModelId ?? _options.ModelId, messageList.Count, options?.Tools?.Count ?? 0);
 
         using var response = await SendWithRetryAsync(body, cancellationToken);
@@ -158,7 +162,7 @@ public sealed class LocalChatClient : IChatClient
         };
         foreach (var call in calls.Values)
         {
-            final.Contents.Add(call.ToContent(truncated: finish == "length"));
+            final.Contents.Add(call.ToContent(truncated: finish == "length", usedCallIds));
         }
 
         yield return final;
@@ -344,10 +348,16 @@ public sealed class LocalChatClient : IChatClient
 
         public StringBuilder Arguments { get; } = new();
 
-        public FunctionCallContent ToContent(bool truncated)
+        public FunctionCallContent ToContent(bool truncated, HashSet<string> usedCallIds)
         {
             var name = ToolArgumentRepair.NormalizeName(Name.ToString());
-            var id = string.IsNullOrEmpty(Id) ? "call_" + Guid.NewGuid().ToString("N")[..12] : Id;
+            var id = Id;
+            if (string.IsNullOrEmpty(id) || !usedCallIds.Add(id))
+            {
+                id = "call_" + Guid.NewGuid().ToString("N")[..24];
+                usedCallIds.Add(id);
+            }
+
             var arguments = ToolArgumentRepair.Parse(Arguments.ToString(), out var error);
             if (truncated && arguments is null)
             {

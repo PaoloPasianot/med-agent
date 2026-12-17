@@ -18,6 +18,9 @@ public sealed class BuiltInTools
     public const string WriteFile = "write_file";
     public const string Shell = "shell";
 
+    /// <summary>I nomi di tutti gli strumenti di base, in ordine.</summary>
+    public static IReadOnlyList<string> Names { get; } = [ListDirectory, ReadDocument, Shell, WriteFile];
+
     private const int MaxDirectoryEntries = 200;
 
     private readonly ToolOptions _options;
@@ -50,7 +53,7 @@ public sealed class BuiltInTools
                     : "Esegue un comando in bash.",
                 ToolRisk.Unrestricted)),
         };
-        return [.. all.Where(t => _options.Enabled.Contains(t.Key, StringComparer.OrdinalIgnoreCase))
+        return [.. all.Where(t => !_options.Disabled.Contains(t.Key, StringComparer.OrdinalIgnoreCase))
             .OrderBy(t => t.Key, StringComparer.Ordinal).Select(t => t.Value)];
     }
 

@@ -71,9 +71,13 @@ public sealed class AgentOptions
 /// <summary>Gli strumenti di base.</summary>
 public sealed class ToolOptions
 {
-    /// <summary>Strumenti accesi (FR-035).</summary>
+    /// <summary>
+    /// Strumenti di base spenti (FR-035). Si elencano quelli spenti e non quelli accesi perché la
+    /// configurazione aggiunge agli elenchi predefiniti invece di sostituirli: con un elenco di
+    /// strumenti accesi non se ne potrebbe mai spegnere uno.
+    /// </summary>
 #pragma warning disable CA2227
-    public IList<string> Enabled { get; set; } = ["read_document", "list_directory", "write_file", "shell"];
+    public IList<string> Disabled { get; set; } = [];
 #pragma warning restore CA2227
 
     /// <summary>Limite di caratteri del risultato di uno strumento (FR-034).</summary>
