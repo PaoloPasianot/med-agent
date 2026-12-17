@@ -59,9 +59,11 @@ sono la strada per pilotare il desktop; E per ultimo perché è il più grande: 
   (nome, comando, argomenti, variabili). Vale dalla conversazione successiva. Se un'estensione
   non parte, la finestra lo dice (chiude FR-073).
 - **FR-221** Pilotare il desktop: l'agente vede le finestre aperte e i loro controlli attraverso
-  l'accessibilità di Windows, e può fare clic, scrivere, premere tasti. Leggere lo stato di una
-  finestra non chiede conferma; **ogni azione chiede conferma e non si può autorizzare per sempre**
-  (principio II).
+  l'accessibilità di Windows, e può fare clic, scrivere, premere tasti. È dentro MedAgent: non c'è
+  niente da installare. Guardare non chiede conferma; **ogni azione chiede conferma, dice in parole
+  su quale controllo di quale finestra, e non si può autorizzare per sempre** (principio II). Il
+  contenuto di una casella di password non si legge. Spento, il modello lo sa e dice al medico dove
+  accenderlo.
 - **FR-222** Skill: le cartelle con un `SKILL.md` dentro la cartella `skills` di MedAgent sono
   elencate al modello e caricate a richiesta. Spente se la cartella è vuota.
 - **FR-223** Cose da fare: l'agente tiene un elenco che il medico vede accanto alla chat. Si accende

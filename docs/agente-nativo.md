@@ -62,26 +62,35 @@ Chi ha l'SDK di .NET 10 può anche compilarla da sé, vedi sotto.
 
 ## Pilotare il desktop
 
-L'agente può vedere le finestre aperte e fare clic, scrivere e premere tasti attraverso
-un'estensione: [Windows-MCP](https://github.com/CursorTouch/Windows-MCP), che usa l'accessibilità
-di Windows. **Non è ancora stato provato**: qui Windows-MCP non si può installare.
+L'agente può vedere le finestre aperte e usarle: fare clic, scrivere in una casella, premere tasti.
+È dentro MedAgent e usa l'accessibilità di Windows, cioè gli stessi nomi e controlli che legge un
+lettore di schermo: **non c'è niente da installare**. È acceso per impostazione predefinita; si
+spegne in *Impostazioni*, *Controllo del desktop*.
 
-1. Windows-MCP va installato a parte, una volta, con la rete: vuole Python 3.14. Con
-   [uv](https://docs.astral.sh/uv/): `uv tool install windows-mcp --python 3.14`, poi
-   `uv tool update-shell` e si riapre MedAgent.
-2. In MedAgent: *Impostazioni*, *Estensioni*, **Aggiungi il controllo del desktop**, *Salva*.
-3. Dalla conversazione successiva l'agente ha gli strumenti del desktop. Nelle impostazioni,
-   accanto al nome, c'è scritto se l'estensione è partita e con quanti strumenti.
+Come si usa: si chiede in chat, per esempio "apri la finestra di Millewin e dimmi che cosa vedi" o
+"scrivi Rossi nella casella Cognome". L'agente procede a passi:
 
-Tre cose da sapere:
+1. guarda quali finestre sono aperte e i controlli di quella che serve (non chiede conferma);
+2. per ogni azione compare la richiesta, che dice in parole che cosa verrà fatto, per esempio
+   *Clic su Pulsante "Salva", nella finestra "Millewin"*; parte solo dopo *Consenti*;
+3. dopo ogni azione guarda di nuovo la finestra.
 
-- **Windows-MCP per conto suo manda telemetria a un servizio esterno.** MedAgent lo avvia con la
-  telemetria spenta e, come ogni estensione, senza accesso alla rete.
-- **Ogni azione chiede conferma**, e non si può autorizzare una volta per tutte. Guardare lo stato
-  di una finestra non chiede conferma.
+Da sapere:
+
+- **Un'azione non si può autorizzare una volta per tutte**: ogni clic è una decisione.
 - **È lento.** Il modello locale ragiona prima di ogni azione: `docs/flusso-medico.md` §3 stima
-  uno o due minuti per clic. Va bene per provare; per ricopiare dati in Millewin la strada resta
-  la scheda con la scrittura guidata.
+  uno o due minuti per passo. Va bene per provare e per compiti corti; per ricopiare venti esami
+  in Millewin la strada resta la scheda con la scrittura guidata.
+- **Vede quello che il programma espone all'accessibilità.** Se un programma non dà un nome ai
+  suoi controlli, l'agente vede poco: è quello che misura la sonda di `pacchetto/windows`.
+- **Non può usare un programma avviato come amministratore**: Windows scarta mouse e tasti
+  simulati verso chi ha più privilegi. L'agente in quel caso lo dice.
+- Il contenuto di una casella di password non viene mai letto.
+
+Come è stato provato: su Windows, nel flusso di lavoro, gli strumenti dell'agente vedono una
+finestra di prova, scrivono in una casella, premono un pulsante, cambiano una spunta, fanno un clic
+vero del mouse e premono tasti. **Non è stato provato con MedGemma che decide i passi, né su
+Millewin.** Resta possibile aggiungere Windows-MCP a mano come estensione, ma non serve più.
 
 ## L'aspetto: il design system di Microsoft
 

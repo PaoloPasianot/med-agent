@@ -40,11 +40,14 @@
   Ogni estensione parte con la telemetria spenta e, a rete spenta, con il proxy che non esiste.
   *Una conversazione già aperta tiene le estensioni di prima finché non se ne apre un'altra.*
 - [~] **T38** Pilotare il desktop. FR-221.
-  Collegato come estensione: `ExtensionOptions.DesktopControl()` avvia Windows-MCP con la
-  telemetria spenta, e ogni sua azione chiede conferma senza "Consenti sempre".
-  ***Non provato**: Windows-MCP non si installa qui e nessuna prova lo ha fatto girare. Vuole
-  Python 3.14 e va installato a parte (docs/agente-nativo.md). I tempi attesi sono quelli di
-  `docs/flusso-medico.md` §3: uno o due minuti per clic.*
+  `src/MedAgent.Desktop/` (`DesktopTools.cs`, `NativeInput.cs`, `DesktopToolSource.cs`),
+  `Core/Tools/IToolSource.cs`; interruttore in `SettingsViewModel`.
+  La prima versione chiedeva di installare Windows-MCP a parte: alla prima prova sul PC l'agente
+  ha risposto di non poter usare il mouse. Rifatto dentro MedAgent con UI Automation.
+  C: `Strumenti_aggiunti_dal_programma`. Su Windows, `tests/MedAgent.Desktop.Tests`:
+  `Vede_e_usa_una_finestra`, `Preme_i_tasti_in_una_finestra` (clic vero del mouse, tasti, testo
+  con accenti), su una finestra di prova.
+  ***Non provato**: MedGemma che sceglie i passi, e i programmi veri (Millewin, un browser).*
 - [ ] **T39** Skill e cose da fare. FR-222, FR-223. *Non cominciato.*
 
 ## Blocco D. Le ricette
