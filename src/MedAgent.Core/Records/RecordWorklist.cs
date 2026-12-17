@@ -647,7 +647,8 @@ public sealed partial class RecordWorklist : IDisposable
                 var worked = false;
                 try
                 {
-                    worked = (modelReady is null || await modelReady(cancellationToken)) && await WorkAsync(cancellationToken);
+                    // Senza documenti in attesa non si disturba nemmeno il modello per chiedergli se è acceso.
+                    worked = HasWaiting() && (modelReady is null || await modelReady(cancellationToken)) && await WorkAsync(cancellationToken);
                 }
 #pragma warning disable CA1031 // Il ciclo deve sopravvivere a qualunque errore: riproverà al prossimo giro.
                 catch (Exception e) when (e is not OperationCanceledException)
@@ -665,6 +666,14 @@ public sealed partial class RecordWorklist : IDisposable
         catch (OperationCanceledException)
         {
             // MedAgent si chiude.
+        }
+    }
+
+    private bool HasWaiting()
+    {
+        lock (_gate)
+        {
+            return _items.Exists(item => item.State == WorklistState.Waiting);
         }
     }
 

@@ -5,7 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace MedAgent.App;
 
-/// <summary>La finestra: barra del titolo, stato del modello, navigazione tra le quattro pagine (FR-100, FR-105).</summary>
+/// <summary>La finestra: barra del titolo, stato del modello, navigazione tra le pagine (FR-100, FR-105).</summary>
 public sealed partial class MainWindow : Window
 {
     private static readonly TimeSpan ModelCheckInterval = TimeSpan.FromSeconds(5);
@@ -22,6 +22,7 @@ public sealed partial class MainWindow : Window
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1100, 760));
 
         ChatPage.ViewModel = viewModel.Chat;
+        RecordsPage.ViewModel = viewModel.Records;
         HistoryPage.ViewModel = viewModel.History;
         RecipesPage.ViewModel = viewModel.Recipes;
         SettingsPage.Main = viewModel;
@@ -78,11 +79,13 @@ public sealed partial class MainWindow : Window
     private void ShowPage(AppPage page)
     {
         ChatPage.Visibility = ToVisibility(page == AppPage.Chat);
+        RecordsPage.Visibility = ToVisibility(page == AppPage.Records);
         HistoryPage.Visibility = ToVisibility(page == AppPage.History);
         RecipesPage.Visibility = ToVisibility(page == AppPage.Recipes);
         SettingsPage.Visibility = ToVisibility(page == AppPage.Settings);
         object item = page switch
         {
+            AppPage.Records => RecordsItem,
             AppPage.History => HistoryItem,
             AppPage.Recipes => RecipesItem,
             AppPage.Settings => Navigation.SettingsItem,

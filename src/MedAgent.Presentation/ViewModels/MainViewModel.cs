@@ -8,17 +8,19 @@ namespace MedAgent.Presentation.ViewModels;
 public enum AppPage
 {
     Chat,
+    Records,
     History,
     Recipes,
     Settings,
 }
 
-/// <summary>La finestra: navigazione e stato del modello (FR-100, FR-105).</summary>
+/// <summary>La finestra: navigazione tra le pagine e stato del modello (FR-100, FR-105).</summary>
 public sealed partial class MainViewModel : ObservableObject
 {
     private readonly IModelHost _model;
 
-    public MainViewModel(IModelHost model, ChatViewModel chat, HistoryViewModel history, RecipesViewModel recipes, SettingsViewModel settings)
+    public MainViewModel(
+        IModelHost model, ChatViewModel chat, HistoryViewModel history, RecipesViewModel recipes, SettingsViewModel settings, RecordsViewModel records)
     {
         ArgumentNullException.ThrowIfNull(chat);
         ArgumentNullException.ThrowIfNull(history);
@@ -28,6 +30,7 @@ public sealed partial class MainViewModel : ObservableObject
         History = history;
         Recipes = recipes;
         Settings = settings;
+        Records = records;
 
         history.OpenRequested += async (_, sessionId) =>
         {
@@ -52,6 +55,9 @@ public sealed partial class MainViewModel : ObservableObject
     public RecipesViewModel Recipes { get; }
 
     public SettingsViewModel Settings { get; }
+
+    /// <summary>Le schede dei documenti (FR-241).</summary>
+    public RecordsViewModel Records { get; }
 
     [ObservableProperty]
     public partial AppPage CurrentPage { get; set; }
@@ -127,6 +133,9 @@ public sealed partial class MainViewModel : ObservableObject
     {
         switch (value)
         {
+            case AppPage.Records:
+                Records.RefreshCommand.Execute(null);
+                break;
             case AppPage.History:
                 History.RefreshCommand.Execute(null);
                 break;

@@ -63,11 +63,13 @@
             SelectionChanged="OnNavigationSelectionChanged">
             <NavigationView.MenuItems>
                 <NavigationViewItem x:Name="ChatItem" x:Uid="NavChat" Icon="Message" Tag="Chat" />
+                <NavigationViewItem x:Name="RecordsItem" x:Uid="NavRecords" Icon="Document" Tag="Records" />
                 <NavigationViewItem x:Name="HistoryItem" x:Uid="NavHistory" Icon="Clock" Tag="History" />
                 <NavigationViewItem x:Name="RecipesItem" x:Uid="NavRecipes" Icon="Library" Tag="Recipes" />
             </NavigationView.MenuItems>
             <Grid>
                 <views:ChatView x:Name="ChatPage" />
+                <views:RecordsView x:Name="RecordsPage" Visibility="Collapsed" />
                 <views:HistoryView x:Name="HistoryPage" Visibility="Collapsed" />
                 <views:RecipesView x:Name="RecipesPage" Visibility="Collapsed" />
                 <views:SettingsView x:Name="SettingsPage" Visibility="Collapsed" />

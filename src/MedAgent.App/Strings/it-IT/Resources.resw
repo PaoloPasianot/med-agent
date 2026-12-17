@@ -387,4 +387,184 @@
   <data name="DesktopNote.Text" xml:space="preserve">
     <value>L'agente vede le finestre aperte e i loro controlli, e può fare clic, scrivere e premere tasti. Guardare non chiede conferma. Ogni azione chiede conferma e dice su quale controllo di quale finestra; non si può autorizzare una volta per tutte. È lento: il modello ragiona prima di ogni azione. Vale dalla prossima conversazione.</value>
   </data>
+  <data name="NavRecords.Content" xml:space="preserve">
+    <value>Schede</value>
+  </data>
+  <data name="NavRecords.AccessKey" xml:space="preserve">
+    <value>S</value>
+  </data>
+  <data name="NavRecords.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>I documenti da leggere e le loro schede</value>
+  </data>
+  <data name="RecordsTitle.Text" xml:space="preserve">
+    <value>Schede</value>
+  </data>
+  <data name="AddDocumentsButton.Content" xml:space="preserve">
+    <value>Aggiungi documenti</value>
+  </data>
+  <data name="AddDocumentsButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Scegli uno o più documenti da far leggere al modello</value>
+  </data>
+  <data name="OpenInboxButton.Content" xml:space="preserve">
+    <value>Apri la cartella di arrivo</value>
+  </data>
+  <data name="OpenInboxButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>I documenti salvati o stampati in PDF in questa cartella entrano in coda da soli</value>
+  </data>
+  <data name="RecordErrorBar.Title" xml:space="preserve">
+    <value>Non è stato possibile</value>
+  </data>
+  <data name="HotkeyWarningBar.Title" xml:space="preserve">
+    <value>Tasti della scrittura guidata</value>
+  </data>
+  <data name="RecordsEmpty.Text" xml:space="preserve">
+    <value>Nessun documento in attesa.</value>
+  </data>
+  <data name="RecordList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Documenti</value>
+  </data>
+  <data name="ReadingProgress.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Il modello sta leggendo il documento</value>
+  </data>
+  <data name="RecordsHowTitle.Text" xml:space="preserve">
+    <value>Dal documento alla scheda</value>
+  </data>
+  <data name="RecordsHowText.Text" xml:space="preserve">
+    <value>Salva o stampa in PDF un documento nella cartella di arrivo, oppure sceglilo con «Aggiungi documenti». MedAgent lo legge e ne prepara la scheda: paziente, esami, diagnosi, terapie. Tu la rileggi, correggi quel che serve e la scrivi nel gestionale. La cartella di arrivo è questa:</value>
+  </data>
+  <data name="RecordsWaitingNote.Text" xml:space="preserve">
+    <value>Di solito uno o due minuti per documento. Il modello legge un documento alla volta e solo quando è acceso; puoi fare altro e tornare dopo.</value>
+  </data>
+  <data name="RecordFailureBar.Title" xml:space="preserve">
+    <value>Questo documento non si è potuto leggere</value>
+  </data>
+  <data name="RetryRecordButton.Content" xml:space="preserve">
+    <value>Riprova</value>
+  </data>
+  <data name="OpenDocumentButton.Content" xml:space="preserve">
+    <value>Apri il documento</value>
+  </data>
+  <data name="RecordReviewBar.Title" xml:space="preserve">
+    <value>Trascrizione automatica: da rileggere prima di usarla</value>
+  </data>
+  <data name="RecordReviewBar.Message" xml:space="preserve">
+    <value>Ogni voce è stata ricercata nel testo del documento: quelle non ritrovate sono segnate.</value>
+  </data>
+  <data name="PatientCheckedBox.Content" xml:space="preserve">
+    <value>Ho controllato: nel gestionale è aperto questo paziente</value>
+  </data>
+  <data name="RecordWarningsBar.Title" xml:space="preserve">
+    <value>Avvisi</value>
+  </data>
+  <data name="RecordEmptyNote.Text" xml:space="preserve">
+    <value>Nel documento non ho trovato esami, diagnosi, terapie o consigli.</value>
+  </data>
+  <data name="ExamsHeader.Text" xml:space="preserve">
+    <value>Esami</value>
+  </data>
+  <data name="CopyChosenButton.Content" xml:space="preserve">
+    <value>Copia gli esami scelti</value>
+  </data>
+  <data name="ExamsNote.Text" xml:space="preserve">
+    <value>La spunta sceglie gli esami da scrivere o copiare. Per correggere un risultato, scrivici sopra.</value>
+  </data>
+  <data name="ExamOutOfRange.Text" xml:space="preserve">
+    <value>Fuori dall'intervallo scritto nel documento</value>
+  </data>
+  <data name="ExamNext.Text" xml:space="preserve">
+    <value>È il prossimo valore che verrà scritto</value>
+  </data>
+  <data name="ExamWritten.Text" xml:space="preserve">
+    <value>Scritto nel gestionale</value>
+  </data>
+  <data name="CopyValueButton.Content" xml:space="preserve">
+    <value>Copia</value>
+  </data>
+  <data name="CopyValueButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Copia il risultato negli appunti</value>
+  </data>
+  <data name="WriteFromHereButton.Content" xml:space="preserve">
+    <value>Scrivi da qui</value>
+  </data>
+  <data name="WriteFromHereButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Il prossimo valore scritto nel gestionale sarà questo</value>
+  </data>
+  <data name="DiagnosesHeader.Text" xml:space="preserve">
+    <value>Diagnosi</value>
+  </data>
+  <data name="TherapiesHeader.Text" xml:space="preserve">
+    <value>Terapie</value>
+  </data>
+  <data name="TherapiesNote.Text" xml:space="preserve">
+    <value>Le terapie non si ricopiano da sole: una lettera può elencare farmaci sospesi o solo proposti. Decidi tu, voce per voce.</value>
+  </data>
+  <data name="AdviceHeader.Text" xml:space="preserve">
+    <value>Consigli</value>
+  </data>
+  <data name="TherapySuspended.Text" xml:space="preserve">
+    <value>SOSPESA: non è una terapia in corso</value>
+  </data>
+  <data name="CopyStatementButton.Content" xml:space="preserve">
+    <value>Copia</value>
+  </data>
+  <data name="CopyStatementButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Copia questa voce negli appunti</value>
+  </data>
+  <data name="RecordSkippedNote.Text" xml:space="preserve">
+    <value>Il controllo sul testo trova le voci inventate o scambiate, non quelle saltate: scorri il documento per vedere che non manchi nulla.</value>
+  </data>
+  <data name="TypingHeader.Text" xml:space="preserve">
+    <value>Scrivere nel gestionale</value>
+  </data>
+  <data name="TypingUnavailable.Text" xml:space="preserve">
+    <value>La scrittura con un tasto funziona su Windows. Su questo computer copia i valori con i pulsanti Copia e incollali nel gestionale.</value>
+  </data>
+  <data name="TypingTemplateBox.Header" xml:space="preserve">
+    <value>Cosa scrivere per ogni esame</value>
+  </data>
+  <data name="TypingTemplateBox.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Campi: {nome} {risultato} {unita} {riferimento} {data}. Tasti: {TAB} {INVIO} {GIU} {SU} {DESTRA} {SINISTRA}</value>
+  </data>
+  <data name="StartTypingButton.Content" xml:space="preserve">
+    <value>Inizia a scrivere</value>
+  </data>
+  <data name="StopTypingButton.Content" xml:space="preserve">
+    <value>Ferma</value>
+  </data>
+  <data name="SkipTypingButton.Content" xml:space="preserve">
+    <value>Salta</value>
+  </data>
+  <data name="BackTypingButton.Content" xml:space="preserve">
+    <value>Indietro</value>
+  </data>
+  <data name="ChangeProgramButton.Content" xml:space="preserve">
+    <value>Cambia programma</value>
+  </data>
+  <data name="ChangeProgramButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Il prossimo programma in cui scrivi diventa quello della scheda</value>
+  </data>
+  <data name="TypingRefusedBar.Title" xml:space="preserve">
+    <value>Non ho scritto</value>
+  </data>
+  <data name="TitleMismatchBar.Title" xml:space="preserve">
+    <value>Controlla il paziente</value>
+  </data>
+  <data name="TitleMismatchBar.Message" xml:space="preserve">
+    <value>Nel titolo della finestra in cui stai scrivendo non c'è il nome di questo paziente.</value>
+  </data>
+  <data name="DocumentTextExpander.Header" xml:space="preserve">
+    <value>Il testo letto dal documento</value>
+  </data>
+  <data name="OpenDocumentFromRecordButton.Content" xml:space="preserve">
+    <value>Apri il documento</value>
+  </data>
+  <data name="OpenDocumentFromRecordButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Apre il file con il programma di Windows, per tenerlo accanto alla scheda</value>
+  </data>
+  <data name="DoneDeleteButton.Content" xml:space="preserve">
+    <value>Fatto: cancella scheda e documento</value>
+  </data>
+  <data name="DoneKeepButton.Content" xml:space="preserve">
+    <value>Fatto: lascia il documento nella cartella</value>
+  </data>
 </root>

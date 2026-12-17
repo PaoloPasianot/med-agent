@@ -27,6 +27,9 @@ public sealed partial class SessionItemViewModel : ObservableObject
 
     /// <summary>Data e ora dell'ultimo messaggio, già nel formato del sistema.</summary>
     public string Updated { get; }
+
+    /// <summary>Il nome che una tecnologia assistiva legge per questa voce dell'elenco.</summary>
+    public override string ToString() => $"{Title}, {Updated}";
 }
 
 /// <summary>La cronologia (FR-102): elenco, apri, rinomina, cancella, cancella tutto.</summary>

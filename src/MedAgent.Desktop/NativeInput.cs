@@ -13,6 +13,7 @@ internal static class NativeInput
 {
     private const uint InputMouse = 0;
     private const uint InputKeyboard = 1;
+    private const uint ExtendedKey = 0x0001;
     private const uint KeyUp = 0x0002;
     private const uint Unicode = 0x0004;
     private const uint MouseLeftDown = 0x0002;
@@ -71,6 +72,27 @@ internal static class NativeInput
         }
     }
 
+    /// <summary>
+    /// Batte un valore in un campo, un carattere alla volta e con una piccola pausa: così com'è
+    /// scritto, senza trasformare niente in tasti (un a capo non diventa Invio).
+    /// </summary>
+    public static void TypeLiteral(string text, TimeSpan pause)
+    {
+        foreach (var c in text)
+        {
+            Send([Key(0, c, Unicode), Key(0, c, Unicode | KeyUp)]);
+            Thread.Sleep(pause);
+        }
+    }
+
+    /// <summary>Preme e rilascia un tasto come farebbe la tastiera vera, con il suo codice di scansione.</summary>
+    public static void PressKey(ushort virtualKey, bool extended)
+    {
+        var scan = (ushort)MapVirtualKeyW(virtualKey, 0);
+        var flags = extended ? ExtendedKey : 0;
+        Send([Key(virtualKey, scan, flags), Key(virtualKey, scan, flags | KeyUp)]);
+    }
+
     public static void Click(int x, int y)
     {
         SetCursorPos(x, y);
@@ -102,6 +124,9 @@ internal static class NativeInput
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern uint SendInput(uint count, [In] Input[] inputs, int size);
+
+    [DllImport("user32.dll")]
+    private static extern uint MapVirtualKeyW(uint code, uint mapType);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

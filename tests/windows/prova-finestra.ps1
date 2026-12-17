@@ -1,7 +1,7 @@
 ﻿# prova-finestra.ps1: apre MedAgent su Windows e lo usa come farebbe un lettore di schermo,
 # attraverso l'accessibilità di Windows (UI Automation). Controlla che la finestra mostri i
 # controlli e i testi attesi, manda un messaggio (a modello spento: deve comparire l'avviso, non
-# un errore), visita le quattro pagine e salva un'immagine della finestra a ogni passo.
+# un errore), visita le pagine, mette un documento nella cartella di arrivo e salva un'immagine della finestra a ogni passo.
 #
 #     powershell -File tests\windows\prova-finestra.ps1 -Exe <MedAgent.exe> -OutDir <cartella>
 #
@@ -99,7 +99,7 @@ try {
     Wait-For 'la finestra' { $app.MainWindowHandle -ne 0 } 60 | Out-Null
 
     # 1. All'avvio: navigazione, chat vuota, avviso del modello spento. I testi vengono dalle risorse.
-    foreach ($name in 'Chat', 'Cronologia', 'Ricette', 'Impostazioni', 'Nuova chat', 'Riassumi', 'Rifai', 'Modifica', 'Allega', 'Invia', 'Come posso aiutarti?', 'Il modello è spento') {
+    foreach ($name in 'Chat', 'Schede', 'Cronologia', 'Ricette', 'Impostazioni', 'Nuova chat', 'Riassumi', 'Rifai', 'Modifica', 'Allega', 'Invia', 'Come posso aiutarti?', 'Il modello è spento') {
         Wait-Name $name 60 | Out-Null
     }
     $tree = @(Get-Tree)
@@ -126,6 +126,23 @@ try {
     Wait-Name 'Esporta' | Out-Null
     Wait-Name 'Cerca nelle conversazioni' | Out-Null
     Save-Shot '3-cronologia'
+    # Le schede: la pagina, e un documento salvato nella cartella di arrivo che entra in coda da solo.
+    Open-Page { $_.Name -eq 'Schede' } 'Schede'
+    foreach ($name in 'Aggiungi documenti', 'Apri la cartella di arrivo', 'Nessun documento in attesa.', 'Dal documento alla scheda') { Wait-Name $name | Out-Null }
+    $medHome = if ($env:MEDAGENT_HOME) { $env:MEDAGENT_HOME } else { Join-Path $env:USERPROFILE 'medagent' }
+    $inbox = Join-Path $medHome 'arrivo'
+    if (-not (Test-Path $inbox)) { throw "La cartella di arrivo non è stata creata: $inbox" }
+    $document = Join-Path $inbox 'prova-schede.txt'
+    Set-Content -Path $document -Value 'Paziente: PROVA FINESTRA', 'Glicemia 92 mg/dL 70 - 100' -Encoding UTF8
+    Wait-For 'il documento nella coda delle schede' { Get-Tree | Where-Object { $_.Type -eq 'Text' -and $_.Name -eq 'prova-schede.txt' } | Select-Object -First 1 } 40 | Out-Null
+    Wait-Name 'In attesa del modello' | Out-Null      # a modello spento il documento aspetta, non va in errore
+    $queued = Get-Tree | Where-Object { $_.Type -eq 'ListItem' } | Select-Object -First 1
+    if (-not $queued) { throw "Il documento è in coda ma l'elenco non ha voci per le tecnologie assistive. Nella finestra: $(Get-Visible)" }
+    if ($queued.Name -ne 'prova-schede.txt: In attesa del modello') { throw "La voce dell'elenco si chiama '$($queued.Name)': una tecnologia assistiva deve leggere il nome del documento e a che punto è" }
+    Invoke-Element $queued
+    Wait-For 'la spiegazione dell''attesa' { Get-Tree | Where-Object { $_.Name -like 'Di solito uno o due minuti*' } | Select-Object -First 1 } | Out-Null
+    Save-Shot '3b-schede'
+    Remove-Item -Force $document
     Open-Page { $_.Name -eq 'Ricette' } 'Ricette'
     Wait-For 'la pagina delle ricette' { Get-Tree | Where-Object { $_.Name -like 'Nessuna ricetta*' } | Select-Object -First 1 } | Out-Null
     Wait-Name 'Nuova ricetta' | Out-Null
@@ -137,7 +154,7 @@ try {
     Wait-Name 'prova della finestra' | Out-Null
 
     $app.Refresh()
-    Annotate 'notice' 'Finestra provata su Windows' "Avvio, messaggio, quattro pagine: tutto trovato. Elementi: $($tree.Count) ($frameworks). Tipi: $types. Avviso: $($notice.Name). $([int]($app.WorkingSet64 / 1MB)) MB."
+    Annotate 'notice' 'Finestra provata su Windows' "Avvio, messaggio, cinque pagine, un documento in coda: tutto trovato. Elementi: $($tree.Count) ($frameworks). Tipi: $types. Avviso: $($notice.Name). $([int]($app.WorkingSet64 / 1MB)) MB."
     Annotate 'notice' 'Testi nella finestra all''avvio' (($tree | Where-Object { $_.Name } | ForEach-Object { "$($_.Type):$($_.Name)" } | Select-Object -Unique) -join ' | ')
     $code = 0
 } catch {

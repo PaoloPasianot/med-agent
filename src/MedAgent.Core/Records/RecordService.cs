@@ -29,6 +29,9 @@ public sealed class RecordService
             .Select(pair => new TypingEntry(pair.row, pair.exam.Name, pair.exam.Result, pair.exam.Unit, pair.exam.Reference, date))];
     }
 
+    /// <summary>Avvia la sorveglianza della cartella di arrivo e la trascrizione, che lavora solo a modello acceso.</summary>
+    public void Start(Func<CancellationToken, Task<bool>> modelReady) => Worklist.Start(modelReady);
+
     public StoredRecord Update(string id, RecordChanges changes)
     {
         var stored = Worklist.Update(id, changes);

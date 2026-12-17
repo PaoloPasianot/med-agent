@@ -57,6 +57,13 @@ public sealed class ViewModelTests
         public void SetText(string text) => Text = text;
     }
 
+    private sealed class FakeLauncher : ILauncherService
+    {
+        public List<string> Opened { get; } = [];
+
+        public void Open(string path) => Opened.Add(path);
+    }
+
     private sealed class Fixture : IAsyncDisposable
     {
         private readonly ServiceProvider _services;
@@ -77,7 +84,8 @@ public sealed class ViewModelTests
             History = new HistoryViewModel(Get<ISessionStore>(), Dialogs, Get<IConversationFactory>());
             Recipes = new RecipesViewModel(Get<RecipeCatalog>(), Dialogs);
             Settings = new SettingsViewModel(Options, Get<SettingsWriter>(), Get<PermissionStore>(), Paths, Get<MedAgent.Core.Extensions.ExtensionManager>());
-            Main = new MainViewModel(Get<IModelHost>(), Chat, History, Recipes, Settings);
+            Records = new RecordsViewModel(Get<MedAgent.Core.Records.RecordService>(), Dialogs, Clipboard, Launcher, Options);
+            Main = new MainViewModel(Get<IModelHost>(), Chat, History, Recipes, Settings, Records);
         }
 
         public string Root { get; }
@@ -102,6 +110,10 @@ public sealed class ViewModelTests
 
         public SettingsViewModel Settings { get; }
 
+        public RecordsViewModel Records { get; }
+
+        public FakeLauncher Launcher { get; } = new();
+
         public MainViewModel Main { get; }
 
         public T Get<T>()
@@ -110,6 +122,7 @@ public sealed class ViewModelTests
         public async ValueTask DisposeAsync()
         {
             Chat.Dispose();
+            Records.Dispose();
             await _services.DisposeAsync();
             await Engine.DisposeAsync();
         }
@@ -587,7 +600,7 @@ public sealed class ViewModelTests
     {
         await using var f = new Fixture();
         var host = new FakeModelHost();
-        var main = new MainViewModel(host, f.Chat, f.History, f.Recipes, f.Settings);
+        var main = new MainViewModel(host, f.Chat, f.History, f.Recipes, f.Settings, f.Records);
         Assert.IsFalse(main.ShowModelStopped, "prima del primo controllo niente avviso");
 
         await main.RefreshModelStatusCommand.ExecuteAsync(null);
@@ -615,6 +628,6 @@ public sealed class ViewModelTests
         Assert.IsTrue(main.StartModelCommand.CanExecute(null));
 
         host.CanStart = false;
-        Assert.IsFalse(new MainViewModel(host, f.Chat, f.History, f.Recipes, f.Settings).StartModelCommand.CanExecute(null));
+        Assert.IsFalse(new MainViewModel(host, f.Chat, f.History, f.Recipes, f.Settings, f.Records).StartModelCommand.CanExecute(null));
     }
 }

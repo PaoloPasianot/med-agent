@@ -22,6 +22,12 @@ public interface IDialogService
     Task<string?> PickSaveFileAsync(string suggestedName);
 }
 
+/// <summary>Apre un file o una cartella con il programma che Windows usa di solito (FR-242).</summary>
+public interface ILauncherService
+{
+    void Open(string path);
+}
+
 /// <summary>Gli appunti di Windows (FR-203).</summary>
 public interface IClipboardService
 {

@@ -21,9 +21,9 @@ namespace MedAgent.Desktop.Tests;
 [DoNotParallelize]
 public sealed partial class DesktopToolsTests
 {
-    private const string Title = "Finestra di prova MedAgent";
+    internal const string Title = "Finestra di prova MedAgent";
 
-    private sealed class TestWindow : IDisposable
+    internal sealed class TestWindow : IDisposable
     {
         private readonly Thread _thread;
         private Window _window = null!;
@@ -86,7 +86,7 @@ public sealed partial class DesktopToolsTests
         private static extern nint GetForegroundWindow();
     }
 
-    private static async Task<string> CallAsync(IReadOnlyList<AIFunction> tools, string name, object? arguments = null)
+    internal static async Task<string> CallAsync(IReadOnlyList<AIFunction> tools, string name, object? arguments = null)
     {
         var values = arguments is null
             ? []
@@ -94,7 +94,7 @@ public sealed partial class DesktopToolsTests
         return (await tools.Single(t => t.Name == name).InvokeAsync(new AIFunctionArguments(values)))?.ToString() ?? "";
     }
 
-    private static int IdOf(string look, string label)
+    internal static int IdOf(string look, string label)
     {
         var match = Regex.Match(look, @"\[(\d+)\] " + Regex.Escape(label));
         Assert.IsTrue(match.Success, $"\"{label}\" non è tra i controlli:\n{look}");

@@ -98,6 +98,9 @@ public sealed class RecipeItemViewModel
 
     public Recipe? Recipe { get; }
 
+    /// <summary>Il nome che una tecnologia assistiva legge per questa voce dell'elenco.</summary>
+    public override string ToString() => Title;
+
     public string Title { get; }
 
     public string Description { get; }
