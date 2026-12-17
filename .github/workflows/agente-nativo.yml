@@ -32,8 +32,8 @@ jobs:
     name: Libreria, riga di comando, prove (Linux)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
       - name: Compila
@@ -47,12 +47,29 @@ jobs:
     name: Applicazione WinUI e prove (Windows)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
       - name: Compila l'applicazione
         run: dotnet build src/MedAgent.App/MedAgent.App.csproj -p:Platform=x64
+      # Un errore nelle viste che il compilatore non vede (una risorsa di tema che non esiste, per
+      # esempio) chiude l'applicazione all'avvio: qui la si apre e si guarda che la finestra resti.
+      - name: Apre l'applicazione e controlla che la finestra resti aperta
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Recurse src/MedAgent.App/bin -Filter MedAgent.exe | Select-Object -First 1
+          $app = Start-Process $exe.FullName -PassThru
+          Start-Sleep -Seconds 20
+          $app.Refresh()
+          if ($app.HasExited -or $app.MainWindowHandle -eq 0) {
+            $why = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = '.NET Runtime' } -MaxEvents 1 -ErrorAction SilentlyContinue
+            $text = if ($why) { ($why.Message -replace '\s+', ' ') } else { 'nessun evento del runtime' }
+            Write-Host "::error title=L'applicazione non resta aperta::uscita=$($app.HasExited) finestra=$($app.MainWindowHandle) - $($text.Substring(0, [Math]::Min(900, $text.Length)))"
+            exit 1
+          }
+          Write-Host "::notice title=Applicazione avviata::finestra '$($app.MainWindowTitle)', $([int]($app.WorkingSet64 / 1MB)) MB"
+          Stop-Process -Id $app.Id
       - name: Compila le prove
         run: dotnet build MedAgent.Portabile.slnf
       - name: Prove
