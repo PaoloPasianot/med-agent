@@ -1,4 +1,4 @@
-# prova-finestra.ps1: apre MedAgent su Windows e lo usa come farebbe un lettore di schermo,
+﻿# prova-finestra.ps1: apre MedAgent su Windows e lo usa come farebbe un lettore di schermo,
 # attraverso l'accessibilità di Windows (UI Automation). Controlla che la finestra mostri i
 # controlli e i testi attesi, manda un messaggio (a modello spento: deve comparire l'avviso, non
 # un errore), visita le quattro pagine e salva un'immagine della finestra a ogni passo.
@@ -55,7 +55,7 @@ function Wait-For([string]$what, [scriptblock]$test, [int]$seconds = 30) {
 }
 
 function Wait-Name([string]$name, [int]$seconds = 30) {
-    Wait-For "\"$name\"" { Get-Tree | Where-Object { $_.Name -eq $name } | Select-Object -First 1 } $seconds
+    Wait-For "'$name'" { Get-Tree | Where-Object { $_.Name -eq $name } | Select-Object -First 1 } $seconds
 }
 
 # Sceglie una voce del menu o preme un pulsante, come fa una tecnologia assistiva.
@@ -63,7 +63,7 @@ function Invoke-Element($item) {
     $pattern = $null
     if ($item.Element.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$pattern)) { $pattern.Select(); return }
     if ($item.Element.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) { $pattern.Invoke(); return }
-    throw "\"$($item.Name)\" non si può né scegliere né premere"
+    throw "'$($item.Name)' non si può né scegliere né premere"
 }
 
 function Open-Page([scriptblock]$match, [string]$what) {
@@ -105,7 +105,7 @@ try {
 
     # 2. Un messaggio a modello spento: compare nella conversazione, poi l'avviso; l'applicazione resta aperta.
     $edit = Wait-For 'la casella del messaggio' { Get-Tree | Where-Object { $_.Type -eq 'Edit' } | Select-Object -First 1 }
-    if ($edit.Name -ne 'Messaggio') { throw "La casella del messaggio si chiama \"$($edit.Name)\" invece di \"Messaggio\"" }
+    if ($edit.Name -ne 'Messaggio') { throw "La casella del messaggio si chiama '$($edit.Name)' invece di 'Messaggio'" }
     $edit.Element.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('prova della finestra')
     $send = Wait-For 'il pulsante Invia attivo' { Get-Tree | Where-Object { $_.Type -eq 'Button' -and $_.Name -eq 'Invia' -and $_.Enabled } | Select-Object -First 1 }
     Invoke-Element $send
@@ -133,8 +133,8 @@ try {
     $code = 0
 } catch {
     $why = $_.Exception.Message
-    $event = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = '.NET Runtime' } -MaxEvents 1 -ErrorAction SilentlyContinue
-    if ($app.HasExited -and $event) { $why += " -- " + $event.Message }
+    $crash = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = '.NET Runtime' } -MaxEvents 1 -ErrorAction SilentlyContinue
+    if ($app.HasExited -and $crash) { $why += " -- " + $crash.Message }
     Annotate 'error' 'Prova della finestra' $why
     Save-Shot 'errore'
     $code = 1

@@ -60,7 +60,10 @@ jobs:
         run: |
           $exe = Get-ChildItem -Recurse src/MedAgent.App/bin -Filter MedAgent.exe | Select-Object -First 1
           powershell -NoProfile -File tests/windows/prova-finestra.ps1 -Exe $exe.FullName -OutDir finestra
-          exit $LASTEXITCODE
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error title=Prova della finestra::lo script è terminato con codice $LASTEXITCODE"
+            exit 1
+          }
       - name: Immagini della finestra
         if: always()
         uses: actions/upload-artifact@v4
