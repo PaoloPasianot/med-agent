@@ -133,10 +133,11 @@ Da sapere:
 Come è stato provato: il controllo delle voci sul testo dà gli stessi risultati della versione
 Python su 28 documenti (177 esami), e le regole della scrittura guidata lo stesso stato su 65 passi;
 quindici comportamenti rotti apposta sono stati tutti scoperti dalle prove. Su Windows, nel flusso
-di lavoro, la tastiera vera scrive in una finestra di prova e i tasti globali funzionano, e
-l'applicazione mette in coda un documento salvato nella cartella di arrivo. **Non è stato provato
-con MedGemma che trascrive, né scrivendo in Millewin; la scheda aperta a schermo nessuno l'ha
-ancora vista.**
+di lavoro, l'applicazione vera fa tutto il giro: un documento salvato nella cartella di arrivo entra
+in coda, un motore finto lo "trascrive", la scheda si apre, un valore viene corretto, e Ctrl+Alt+V
+premuto con il cursore in un'altra finestra scrive lì il valore; *Fatto* cancella scheda e
+documento. **Non è stato provato con MedGemma che trascrive, né scrivendo in Millewin; la scheda è
+stata usata da uno script, non ancora guardata da una persona.**
 
 ## L'aspetto: il design system di Microsoft
 
@@ -234,7 +235,8 @@ un sì scritto. Un comando non si può autorizzare una volta per tutte.
 | Schede: controllo sul testo e scrittura guidata | Confronto con la versione Python su casi generati da `pacchetto/scheda.py` e `pacchetto/tastiera.py`: 28 documenti (177 esami), 8 trascrizioni a pezzi, 65 passi di scrittura | stessi risultati |
 | Schede: le prove stesse | Quindici comportamenti rotti apposta (scrivere senza conferma del paziente o in un altro programma, schede in chiaro sul disco, documento cancellato senza chiederlo, risposta troncata taciuta…) | ogni volta almeno una prova è fallita |
 | Scrittura guidata, su Windows | La tastiera vera scrive in una finestra di prova (virgole, accenti, simboli, Tab), dice in quale programma e finestra ha scritto; i tasti globali scrivono e saltano; un tasto già preso è segnalato | 4 prove del desktop riuscite, nessuna saltata |
-| **Schede con MedGemma vero e in Millewin** | **Non provato.** La trascrizione è provata con un motore finto, la scrittura su una finestra di prova; la scheda aperta a schermo nessuno l'ha vista | da fare |
+| Schede, nell'applicazione vera su Windows | La prova della finestra con un motore finto: documento nella cartella di arrivo, scheda aperta, controlli tutti con un nome, valore corretto, scrittura rifiutata senza conferma del paziente, Ctrl+Alt+V che scrive in un'altra finestra, *Fatto* con conferma | tutto riuscito: nella finestra di prova è arrivato il valore |
+| **Schede con MedGemma vero e in Millewin** | **Non provato.** La trascrizione è provata con un motore finto, la scrittura su finestre di prova; una persona non ha ancora guardato la scheda a schermo | da fare |
 | **La finestra guardata e usata da una persona** | **Non fatto**: aspetto, tastiera, lettore di schermo vero, trascinamento, una conversazione con il modello | da fare (T21) |
 | **Su Windows:** chiusura dell'albero dei processi, rifiuto dei comandi su più righe | **Non provato**: le prove sono scritte per bash | da fare (T22) |
 | **Con MedGemma vero** | **Non provato.** Non sappiamo come il modello usa gli strumenti con i nomi nuovi né quanto tempo impiega | da fare (T23) |

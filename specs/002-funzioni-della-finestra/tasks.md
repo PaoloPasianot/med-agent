@@ -81,9 +81,12 @@
   `Sul_disco_protette_e_ritrovate_alla_riapertura`, `Avviata_lavora_da_sola`.
   P: `Dal_documento_alla_scheda_da_rileggere`, `Correggere_scegliere_confermare`, `Copiare_valori_e_voci`,
   `Fatto_con_conferma`, `Errore_riprova_e_apri`, `I_cambiamenti_arrivano_sul_thread_della_finestra`.
-  W: la prova della finestra salva un documento nella cartella di arrivo e lo aspetta in coda.
-  *La pagina compila ed è provata fino al documento in coda; la scheda aperta a schermo (righe,
-  correzione scrivendo sopra, casella del modello di battitura) nessuno l'ha ancora vista.*
+  W (`tests/windows/prova-finestra.ps1`, con `motore-finto.py`): un documento salvato nella cartella
+  di arrivo entra in coda, a motore acceso diventa una scheda che si apre; ogni controllo ha un nome;
+  è scelto solo l'esame ritrovato; un valore corretto scrivendoci sopra tiene quello letto e toglie il
+  dubbio; *Fatto* chiede conferma e cancella scheda e documento.
+  *Provata da uno script attraverso l'accessibilità di Windows, con un motore finto: una persona non
+  l'ha ancora guardata né usata, e la casella del modello di battitura non è stata toccata.*
 - [~] **T43** Scrittura guidata. FR-243.
   `Core/Records/GuidedTyping.cs` (regole, modelli di battitura, tasti, registro),
   `Desktop/WindowsKeyboard.cs` (tastiera di Windows, tasti globali).
@@ -91,5 +94,8 @@
   `Passi_e_anteprima`, `Tasti_globali`, `Nome_nel_titolo`, `Ogni_scrittura_finisce_nel_registro`,
   `La_scrittura_segue_la_scheda`. P: `Scrittura_guidata_dalla_pagina`, `Senza_tastiera_restano_i_pulsanti_Copia`.
   D (solo Windows): `Scrive_nel_campo_che_ha_il_cursore`, `Il_tasto_globale_scrive`.
-  *Provata su una finestra di prova, non su un gestionale vero: Millewin o un programma avviato come
+  W: dall'applicazione vera, senza la conferma del paziente la scrittura è rifiutata; con la conferma,
+  Ctrl+Alt+V premuto con il cursore in un'altra finestra (`gestionale-finto.ps1`) scrive lì il valore,
+  e la pagina dice in quale programma e che il titolo contiene il nome del paziente.
+  *Provata su finestre di prova, non su un gestionale vero: Millewin o un programma avviato come
   amministratore possono comportarsi diversamente.*
