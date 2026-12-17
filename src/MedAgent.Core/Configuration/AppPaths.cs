@@ -33,6 +33,18 @@ public sealed class AppPaths
 
     public string ToolsDirectory => Path.Combine(Home, "strumenti");
 
+    /// <summary>I testi dei compiti per il modello (la trascrizione di un documento).</summary>
+    public string TasksDirectory => Path.Combine(Home, "compiti");
+
+    /// <summary>La cartella sorvegliata: i documenti salvati qui entrano in coda da soli (FR-241).</summary>
+    public string InboxDirectory => Path.Combine(Home, "arrivo");
+
+    /// <summary>L'elenco dei documenti in coda e le loro schede. Dati dei pazienti.</summary>
+    public string RecordsDirectory => Path.Combine(DataDirectory, "schede");
+
+    /// <summary>Il registro dei valori battuti in un altro programma (FR-243).</summary>
+    public string WriteLogDirectory => Path.Combine(DataDirectory, "registro");
+
     public string DefaultSystemPromptFile => Path.Combine(Home, "agente", "sistema.md");
 
     public string DefaultPersonalInstructionsFile => Path.Combine(Home, "agente", "istruzioni.md");

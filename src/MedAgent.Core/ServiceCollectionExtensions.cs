@@ -6,6 +6,7 @@ using MedAgent.Core.Extensions;
 using MedAgent.Core.Models;
 using MedAgent.Core.Permissions;
 using MedAgent.Core.Recipes;
+using MedAgent.Core.Records;
 using MedAgent.Core.Sessions;
 using MedAgent.Core.Tools;
 using Microsoft.Extensions.AI;
@@ -49,6 +50,21 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<RecipeCatalog>();
         services.AddSingleton<IConversationFactory, ConversationFactory>();
         services.AddSingleton(_ => new SettingsWriter(paths, options));
+
+        // Le schede dei documenti: estrazione, coda della cartella di arrivo, scrittura guidata.
+        // La tastiera è dell'applicazione (c'è solo su Windows): senza, restano i pulsanti Copia.
+        services.AddSingleton<IRecordExtractor>(provider => new RecordExtractor(
+            provider.GetRequiredService<IChatClient>(), provider.GetRequiredService<IDocumentReader>(), paths, provider.GetRequiredService<TimeProvider>()));
+        services.AddSingleton(provider => new WriteLog(paths, provider.GetRequiredService<TimeProvider>()));
+        services.AddSingleton(provider => new RecordWorklist(
+            paths,
+            provider.GetRequiredService<IRecordExtractor>(),
+            provider.GetRequiredService<ISessionProtector>(),
+            provider.GetRequiredService<WriteLog>(),
+            provider.GetRequiredService<ILogger<RecordWorklist>>(),
+            provider.GetRequiredService<TimeProvider>()));
+        services.AddSingleton(provider => new RecordService(
+            provider.GetRequiredService<RecordWorklist>(), provider.GetService<IKeyboard>(), provider.GetRequiredService<WriteLog>()));
         return services;
     }
 }

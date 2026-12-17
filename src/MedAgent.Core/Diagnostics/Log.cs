@@ -43,4 +43,7 @@ internal static partial class Log
 
     [LoggerMessage(12, LogLevel.Warning, "L'estensione {Extension} non può impostare la variabile {Variable}")]
     public static partial void EnvironmentVariableBlocked(ILogger logger, string extension, string variable);
+
+    [LoggerMessage(13, LogLevel.Warning, "Schede: un documento non è stato letto ({Reason})")]
+    public static partial void RecordFailed(ILogger logger, string reason);
 }

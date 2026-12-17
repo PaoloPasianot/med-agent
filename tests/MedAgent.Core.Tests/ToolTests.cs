@@ -89,7 +89,9 @@ public sealed class ToolTests
 
         var (_, work, paths) = Create();
         var reader = Path.Combine(work, "leggi");
-        File.WriteAllText(reader, "#!/bin/sh\ncase \"$1\" in *rotto*) echo 'formato non riconosciuto' >&2; exit 1;; esac\necho \"LETTO: $1\"\n");
+        File.WriteAllText(reader, "#!/bin/sh\ncase \"$1\" in *rotto*) echo 'formato non riconosciuto' >&2; exit 1;;"
+            + " *vuoto*) echo \"Errore: $1: il documento non contiene testo\"; exit 1;;"
+            + " *scansione*) echo \"Nota: testo ottenuto con l'OCR (riconoscimento dei caratteri): può contenere errori\" >&2;; esac\necho \"LETTO: $1\"\n");
         File.SetUnixFileMode(reader, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         var options = new ToolOptions { DocumentReaderCommand = reader };
         var tools = new BuiltInTools(options, new ProcessDocumentReader(options, paths), () => work).Create();
@@ -98,6 +100,47 @@ public sealed class ToolTests
 
         Assert.AreEqual("LETTO: " + Path.Combine(work, "referto.pdf"), await InvokeAsync(tools, "read_document", new { path = "referto.pdf" }));
         Assert.AreEqual("Errore: formato non riconosciuto", await InvokeAsync(tools, "read_document", new { path = "rotto.pdf" }));
+
+        // leggi.py dice l'errore in uscita, preceduto da "Errore:": non si ripete due volte.
+        File.WriteAllText(Path.Combine(work, "vuoto.pdf"), "x");
+        var empty = Path.Combine(work, "vuoto.pdf");
+        Assert.AreEqual($"Errore: {empty}: il documento non contiene testo", await InvokeAsync(tools, "read_document", new { path = "vuoto.pdf" }));
+    }
+
+    [TestMethod]
+    [Description("FR-030, FR-240: le note del lettore (testo ottenuto con l'OCR) arrivano al modello e alla scheda, con il formato del file.")]
+    public async Task Le_note_del_lettore_non_si_perdono()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Inconclusive("Il lettore finto di questa prova è uno script di shell.");
+            return;
+        }
+
+        var (_, work, paths) = Create();
+        var command = Path.Combine(work, "leggi");
+        File.WriteAllText(command, "#!/bin/sh\necho \"Nota: testo ottenuto con l'OCR (riconoscimento dei caratteri): può contenere errori (2)\" >&2\n"
+            + "echo 'Nota: file firmato (.p7m): letto il documento contenuto, firma non verificata' >&2\necho 'avviso di una libreria' >&2\necho 'Glicemia 92'\n");
+        File.SetUnixFileMode(command, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var options = new ToolOptions { DocumentReaderCommand = command };
+        var reader = new ProcessDocumentReader(options, paths);
+        var file = Path.Combine(work, "scansione.pdf.p7m");
+        File.WriteAllText(file, "x");
+
+        var document = await reader.ReadDocumentAsync(file);
+
+        Assert.AreEqual("Glicemia 92", document.Text.Trim());
+        Assert.IsTrue(document.Ocr);
+        Assert.AreEqual("pdf scansionato", document.Format);
+        Assert.HasCount(2, document.Notes);
+        StringAssert.StartsWith(document.Notes[0], "testo ottenuto con l'OCR");
+        StringAssert.StartsWith(document.Notes[1], "file firmato");
+
+        var tools = new BuiltInTools(options, reader, () => work).Create();
+        var result = await InvokeAsync(tools, "read_document", new { path = "scansione.pdf.p7m" });
+        StringAssert.StartsWith(result, "Nota del lettore: testo ottenuto con l'OCR");
+        StringAssert.Contains(result, "Glicemia 92");
+        Assert.IsFalse(result.Contains("libreria", StringComparison.Ordinal));
     }
 
     [TestMethod]

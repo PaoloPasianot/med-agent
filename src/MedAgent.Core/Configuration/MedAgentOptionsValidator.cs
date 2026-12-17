@@ -50,6 +50,21 @@ public sealed class MedAgentOptionsValidator : IValidateOptions<MedAgentOptions>
             errors.Add($"Tools:MaxOutputChars = {options.Tools.MaxOutputChars}: deve essere almeno 1000.");
         }
 
+        foreach (var (key, value) in new[]
+                 {
+                     ("WriteKey", options.Typing.WriteKey), ("SkipKey", options.Typing.SkipKey), ("BackKey", options.Typing.BackKey),
+                 })
+        {
+            try
+            {
+                Records.Hotkey.Parse(value ?? "");
+            }
+            catch (Records.RecordException e)
+            {
+                errors.Add($"Typing:{key}: {e.Message}.");
+            }
+        }
+
         foreach (var extension in options.Extensions)
         {
             if (string.IsNullOrWhiteSpace(extension.Name) || string.IsNullOrWhiteSpace(extension.Command))

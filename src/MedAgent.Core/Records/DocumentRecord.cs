@@ -142,6 +142,11 @@ public sealed class RecordExam
     [JsonPropertyName("corretto")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public bool? Corrected { get; set; }
+
+    /// <summary>Il medico vuole scrivere questa voce nel gestionale. Lo decide la coda, non la trascrizione.</summary>
+    [JsonPropertyName("scelto")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Chosen { get; set; }
 }
 
 /// <summary>Una diagnosi o un consiglio.</summary>

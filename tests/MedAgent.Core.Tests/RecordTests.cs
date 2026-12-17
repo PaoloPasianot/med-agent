@@ -12,12 +12,12 @@ namespace MedAgent.Core.Tests;
 [TestClass]
 public sealed class RecordTests
 {
-    private static readonly JsonNode Cases = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Dati", "schede.json")))!;
+    internal static readonly JsonNode Cases = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Dati", "schede.json")))!;
     private static readonly DateOnly Today = DateOnly.Parse(Cases["oggi"]!.GetValue<string>(), System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>La prima differenza tra due alberi JSON, o <c>null</c> se sono uguali. L'ordine delle
     /// chiavi non conta; i numeri si confrontano come numeri (138 e 138.0 sono uguali).</summary>
-    private static string? Difference(JsonNode? expected, JsonNode? actual, string path = "")
+    internal static string? Difference(JsonNode? expected, JsonNode? actual, string path = "")
     {
         switch (expected, actual)
         {
@@ -48,7 +48,7 @@ public sealed class RecordTests
             case (JsonValue e, JsonValue a):
                 var (ke, ka) = (e.GetValueKind(), a.GetValueKind());
                 var same = ke == JsonValueKind.Number && ka == JsonValueKind.Number
-                    ? Math.Abs(e.GetValue<double>() - a.GetValue<double>()) < 1e-9
+                    ? Math.Abs(Number(e) - Number(a)) < 1e-9
                     : ke == ka && e.ToJsonString() == a.ToJsonString();
                 return same ? null : $"{path}: atteso {e.ToJsonString()}, trovato {a.ToJsonString()}";
             default:
@@ -56,7 +56,10 @@ public sealed class RecordTests
         }
     }
 
-    private static JsonObject Voices(Transcription t) => new()
+    /// <summary>Il numero di un valore JSON, che sia stato letto da un file o costruito qui con un intero.</summary>
+    private static double Number(JsonValue value) => double.Parse(value.ToJsonString(), System.Globalization.CultureInfo.InvariantCulture);
+
+    internal static JsonObject Voices(Transcription t) => new()
     {
         ["TIPO"] = t.Type, ["DATA"] = t.Date, ["PAZIENTE"] = t.Patient, ["NATO"] = t.Born, ["STRUTTURA"] = t.Facility,
         ["ESAMI"] = new JsonArray([.. t.Exams.Select(x => (JsonNode?)x)]), ["DIAGNOSI"] = new JsonArray([.. t.Diagnoses.Select(x => (JsonNode?)x)]),

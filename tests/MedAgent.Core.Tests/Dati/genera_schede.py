@@ -101,6 +101,142 @@ doppia = scheda.correggi_esame(scheda.correggi_esame(dict(ESAME), "7"), "5,9")
 correzioni.append({"esame": scheda.correggi_esame(dict(ESAME), "7"), "risultato": "5,9", "corretto": doppia})
 
 LUNGO = "\n\n".join(f"Paragrafo {i}\n" + "riga di testo\n" * 30 for i in range(20))
+
+
+# --- la trascrizione a pezzi, con un modello finto che si ferma al limite sopra una certa lunghezza
+
+def trascrizione(testo, massimo, soglia):
+    chiesti = []
+
+    def chiedi(pezzo):
+        chiesti.append(pezzo)
+        prima = next((r.strip() for r in pezzo.splitlines() if r.strip()), "")
+        return f"ESAMI:\nPezzo {len(chiesti)} | {len(pezzo)}\nDIAGNOSI:\n{prima}", "length" if len(pezzo) > soglia else "stop"
+
+    voci, troncato = scheda.trascrivi(testo, chiedi, massimo)
+    return {"testo": testo, "massimo": massimo, "soglia": soglia, "chiesti": [len(c) for c in chiesti], "voci": voci, "troncato": troncato}
+
+
+# --- la scrittura guidata, con una tastiera finta
+
+tastiera = carica("tastiera")
+
+
+class TastieraFinta:
+    def __init__(self):
+        self.battuto, self.suoni = [], 0
+        self.liberi, self.programma, self.titolo, self.errore = True, "gestionale.exe", "Cartella clinica", None
+
+    def scrivi(self, testo):
+        if self.errore:
+            raise OSError(self.errore)
+        self.battuto.append(["testo", testo])
+
+    def tasto(self, nome):
+        if self.errore:
+            raise OSError(self.errore)
+        self.battuto.append(["tasto", nome])
+
+    def rilasciati(self):
+        return self.liberi
+
+    def in_primo_piano(self):
+        return self.programma, self.titolo
+
+    def suono(self):
+        self.suoni += 1
+
+
+def scrittura(nome, comandi):
+    """Esegue i comandi su una Scrittura vera e annota lo stato dopo ognuno."""
+    finta = TastieraFinta()
+    s = tastiera.Scrittura(finta)
+    passi = []
+    for comando in comandi:
+        cosa, errore = comando[0], None
+        try:
+            if cosa == "tastiera":
+                for chiave, valore in comando[1].items():
+                    setattr(finta, chiave, valore)
+            elif cosa == "attiva":
+                s.attiva(*comando[1:])
+            elif cosa == "aggiorna":
+                s.aggiorna(comando[1], comando[2])
+            elif cosa == "vai":
+                s.vai(comando[1])
+            else:
+                getattr(s, cosa)()
+        except ValueError as e:
+            errore = str(e)
+        passi.append({"comando": comando, "errore": errore, "stato": s.stato(), "battuto": [list(b) for b in finta.battuto],
+                      "suoni": finta.suoni})
+    return {"nome": nome, "passi": passi}
+
+
+def voce(riga, nome, risultato, unita="", riferimento="", data="03/11/2026"):
+    return {"riga": riga, "nome": nome, "risultato": risultato, "unita": unita, "riferimento": riferimento, "data": data}
+
+
+VOCI = [voce(0, "Emoglobina", "13,8", "g/dL", "13,5 - 17,5"), voce(2, "Glicemia", "92", "mg/dL", "70 - 100"),
+        voce(5, "Creatinina", "1,48", "mg/dL", "0,70 - 1,20")]
+ROSSI = {"nome": "ROSSI MARIO", "codice_fiscale": "RSSMRA50E03H501S"}
+
+
+def prova(funzione, *argomenti):
+    try:
+        return [funzione(*argomenti), None]
+    except ValueError as e:
+        return [None, str(e)]
+
+
+MODELLI = ("{risultato}", "  {risultato}{TAB} ", "{nome}{TAB}{risultato}{INVIO}", "{risultato} {unita}", "valore: {risultato}{GIU}", "",
+           "   ", "{TAB}", "testo e basta", "{risultato", "risultato}", "{sconosciuto}", "{risultato}{tab}", "{}{risultato}", "x" * 201,
+           "{data}{SU}{DESTRA}{SINISTRA}{riferimento}", "{risultato}{{", "{ris{ultato}}")
+STRANA = voce(7, "  Proteine\ttotali ", " 7,1\n\n", "g/dL\x00\x07", "", "")
+battitura = {
+    "modelli": [[m] + prova(tastiera.controlla_modello, m) for m in MODELLI],
+    "passi": [{"modello": m, "voce": v, "passi": [list(p) for p in tastiera.passi(m, v)], "anteprima": tastiera.anteprima(m, v)}
+              for m in ("{risultato}", "{nome}{TAB}{risultato}{INVIO}", "{risultato} {unita}{GIU}", "{data}{SU}{riferimento}{DESTRA}{SINISTRA}",
+                        "valore: {risultato}", "{}{risultato}")
+              for v in (VOCI[0], STRANA)],
+    "tasti": [[t] + prova(tastiera.analizza_tasto, t) for t in (
+        "ctrl+alt+v", "Ctrl + Alt + V", "f9", "F24", "f25", "shift+f1", "maiusc+7", "win+alt+k", "control+0", "v", "ctrl", "ctrl+alt",
+        "ctrl+alt+è", "ctrl+tab", "", "alt+f0", "ctrl+shift+alt+win+z")],
+    "mostra": [[t, tastiera.mostra_tasto(t)] for t in ("ctrl+alt+v", "f9", "maiusc+7", "win+shift+k", "Control + F12")],
+    "titoli": [[n, t, tastiera.nome_nel_titolo(n, t)] for n, t in (
+        ("ROSSI MARIO", "Millewin - Rossi Mario (12/05/1950)"), ("ROSSI MARIO", "Millewin - Bianchi Luca"), ("ROSSI MARIO", "Scheda di Rossi"),
+        ("ROSSI MARIO", ""), (None, "Millewin"), ("", "Millewin"), ("D'ANGELO NICOLÒ", "cartella: d angelo nicolo"),
+        ("DE LUCA A.", "De Luca"), ("Rossi", "ROSSINI GIOACHINO"))],
+    "scritture": [
+        scrittura("tutto di seguito", [["attiva", "a1", VOCI, "{risultato}{TAB}", ROSSI, "esami.pdf", True], ["premi"],
+                                       ["tastiera", {"titolo": "Millewin - Rossi Mario"}], ["premi"], ["premi"], ["premi"], ["salta"]]),
+        scrittura("senza conferma del paziente", [["attiva", "a1", VOCI, "{risultato}", ROSSI, "esami.pdf", False], ["premi"], ["salta"],
+                                                    ["indietro"]]),
+        scrittura("niente da scrivere o modello sbagliato", [["attiva", "a1", [], "{risultato}", ROSSI, "esami.pdf", True],
+                                                             ["attiva", "a1", VOCI, "{TAB}", ROSSI, "esami.pdf", True],
+                                                             ["attiva", "a1", VOCI, "{risultato}", None, "", True], ["premi"]]),
+        scrittura("un altro programma", [["attiva", "a2", VOCI, "{nome}{TAB}{risultato}{INVIO}", ROSSI, "esami.pdf", True], ["premi"],
+                                         ["tastiera", {"programma": "winword.exe", "titolo": "Documento1 - Word"}], ["premi"], ["sblocca"],
+                                         ["premi"], ["tastiera", {"programma": "gestionale.exe"}], ["premi"],
+                                         ["tastiera", {"programma": ""}], ["premi"]]),
+        scrittura("tasti premuti e Windows che rifiuta", [["attiva", "a3", VOCI, "{risultato}", ROSSI, "esami.pdf", True],
+                                                         ["tastiera", {"liberi": False}], ["premi"], ["tastiera", {"liberi": True}],
+                                                         ["tastiera", {"errore": "SendInput ha accettato 0 eventi su 2, errore 5"}], ["premi"],
+                                                         ["tastiera", {"errore": None}], ["premi"]]),
+        scrittura("salta, indietro, vai", [["attiva", "a4", VOCI, "{risultato}", ROSSI, "esami.pdf", True], ["salta"], ["premi"], ["indietro"],
+                                           ["indietro"], ["indietro"], ["vai", 5], ["premi"], ["vai", 99], ["salta"], ["vai", 0], ["premi"]]),
+        scrittura("la scheda cambia mentre si scrive", [["attiva", "a5", VOCI, "{risultato}", ROSSI, "esami.pdf", True], ["premi"],
+                                                         ["aggiorna", [VOCI[0], voce(2, "Glicemia", "95", "mg/dL"), VOCI[2]], "{risultato}{TAB}"],
+                                                         ["premi"], ["aggiorna", [VOCI[0]], "{risultato}"], ["premi"],
+                                                         ["aggiorna", [VOCI[0], voce(9, "TSH", "2,1")], "{risultato}"], ["premi"],
+                                                         ["aggiorna", [], "{risultato}"], ["premi"]]),
+        scrittura("ferma e riparti", [["premi"], ["aggiorna", VOCI, "{risultato}"], ["vai", 2],
+                                      ["attiva", "a6", VOCI, "{risultato}", ROSSI, "esami.pdf", True], ["premi"], ["ferma"], ["premi"],
+                                      ["attiva", "a7", VOCI[1:], "{risultato}", {"nome": "VERDI ANNA"}, "lettera.pdf", True],
+                                      ["tastiera", {"titolo": "Verdi Anna - cartella"}], ["premi"]]),
+    ],
+}
+
 tutto = {
     "oggi": OGGI.isoformat(),
     "casi": casi,
@@ -126,6 +262,10 @@ tutto = {
     "unioni": [{"parti": [scheda.interpreta(a), scheda.interpreta(b)], "unite": scheda.unisci([scheda.interpreta(a), scheda.interpreta(b)])}
                for a, b in (("TIPO: esami\nESAMI:\nA | 1\nB | 2\nDIAGNOSI:\nuna", "TIPO: altro\nPAZIENTE: ROSSI\nESAMI:\nB | 2\nC | 3"),)],
     "correzioni": correzioni,
+    "trascrizioni": [trascrizione(t, m, soglia) for t, m, soglia in (
+        (LUNGO, 7000, 10 ** 9), (LUNGO, 7000, 4000), (LUNGO, 7000, 100), (LUNGO, 3000, 2000), ("x" * 5000, 7000, 1000),
+        ("riga corta\n" * 100, 7000, 500), ("riga\n" * 400, 7000, 900), ("Glicemia      92   mg/dL\n\n" * 200, 2000, 1800))],
+    "battitura": battitura,
 }
 with open(os.path.join(QUI, "schede.json"), "w", encoding="utf-8") as f:
     json.dump(tutto, f, ensure_ascii=False, indent=1)

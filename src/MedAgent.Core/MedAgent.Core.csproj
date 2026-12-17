@@ -18,6 +18,11 @@
     <PackageReference Include="YamlDotNet" />
   </ItemGroup>
   <ItemGroup>
+    <!-- I testi con cui si chiede al modello la trascrizione: gli stessi del pacchetto, una copia sola. -->
+    <EmbeddedResource Include="..\..\pacchetto\compiti\scheda.md" LogicalName="MedAgent.Core.Compiti.scheda.md" Link="Compiti\scheda.md" />
+    <EmbeddedResource Include="..\..\pacchetto\compiti\scheda-sistema.md" LogicalName="MedAgent.Core.Compiti.scheda-sistema.md" Link="Compiti\scheda-sistema.md" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="MedAgent.Core.Tests" />
   </ItemGroup>
 </Project>

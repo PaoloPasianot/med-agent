@@ -11,9 +11,24 @@ public sealed class MedAgentOptions
 
     public ToolOptions Tools { get; set; } = new();
 
+    public TypingOptions Typing { get; set; } = new();
+
 #pragma warning disable CA2227 // le opzioni si legano dalla configurazione: serve il set
     public IList<ExtensionOptions> Extensions { get; set; } = [];
 #pragma warning restore CA2227
+}
+
+/// <summary>I tasti globali della scrittura guidata (FR-243), come <c>ctrl+alt+v</c> o <c>f9</c>.</summary>
+public sealed class TypingOptions
+{
+    /// <summary>Scrive il prossimo valore nel campo che ha il cursore.</summary>
+    public string WriteKey { get; set; } = "ctrl+alt+v";
+
+    /// <summary>Salta il prossimo valore senza scriverlo.</summary>
+    public string SkipKey { get; set; } = "ctrl+alt+s";
+
+    /// <summary>Torna indietro di un valore.</summary>
+    public string BackKey { get; set; } = "ctrl+alt+z";
 }
 
 /// <summary>Il motore locale: dove risponde e come si avvia.</summary>

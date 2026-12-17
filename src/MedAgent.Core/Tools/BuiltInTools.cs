@@ -82,8 +82,10 @@ public sealed class BuiltInTools
     {
         try
         {
-            var text = await _reader.ReadAsync(ResolvePath(path), cancellationToken);
-            return ToolOutput.Prepare(text, _options.MaxOutputChars);
+            // Le note del lettore (per esempio: testo ottenuto con l'OCR) servono anche al modello.
+            var document = await _reader.ReadDocumentAsync(ResolvePath(path), cancellationToken);
+            var notes = string.Concat(document.Notes.Select(note => $"Nota del lettore: {note}\n"));
+            return notes + ToolOutput.Prepare(document.Text, _options.MaxOutputChars);
         }
         catch (DocumentReadException e)
         {
