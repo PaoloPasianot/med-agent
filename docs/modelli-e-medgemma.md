@@ -410,6 +410,19 @@ sul Ryzen 7 5800X3D (7 thread, motore AVX2) la IQ3_XXS scrive a 8,3 token/s cont
 il 18% in più. Non basta a giustificare una divergenza cinque volte più alta in un uso clinico: resta il
 modello attuale, e la IQ3_XXS non entra nell'installatore.
 
+**Il 26B sul Ryzen (17 dicembre).** Con 32 GB di RAM l'installatore tiene in RAM tutti i 128 esperti per strato
+(14,5 GB): il 26B scrive a 4,5-4,6 token/s, contro i 6,4 dell'E4B. Alla prima domanda (farmaci con eGFR
+35) ha però ragionato per tutti i 2.048 token che goose concede a una risposta senza arrivare alla
+risposta: quasi 8 minuti e un errore. Riproposta, ha risposto (1.181 token in 4 minuti e mezzo); il turno
+di sistema è stato riletto da disco in 0,3 s, perché il ragionamento lungo aveva spinto lo stato in
+memoria oltre ciò che si può riavvolgere.
+
+**Un tetto al ragionamento.** Superati `GEMMA4_THINK_BUDGET` token di ragionamento (512 di default) il motore
+scrive `<channel|>` al posto del modello, chiudendo il pensiero, e il modello prosegue con la risposta o
+con la chiamata allo strumento. Sulla richiesta vera di goose con l'E4B: senza tetto 231 token di
+ragionamento e poi `cat referto.txt`, 81 s; con un tetto di prova di 64 la stessa chiamata in 16 s. La
+riga di ogni richiesta nel log dice ora quanti token erano ragionamento e se il tetto li ha tagliati.
+
 **Non ancora fatto (in ordine di priorità):**
 
 1. **Misure sul Mac dei kernel NEON**; sul PC Windows, la scrittura con i thread scelti dal motore.

@@ -316,7 +316,8 @@ ottimizzazione del motore):
 | `medagent estrai`, lettera di dimissione di una pagina | 1 minuto e mezzo |
 
 In chat, prima di rispondere o di usare uno strumento il modello ragiona per qualche
-centinaio di token: `medagent` mostra questo ragionamento (in inglese, in grigio sotto
+centinaio di token (al massimo 512: oltre, il motore chiude il ragionamento e il modello
+risponde; si cambia avviando il modello con `GEMMA4_THINK_BUDGET=N`, 0 per nessun limite): `medagent` mostra questo ragionamento (in inglese, in grigio sotto
 "Thinking:") mentre si forma. Per nasconderlo: `MEDAGENT_PENSIERO=no medagent`. Dalla
 seconda domanda in poi il modello riusa il prompt già letto.
 
