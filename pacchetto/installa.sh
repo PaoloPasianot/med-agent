@@ -105,6 +105,11 @@ echo "  disco libero in $MEDAGENT_HOME: $LIBERI_GB GB"
 # ---------------------------------------------------------------- Colibri
 passo "Scarico e compilo il motore (Colibri con Gemma 4)"
 COLIBRI="$MEDAGENT_HOME/colibri"
+# Un modello rimasto acceso continuerebbe a girare con il motore vecchio fino a `medagent ferma`:
+# lo spengo prima di aggiornare, così il prossimo comando parte con quello nuovo.
+if [ -x "$MEDAGENT_HOME/bin/medagent" ] && [ -f "$MEDAGENT_HOME/medagent.conf" ]; then
+    MEDAGENT_HOME="$MEDAGENT_HOME" "$MEDAGENT_HOME/bin/medagent" ferma >/dev/null 2>&1 || true
+fi
 if [ -d "$COLIBRI/.git" ]; then
     git -C "$COLIBRI" fetch -q --depth 1 origin "$COLIBRI_RAMO"
     git -C "$COLIBRI" checkout -q --detach FETCH_HEAD
