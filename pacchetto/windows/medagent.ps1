@@ -4,43 +4,17 @@ $ErrorActionPreference = 'Stop'
 $MedHome = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $conf = [System.IO.File]::ReadAllText((Join-Path $MedHome 'medagent.json')) | ConvertFrom-Json
 $Py = $conf.py
-$Coli = Join-Path $MedHome 'colibri\c\coli'
 $Goose = Join-Path $MedHome 'bin\goose.exe'
 $Strumenti = Join-Path $MedHome 'strumenti'
-$Url = "http://127.0.0.1:$($conf.porta)"
-$Log = Join-Path $MedHome 'log\server.log'
+$Router = Join-Path $Strumenti 'router.py'
 
-function Attivo {
-    try {   # senza proxy: il modello è su questo PC
-        $r = [System.Net.WebRequest]::Create("$Url/v1/models"); $r.Proxy = $null; $r.Timeout = 3000
-        $risposta = $r.GetResponse(); $risposta.Close(); return $true
-    } catch { return $false }
-}
-# Un argomento per la riga di comando di Start-Process (PowerShell 5.1 non mette le virgolette)
-function Q([string]$a) { if ($a -match '[\s"]') { '"' + ($a -replace '"', '\"') + '"' } else { $a } }
-
-function Avvia {
-    if (Attivo) { return }
-    Write-Host "Avvio il modello $($conf.modello_id) (dopo l'accensione del PC la prima volta può volerci qualche minuto)..."
-    # Il server ascolta solo su 127.0.0.1: dall'esterno del PC non è raggiungibile.
-    $argomenti = @($Coli, 'serve', '--model', $conf.dir_modello, '--ctx', $conf.ctx, '--port', $conf.porta, '--model-id', $conf.modello_id)
-    if ($conf.cap) { $argomenti += @('--cap', $conf.cap) }
-    # Il motore salva qui lo stato già letto del prompt di sistema (istruzioni e strumenti, mai il
-    # testo dei messaggi), così una nuova sessione non lo rilegge: `medagent pulisci` lo cancella.
-    $cache = Join-Path $MedHome 'cache'
-    New-Item -ItemType Directory -Force -Path $cache | Out-Null
-    $env:GEMMA4_KV_DIR = $cache
-    $p = Start-Process -FilePath $Py -ArgumentList (($argomenti | ForEach-Object { Q $_ }) -join ' ') `
-        -WindowStyle Hidden -RedirectStandardOutput "$Log.out" -RedirectStandardError $Log -PassThru
-    for ($i = 0; $i -lt 600; $i++) {
-        if (Attivo) { Write-Host 'Modello pronto.'; return }
-        if ($p.HasExited) {
-            Get-Content $Log -Tail 20 -ErrorAction SilentlyContinue | Write-Host
-            Write-Host "Il modello non è partito (log: $Log)"; exit 1
-        }
-        Start-Sleep -Seconds 1
-    }
-    Write-Host "Il modello non risponde dopo 10 minuti (log: $Log)"; exit 1
+# I modelli passano da un router (strumenti\router.py) su 127.0.0.1:porta: "veloce" (MedGemma 2 E4B)
+# per la chat e le schede, "clinico" (MedGemma 2 26B-A4B, se installato) per l'analisi clinica. Il
+# router accende il modello che serve e spegne l'altro solo se la RAM non basta per entrambi.
+# (--cap=VALORE in un pezzo solo: PowerShell 5.1 non passa gli argomenti vuoti ai programmi.)
+function Avvia([string]$profilo = 'veloce') {
+    & $Py -I $Router avvia --casa $MedHome --porta $conf.porta --ctx $conf.ctx "--cap=$($conf.cap)" --profilo $profilo
+    if ($LASTEXITCODE -ne 0) { exit 1 }
 }
 
 # L'ambiente di goose: lo prepara solo per goose, il server parte con quello normale.
@@ -82,16 +56,22 @@ function Goose-E-Pulisci([string[]]$argomenti) {
     exit $codice
 }
 
-$comando = if ($args.Count -gt 0) { $args[0] } else { 'chat' }
-$resto = @($args | Select-Object -Skip 1)   # sempre un array, anche con un solo argomento
+# --clinico, prima del comando o subito dopo: la chat con il modello clinico invece del veloce.
+$argomentiTutti = @($args)
+$Profilo = if ($argomentiTutti -contains '--clinico') { 'clinico' } else { 'veloce' }
+$argomentiTutti = @($argomentiTutti | Where-Object { $_ -ne '--clinico' })
+$comando = if ($argomentiTutti.Count -gt 0) { $argomentiTutti[0] } else { 'chat' }
+$resto = @($argomentiTutti | Select-Object -Skip 1)   # sempre un array, anche con un solo argomento
 switch ($comando) {
     'chat' {
-        Avvia; Prepara-Goose
+        Avvia $Profilo; Prepara-Goose
+        if ($Profilo -eq 'clinico') { $env:GOOSE_MODEL = 'clinico' }
         Goose-E-Pulisci (@('session') + $resto)
     }
     'chiedi' {
-        if ($resto.Count -lt 1) { Write-Host 'Uso: medagent chiedi "DOMANDA"'; exit 2 }
-        Avvia; Prepara-Goose
+        if ($resto.Count -lt 1) { Write-Host 'Uso: medagent chiedi [--clinico] "DOMANDA"'; exit 2 }
+        Avvia $Profilo; Prepara-Goose
+        if ($Profilo -eq 'clinico') { $env:GOOSE_MODEL = 'clinico' }
         # -s: la domanda in modalità interattiva, così goose può chiedere conferma prima dei
         # comandi; poi la chat resta aperta (/exit per uscire).
         Goose-E-Pulisci @('run', '--no-session', '-s', '-t', ($resto -join ' '))
@@ -102,10 +82,10 @@ switch ($comando) {
         $percorso = [Environment]::ExpandEnvironmentVariables($resto[0])
         if (-not (Test-Path -LiteralPath $percorso -PathType Leaf)) { Write-Host "File non trovato: $percorso"; exit 2 }
         $file = (Resolve-Path -LiteralPath $percorso).Path
-        Avvia
-        # Un compito fisso: una chiamata diretta al modello, senza agente (vedi chiedi); il testo
-        # lo estrae chiedi stesso (leggi.py), senza passare dalle conversioni di PowerShell.
-        & $Py -I (Join-Path $Strumenti 'chiedi') --file $file --porta $conf.porta --modello $conf.modello_id `
+        # Un compito clinico: il modello clinico, con una chiamata diretta senza agente (vedi chiedi);
+        # il testo lo estrae chiedi stesso (leggi.py), senza passare dalle conversioni di PowerShell.
+        Avvia 'clinico'
+        & $Py -I (Join-Path $Strumenti 'chiedi') --file $file --porta $conf.porta --modello clinico `
             --sistema (Join-Path $MedHome 'compiti\sistema.md') --compito (Join-Path $MedHome 'compiti\referto.md')
         exit $LASTEXITCODE
     }
@@ -142,13 +122,15 @@ switch ($comando) {
     'ferma' {
         $vecchia = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
         & $Py -I (Join-Path $Strumenti 'finestra.py') --casa $MedHome --spegni
-        & $Py $Coli stop --port $conf.porta
+        & $Py -I $Router ferma --casa $MedHome --porta $conf.porta
         $ErrorActionPreference = $vecchia
-        # quello che coli stop avesse lasciato acceso: motore e gateway che girano da questa cartella
+        # quello che fosse rimasto acceso: motori e gateway che girano da questa cartella, il router
         $cartella = (Join-Path $MedHome 'colibri\c').ToLower()
+        $router = $Router.ToLower()
         Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
             ($_.Name -eq 'gemma4.exe' -and $_.ExecutablePath -and $_.ExecutablePath.ToLower().StartsWith($cartella)) -or
-            ($_.Name -like 'python*' -and $_.CommandLine -and $_.CommandLine.ToLower().Contains($cartella))
+            ($_.Name -like 'python*' -and $_.CommandLine -and ($_.CommandLine.ToLower().Contains($cartella) -or
+                                                               $_.CommandLine.ToLower().Contains($router)))
         } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     }
     'pulisci' {
@@ -158,21 +140,21 @@ switch ($comando) {
         Write-Host 'Cancellati lo storico delle chat, i log delle richieste di goose e il prompt di sistema salvato.'
     }
     'stato' {
-        if (Attivo) { Write-Host "Modello $($conf.modello_id) attivo su $Url" } else { Write-Host 'Modello spento' }
+        & $Py -I $Router stato --casa $MedHome --porta $conf.porta
         & $Py -I (Join-Path $Strumenti 'finestra.py') --casa $MedHome --stato
     }
     default {
         Write-Host @"
 Uso: medagent [comando]
   finestra             la finestra con i documenti in arrivo e le loro schede, nel browser
-  chat                 chat con l'agente (predefinito; /exit per uscire)
-  chiedi "DOMANDA"     apre la chat con questa domanda
-  referto FILE         analisi di un referto: valori fuori norma, criticità
+  chat                 chat con l'agente (predefinito; /exit per uscire); --clinico: con il modello clinico
+  chiedi "DOMANDA"     apre la chat con questa domanda; anche --clinico
+  referto FILE         analisi di un referto con il modello clinico: valori fuori norma, criticità
   estrai FILE          la scheda di un documento (paziente, esami, diagnosi, terapie),
                        con ogni voce ricontrollata sul testo; --json FILE la salva
   ricetta NOME [k=v]   esegue una ricetta di $MedHome\ricette
   pulisci              cancella lo storico delle chat e il prompt di sistema salvato
-  avvia | ferma | stato
+  avvia | ferma | stato  i modelli: "veloce" per la chat e le schede, "clinico" per i referti
 I documenti: .pdf (anche scansionati), .docx, .doc, .rtf, .odt, .txt, .html, immagini, .p7m.
 "@
     }

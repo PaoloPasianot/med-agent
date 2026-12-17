@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 # MedAgent: installazione di prova su Linux, macOS o Windows con WSL2.
 #
-#   ./pacchetto/installa.sh            MedGemma 2 E4B (5,1 GB su disco, ~4 GB di RAM)
-#   ./pacchetto/installa.sh 26b        MedGemma 2 26B-A4B (17 GB su disco; in RAM da 4,5 GB in su)
+#   ./pacchetto/installa.sh            il modello veloce, MedGemma 2 E4B (5,1 GB su disco, ~4 GB di RAM)
+#   ./pacchetto/installa.sh 26b        anche il modello clinico, MedGemma 2 26B-A4B (17 GB in più su
+#                                      disco; in RAM da 4,5 a 17 GB, secondo la RAM del PC)
+#
+# I due modelli lavorano insieme: il veloce per la chat e le schede, il clinico per i referti (vedi
+# strumenti/router.py). Senza il 26B il veloce fa anche il clinico; un 26B già installato resta.
 #
 # Mette tutto in ~/medagent (o in $MEDAGENT_HOME): il motore Colibri con Gemma 4,
 # il modello, goose con un profilo suo (non tocca un goose già installato), le
@@ -20,25 +24,20 @@ GOOSE_VERSIONE="v1.63.0"
 PORTA="${MEDAGENT_PORTA:-8000}"
 CTX="${MEDAGENT_CTX:-8192}"
 
+# Il modello veloce, sempre; il clinico con l'argomento 26b, o se è già installato.
+MODELLO_ID="medgemma-2-e4b"
+E4B=(medgemma-2-e4b unsloth/medgemma-2-E4B-it-GGUF medgemma-2-E4B-it-UD-Q4_K_XL.gguf
+     a197e29718b3195847f858c85063a519758ecaf4a1e4ecf549843c05c2b4e551 5126245600)
+M26B=(medgemma-2-26b unsloth/medgemma-2-26B-A4B-it-GGUF medgemma-2-26B-A4B-it-UD-Q4_K_XL.gguf
+      9744ed7f62c5e371355a0ffebb990e23d21c2736faa0ee7a5affa9de50c63956 17010980672)
 case "$SCELTA" in
-e4b)
-    MODELLO_ID="medgemma-2-e4b"
-    HF_REPO="unsloth/medgemma-2-E4B-it-GGUF"
-    GGUF="medgemma-2-E4B-it-UD-Q4_K_XL.gguf"
-    SHA256="a197e29718b3195847f858c85063a519758ecaf4a1e4ecf549843c05c2b4e551"
-    BYTE=5126245600
-    SERVE_GB=6; RAM_MIN_GB=6; CAP="" ;;
-26b)
-    MODELLO_ID="medgemma-2-26b"
-    HF_REPO="unsloth/medgemma-2-26B-A4B-it-GGUF"
-    GGUF="medgemma-2-26B-A4B-it-UD-Q4_K_XL.gguf"
-    SHA256="9744ed7f62c5e371355a0ffebb990e23d21c2736faa0ee7a5affa9de50c63956"
-    BYTE=17010980672
-    # Gli esperti per strato tenuti in RAM si scelgono sotto, dalla RAM del PC; MEDAGENT_CAP a mano.
-    SERVE_GB=18; RAM_MIN_GB=8; CAP="${MEDAGENT_CAP:-}" ;;
-*)
-    echo "Uso: $0 [e4b|26b]"; exit 2 ;;
+e4b) CON_26B=no; [ -f "$MEDAGENT_HOME/modelli/medgemma-2-26b/config.json" ] && CON_26B=si ;;
+26b) CON_26B=si ;;
+*) echo "Uso: $0 [e4b|26b]"; exit 2 ;;
 esac
+# Gli esperti per strato del 26B tenuti in RAM si scelgono sotto, dalla RAM del PC; MEDAGENT_CAP a mano.
+CAP="${MEDAGENT_CAP:-}"
+RAM_MIN_GB=6; [ "$CON_26B" = si ] && RAM_MIN_GB=8
 
 passo() { printf '\n==> %s\n' "$*"; }
 errore() { printf '\nERRORE: %s\n' "$*" >&2; exit 1; }
@@ -95,8 +94,8 @@ if [ "$SISTEMA" = Darwin ] && [ ! -f "$(brew --prefix libomp 2>/dev/null)/includ
 fi
 
 echo "  RAM: $MEM_GB GB"
-[ "$MEM_GB" -ge "$RAM_MIN_GB" ] || echo "  ATTENZIONE: con meno di $RAM_MIN_GB GB di RAM il modello $SCELTA sarà molto lento o non partirà."
-if [ "$SCELTA" = 26b ] && [ -z "$CAP" ]; then
+[ "$MEM_GB" -ge "$RAM_MIN_GB" ] || echo "  ATTENZIONE: con meno di $RAM_MIN_GB GB di RAM i modelli saranno molto lenti o non partiranno."
+if [ "$CON_26B" = si ] && [ -z "$CAP" ]; then
     # Esperti per strato tenuti in RAM (su 128), lasciando spazio agli altri programmi: tutti con
     # 32 GB (il modello ne usa circa 17), 64 con 24 GB (circa 9), 32 con 16 GB (circa 6), 16 sotto
     # (circa 4,5). Gli altri si leggono dal disco quando servono: più ne restano fuori, più è lento.
@@ -108,8 +107,10 @@ fi
 mkdir -p "$MEDAGENT_HOME"/{bin,strumenti,compiti,modelli,log,ricette,goose/config/skills,goose/casa}
 LIBERI_GB=$(df -Pk "$MEDAGENT_HOME" | awk 'NR==2 {printf "%d", $4/1048576}')
 echo "  disco libero in $MEDAGENT_HOME: $LIBERI_GB GB"
-[ -f "$MEDAGENT_HOME/modelli/$GGUF" ] || [ "$LIBERI_GB" -ge "$SERVE_GB" ] \
-    || errore "servono circa $SERVE_GB GB liberi per il modello $SCELTA"
+SERVE_GB=0
+[ -f "$MEDAGENT_HOME/modelli/${E4B[2]}.ok" ] || SERVE_GB=$((SERVE_GB + 6))
+[ "$CON_26B" = si ] && { [ -f "$MEDAGENT_HOME/modelli/${M26B[2]}.ok" ] || SERVE_GB=$((SERVE_GB + 18)); }
+[ "$LIBERI_GB" -ge "$SERVE_GB" ] || errore "servono circa $SERVE_GB GB liberi per i modelli"
 
 # ---------------------------------------------------------------- Colibri
 passo "Scarico e compilo il motore (Colibri con Gemma 4)"
@@ -140,27 +141,34 @@ if grep -q 'libomp not found\|single-threaded' "$MEDAGENT_HOME/log/compilazione.
 fi
 echo "  motore pronto: $COLIBRI/c/gemma4"
 
-# ---------------------------------------------------------------- modello
-passo "Scarico il modello $GGUF da Hugging Face"
-FILE="$MEDAGENT_HOME/modelli/$GGUF"
-if [ -f "$FILE" ] && [ -f "$FILE.ok" ]; then
-    echo "  già scaricato e verificato"
-else
-    dimensione() { wc -c <"$1" | tr -d ' '; }
-    # Riprende un download interrotto; se il file è già intero non lo richiede.
-    if [ ! -f "$FILE.part" ] || [ "$(dimensione "$FILE.part")" -lt "$BYTE" ]; then
-        curl -L --fail --retry 5 --retry-delay 5 -C - -o "$FILE.part" \
-            "https://huggingface.co/$HF_REPO/resolve/main/$GGUF"
+# ---------------------------------------------------------------- modelli
+# Un modello: scaricato (riprendendo un download interrotto), verificato con la sua impronta e
+# importato in modelli/ID, dove lo cerca il router. Argomenti: ID REPO GGUF SHA256 BYTE.
+installa_modello() {
+    local id="$1" repo="$2" gguf="$3" sha="$4" byte="$5"
+    passo "Scarico il modello $gguf da Hugging Face"
+    local file="$MEDAGENT_HOME/modelli/$gguf"
+    if [ -f "$file" ] && [ -f "$file.ok" ]; then
+        echo "  già scaricato e verificato"
+    else
+        # Riprende un download interrotto; se il file è già intero non lo richiede.
+        if [ ! -f "$file.part" ] || [ "$(wc -c <"$file.part" | tr -d ' ')" -lt "$byte" ]; then
+            curl -L --fail --retry 5 --retry-delay 5 -C - -o "$file.part" \
+                "https://huggingface.co/$repo/resolve/main/$gguf"
+        fi
+        echo "  verifico l'impronta SHA-256..."
+        local calcolata
+        calcolata=$($SHA "$file.part" | cut -d' ' -f1)
+        [ "$calcolata" = "$sha" ] || { rm -f "$file.part"; errore "impronta diversa ($calcolata): file corrotto, rilancia l'installazione"; }
+        mv "$file.part" "$file"; touch "$file.ok"
     fi
-    echo "  verifico l'impronta SHA-256..."
-    calcolata=$($SHA "$FILE.part" | cut -d' ' -f1)
-    [ "$calcolata" = "$SHA256" ] || { rm -f "$FILE.part"; errore "impronta diversa ($calcolata): file corrotto, rilancia l'installazione"; }
-    mv "$FILE.part" "$FILE"; touch "$FILE.ok"
-fi
+    "$PY" "$COLIBRI/c/coli" import --out "$MEDAGENT_HOME/modelli/$id" "$file" >"$MEDAGENT_HOME/log/import-$id.log" 2>&1 \
+        || { tail -20 "$MEDAGENT_HOME/log/import-$id.log"; errore "import del modello $id fallito"; }
+    echo "  modello pronto: $MEDAGENT_HOME/modelli/$id"
+}
+installa_modello "${E4B[@]}"
+[ "$CON_26B" = si ] && installa_modello "${M26B[@]}"
 DIR_MODELLO="$MEDAGENT_HOME/modelli/$MODELLO_ID"
-"$PY" "$COLIBRI/c/coli" import --out "$DIR_MODELLO" "$FILE" >"$MEDAGENT_HOME/log/import.log" 2>&1 \
-    || { tail -20 "$MEDAGENT_HOME/log/import.log"; errore "import del modello fallito"; }
-echo "  modello pronto: $DIR_MODELLO"
 
 # ---------------------------------------------------------------- goose
 passo "Scarico goose $GOOSE_VERSIONE"
@@ -196,7 +204,7 @@ install -m 755 "$QUI/medagent-shell" "$MEDAGENT_HOME/bin/medagent-shell"
 install -m 755 "$QUI/leggi" "$MEDAGENT_HOME/strumenti/leggi"
 install -m 755 "$QUI/chiedi" "$MEDAGENT_HOME/strumenti/chiedi"
 install -m 755 "$QUI/estrai" "$MEDAGENT_HOME/strumenti/estrai"
-for modulo in leggi.py scheda.py modello.py finestra.py coda.py tastiera.py; do
+for modulo in leggi.py scheda.py modello.py finestra.py coda.py tastiera.py router.py; do
     install -m 644 "$QUI/$modulo" "$MEDAGENT_HOME/strumenti/$modulo"
 done
 mkdir -p "$MEDAGENT_HOME/strumenti/pagina" "$MEDAGENT_HOME/arrivo"
@@ -206,14 +214,16 @@ cp "$QUI"/compiti/*.md "$MEDAGENT_HOME/compiti/"
 passo "Fatto"
 cat <<EOF
 
-MedAgent è installato in $MEDAGENT_HOME, con il modello $MODELLO_ID.
+MedAgent è installato in $MEDAGENT_HOME.
+Modello veloce (chat, schede): MedGemma 2 E4B. Modello clinico (referti): $([ "$CON_26B" = si ] && echo "MedGemma 2 26B-A4B, $CAP esperti per strato in RAM" || echo "lo stesso E4B; con 26b si aggiunge il 26B").
 
 Per usarlo:
   $MEDAGENT_HOME/bin/medagent finestra         la finestra: i documenti salvati in $MEDAGENT_HOME/arrivo e le loro schede
   $MEDAGENT_HOME/bin/medagent                  chat con l'agente
-  $MEDAGENT_HOME/bin/medagent referto FILE     analisi di un referto (PDF, Word, scansioni...)
+  $MEDAGENT_HOME/bin/medagent referto FILE     analisi di un referto con il modello clinico (PDF, Word, scansioni...)
   $MEDAGENT_HOME/bin/medagent estrai FILE      la scheda del documento, ricontrollata sul testo
-  $MEDAGENT_HOME/bin/medagent ferma            spegne il modello e libera la RAM
+  $MEDAGENT_HOME/bin/medagent --clinico        la chat con il modello clinico
+  $MEDAGENT_HOME/bin/medagent ferma            spegne i modelli e libera la RAM
 
 Per scrivere solo "medagent", aggiungi questa riga a ~/.bashrc (o ~/.zshrc):
   export PATH="$MEDAGENT_HOME/bin:\$PATH"

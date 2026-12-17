@@ -1,7 +1,11 @@
 ﻿# MedAgent: installazione di prova su Windows 10 e 11 (x64), senza WSL.
 #
-#   doppio clic su INSTALLA.bat             MedGemma 2 E4B (5,1 GB su disco, ~4 GB di RAM)
-#   INSTALLA.bat 26b                        MedGemma 2 26B-A4B (17 GB su disco; in RAM da 4,5 GB in su)
+#   doppio clic su INSTALLA.bat             il modello veloce, MedGemma 2 E4B (5,1 GB su disco, ~4 GB di RAM)
+#   INSTALLA.bat 26b                        anche il modello clinico, MedGemma 2 26B-A4B (17 GB in più
+#                                           su disco; in RAM da 4,5 a 17 GB, secondo la RAM del PC)
+#
+# I due modelli lavorano insieme: il veloce per la chat e le schede, il clinico per i referti (vedi
+# strumenti\router.py). Senza il 26B il veloce fa anche il clinico; un 26B già installato resta.
 #
 # Mette tutto in %USERPROFILE%\medagent (o in %MEDAGENT_HOME%): Python per Colibri, il
 # motore gemma4.exe (precompilato in pacchetto\windows\motore), il modello, goose con un
@@ -19,22 +23,20 @@ $GooseVersione = 'v1.63.0'
 $Porta = if ($env:MEDAGENT_PORTA) { $env:MEDAGENT_PORTA } else { '8000' }
 $Ctx = '8192'
 
+# Il modello veloce, sempre; il clinico con l'argomento 26b, o se è già installato.
+$ModelloId = 'medgemma-2-e4b'
+$E4b = @{ Id = 'medgemma-2-e4b'; Repo = 'unsloth/medgemma-2-E4B-it-GGUF'; Gguf = 'medgemma-2-E4B-it-UD-Q4_K_XL.gguf'
+          Sha256 = 'a197e29718b3195847f858c85063a519758ecaf4a1e4ecf549843c05c2b4e551'; Byte = 5126245600; Gb = 6 }
+$M26b = @{ Id = 'medgemma-2-26b'; Repo = 'unsloth/medgemma-2-26B-A4B-it-GGUF'; Gguf = 'medgemma-2-26B-A4B-it-UD-Q4_K_XL.gguf'
+           Sha256 = '9744ed7f62c5e371355a0ffebb990e23d21c2736faa0ee7a5affa9de50c63956'; Byte = 17010980672; Gb = 18 }
 switch ($Modello.ToLower()) {
-    'e4b' {
-        $ModelloId = 'medgemma-2-e4b'; $HfRepo = 'unsloth/medgemma-2-E4B-it-GGUF'
-        $Gguf = 'medgemma-2-E4B-it-UD-Q4_K_XL.gguf'
-        $Sha256 = 'a197e29718b3195847f858c85063a519758ecaf4a1e4ecf549843c05c2b4e551'; $Byte = 5126245600
-        $ServeGb = 6; $RamMinGb = 6; $Cap = ''
-    }
-    '26b' {
-        $ModelloId = 'medgemma-2-26b'; $HfRepo = 'unsloth/medgemma-2-26B-A4B-it-GGUF'
-        $Gguf = 'medgemma-2-26B-A4B-it-UD-Q4_K_XL.gguf'
-        $Sha256 = '9744ed7f62c5e371355a0ffebb990e23d21c2736faa0ee7a5affa9de50c63956'; $Byte = 17010980672
-        # gli esperti per strato tenuti in RAM si scelgono sotto, dalla RAM del PC; MEDAGENT_CAP a mano
-        $ServeGb = 18; $RamMinGb = 8; $Cap = if ($env:MEDAGENT_CAP) { $env:MEDAGENT_CAP } else { '' }
-    }
+    'e4b' { $Con26b = Test-Path (Join-Path $MedHome 'modelli\medgemma-2-26b\config.json') }
+    '26b' { $Con26b = $true }
     default { Write-Host 'Uso: INSTALLA.bat [e4b|26b]'; exit 2 }
 }
+# gli esperti per strato del 26B tenuti in RAM si scelgono sotto, dalla RAM del PC; MEDAGENT_CAP a mano
+$Cap = if ($env:MEDAGENT_CAP) { $env:MEDAGENT_CAP } else { '' }
+$RamMinGb = if ($Con26b) { 8 } else { 6 }
 
 function Passo([string]$t) { Write-Host ''; Write-Host "==> $t" -ForegroundColor Cyan }
 function Errore([string]$t) { Write-Host ''; Write-Host "ERRORE: $t" -ForegroundColor Red; exit 1 }
@@ -71,9 +73,9 @@ if ($ProcArch -eq 'ARM64') {
 $MemGb = [math]::Floor((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
 Write-Host "  RAM: $MemGb GB"
 if ($MemGb -lt $RamMinGb) {
-    Write-Host "  ATTENZIONE: con meno di $RamMinGb GB di RAM il modello $Modello sarà molto lento o non partirà." -ForegroundColor Yellow
+    Write-Host "  ATTENZIONE: con meno di $RamMinGb GB di RAM i modelli saranno molto lenti o non partiranno." -ForegroundColor Yellow
 }
-if ($ModelloId -eq 'medgemma-2-26b' -and -not $Cap) {
+if ($Con26b -and -not $Cap) {
     # Esperti per strato tenuti in RAM (su 128), lasciando spazio agli altri programmi: tutti con
     # 32 GB (il modello ne usa circa 17), 64 con 24 GB (circa 9), 32 con 16 GB (circa 6), 16 sotto
     # (circa 4,5). Gli altri si leggono dal disco quando servono: più ne restano fuori, più è lento.
@@ -86,8 +88,11 @@ foreach ($d in 'bin', 'strumenti', 'strumenti\pagina', 'arrivo', 'compiti', 'mod
 $Disco = New-Object System.IO.DriveInfo ([System.IO.Path]::GetPathRoot($MedHome))
 $LiberiGb = [math]::Floor($Disco.AvailableFreeSpace / 1GB)
 Write-Host "  disco libero in ${MedHome}: $LiberiGb GB"
-$FileModello = Join-Path $MedHome "modelli\$Gguf"
-if (-not (Test-Path $FileModello) -and $LiberiGb -lt $ServeGb) { Errore "servono circa $ServeGb GB liberi per il modello $Modello" }
+$ServeGb = 0
+foreach ($m in @($E4b) + @(if ($Con26b) { $M26b })) {
+    if (-not (Test-Path (Join-Path $MedHome "modelli\$($m.Gguf).ok"))) { $ServeGb += $m.Gb }
+}
+if ($LiberiGb -lt $ServeGb) { Errore "servono circa $ServeGb GB liberi per i modelli" }
 
 # ---------------------------------------------------------------- Python
 Passo 'Cerco Python 3.10 o più recente'
@@ -146,9 +151,11 @@ function Ferma-Modello {
         $ErrorActionPreference = $vecchia
     }
     $cartella = (Join-Path $Colibri 'c').ToLower()
+    $router = (Join-Path $MedHome 'strumenti\router.py').ToLower()   # il router dei modelli
     Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
         ($_.Name -eq 'gemma4.exe' -and $_.ExecutablePath -and $_.ExecutablePath.ToLower().StartsWith($cartella)) -or
-        ($_.Name -like 'python*' -and $_.CommandLine -and $_.CommandLine.ToLower().Contains($cartella))
+        ($_.Name -like 'python*' -and $_.CommandLine -and ($_.CommandLine.ToLower().Contains($cartella) -or
+                                                           $_.CommandLine.ToLower().Contains($router)))
     } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 }
 # Una copia su un file che può essere ancora bloccato qualche istante (un processo appena chiuso,
@@ -196,52 +203,32 @@ foreach ($v in 'avx2', 'base') {
 if (-not $scelto) { Get-Content (Join-Path $MedHome 'log\motore.log') | Write-Host; Errore 'il motore non parte su questo processore' }
 Write-Host "  motore: $scelto"
 
-# ---------------------------------------------------------------- modello
-Passo "Scarico il modello $Gguf da Hugging Face"
-if ((Test-Path $FileModello) -and (Test-Path "$FileModello.ok")) {
-    Write-Host '  già scaricato e verificato'
-} else {
-    $parte = "$FileModello.part"
-    if (-not (Test-Path $parte) -or (Get-Item $parte).Length -lt $Byte) {
-        Scarica "https://huggingface.co/$HfRepo/resolve/main/$Gguf" $parte
+# ---------------------------------------------------------------- modelli
+# Un modello: scaricato (riprendendo un download interrotto), verificato con la sua impronta e
+# importato in modelli\ID, dove lo cerca il router.
+function Installa-Modello($m) {
+    Passo "Scarico il modello $($m.Gguf) da Hugging Face"
+    $file = Join-Path $MedHome "modelli\$($m.Gguf)"
+    if ((Test-Path $file) -and (Test-Path "$file.ok")) {
+        Write-Host '  già scaricato e verificato'
+    } else {
+        $parte = "$file.part"
+        if (-not (Test-Path $parte) -or (Get-Item $parte).Length -lt $m.Byte) {
+            Scarica "https://huggingface.co/$($m.Repo)/resolve/main/$($m.Gguf)" $parte
+        }
+        Write-Host "  verifico l'impronta SHA-256..."
+        $calcolata = (Get-FileHash -Algorithm SHA256 -Path $parte).Hash.ToLower()
+        if ($calcolata -ne $m.Sha256) { Remove-Item -Force $parte; Errore "impronta diversa ($calcolata): file corrotto, rilancia l'installazione" }
+        Move-Item -Force $parte $file
+        Set-Content -Path "$file.ok" -Value $m.Sha256
     }
-    Write-Host "  verifico l'impronta SHA-256..."
-    $calcolata = (Get-FileHash -Algorithm SHA256 -Path $parte).Hash.ToLower()
-    if ($calcolata -ne $Sha256) { Remove-Item -Force $parte; Errore "impronta diversa ($calcolata): file corrotto, rilancia l'installazione" }
-    Move-Item -Force $parte $FileModello
-    Set-Content -Path "$FileModello.ok" -Value $Sha256
+    $dir = Join-Path $MedHome "modelli\$($m.Id)"
+    Esegui (Join-Path $MedHome "log\import-$($m.Id).log") $Py @((Join-Path $Colibri 'c\coli'), 'import', '--out', $dir, $file)
+    Write-Host "  modello pronto: $dir"
 }
+Installa-Modello $E4b
+if ($Con26b) { Installa-Modello $M26b }
 $DirModello = Join-Path $MedHome "modelli\$ModelloId"
-Esegui (Join-Path $MedHome 'log\import.log') $Py @((Join-Path $Colibri 'c\coli'), 'import', '--out', $DirModello, $FileModello)
-Write-Host "  modello pronto: $DirModello"
-
-# ---------------------------------------------------------------- goose
-Passo "Scarico goose $GooseVersione"
-$Goose = Join-Path $MedHome 'bin\goose.exe'
-$versioneGoose = ''
-if (Test-Path $Goose) { try { $versioneGoose = (& $Goose --version 2>$null | Out-String) } catch { } }
-if ($versioneGoose -match [regex]::Escape($GooseVersione.TrimStart('v'))) {
-    Write-Host '  già presente'
-} else {
-    $tmp = Join-Path $env:TEMP "medagent-goose-$PID"
-    New-Item -ItemType Directory -Force -Path $tmp | Out-Null
-    Scarica "https://github.com/aaif-goose/goose/releases/download/$GooseVersione/goose-x86_64-pc-windows-msvc.zip" (Join-Path $tmp 'goose.zip')
-    Expand-Archive -Path (Join-Path $tmp 'goose.zip') -DestinationPath $tmp -Force
-    Copy-Item -Force (Join-Path $tmp 'goose-package\goose.exe') $Goose
-    Unblock-File $Goose -ErrorAction SilentlyContinue
-    Remove-Item -Recurse -Force $tmp
-}
-# goose.exe vuole le librerie Visual C++ 2015-2022: su molti PC ci sono già
-$sys32 = Join-Path $env:SystemRoot 'System32'
-if (-not ((Test-Path "$sys32\vcruntime140_1.dll") -and (Test-Path "$sys32\msvcp140.dll"))) {
-    Write-Host '  mancano le librerie Visual C++ che servono a goose: le installo (Windows chiederà il permesso)'
-    $vc = Join-Path $env:TEMP 'vc_redist.x64.exe'
-    Scarica 'https://aka.ms/vs/17/release/vc_redist.x64.exe' $vc
-    $p = Start-Process -FilePath $vc -ArgumentList '/install', '/quiet', '/norestart' -Verb RunAs -Wait -PassThru
-    if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) { Errore "installazione di Visual C++ non riuscita (codice $($p.ExitCode))" }
-}
-
-Passo "Configuro goose (profilo separato in $MedHome\goose)"
 $config = (Leggi-Testo (Join-Path $Pacchetto 'goose\config.yaml')).Replace('@PORTA@', $Porta).Replace('@MODELLO_ID@', $ModelloId)
 Scrivi-Testo (Join-Path $MedHome 'goose\config\config.yaml') $config
 Scrivi-Testo (Join-Path $MedHome 'goose\sistema.md') (Leggi-Testo (Join-Path $Qui 'sistema.md'))
@@ -251,7 +238,7 @@ Remove-Item -Recurse -Force $skills -ErrorAction SilentlyContinue
 Copy-Item -Recurse -Force (Join-Path $Pacchetto 'goose\skills') $skills
 Copy-Item -Force (Join-Path $Pacchetto 'ricette\*.yaml') (Join-Path $MedHome 'ricette')
 Copy-Item -Force (Join-Path $Pacchetto 'compiti\*.md') (Join-Path $MedHome 'compiti')
-foreach ($f in 'chiedi', 'estrai', 'leggi.py', 'scheda.py', 'modello.py', 'finestra.py', 'coda.py', 'tastiera.py',
+foreach ($f in 'chiedi', 'estrai', 'leggi.py', 'scheda.py', 'modello.py', 'finestra.py', 'coda.py', 'tastiera.py', 'router.py',
              'pagina\index.html', 'pagina\pagina.css', 'pagina\pagina.js') {
     Copy-Item -Force (Join-Path $Pacchetto $f) (Join-Path $MedHome "strumenti\$f")
 }
@@ -296,7 +283,8 @@ try {
 Passo 'Fatto'
 Write-Host @"
 
-MedAgent è installato in $MedHome, con il modello $ModelloId (motore $scelto).
+MedAgent è installato in $MedHome (motore $scelto).
+Modello veloce (chat, schede): MedGemma 2 E4B. Modello clinico (referti): $(if ($Con26b) { "MedGemma 2 26B-A4B, $Cap esperti per strato in RAM" } else { 'lo stesso E4B; con INSTALLA.bat 26b si aggiunge il 26B' }).
 
 Per lavorare senza terminale: doppio clic sull'icona MedAgent del desktop, poi salva o stampa
 in PDF i documenti in $MedHome\arrivo.
@@ -304,8 +292,9 @@ in PDF i documenti in $MedHome\arrivo.
 Dal terminale, aprendone uno NUOVO (PowerShell o Prompt dei comandi):
   medagent finestra              la finestra con i documenti in arrivo e le loro schede
   medagent                       chat con l'agente (/exit per uscire)
-  medagent referto FILE          analisi di un referto (PDF, Word, scansioni...)
+  medagent referto FILE          analisi di un referto con il modello clinico (PDF, Word, scansioni...)
   medagent estrai FILE           la scheda del documento, ricontrollata sul testo
   medagent chiedi "DOMANDA"      apre la chat con questa domanda
-  medagent ferma                 spegne il modello e libera la RAM
+  medagent --clinico             la chat con il modello clinico
+  medagent ferma                 spegne i modelli e libera la RAM
 "@

@@ -423,6 +423,17 @@ con la chiamata allo strumento. Sulla richiesta vera di goose con l'E4B: senza t
 ragionamento e poi `cat referto.txt`, 81 s; con un tetto di prova di 64 la stessa chiamata in 16 s. La
 riga di ogni richiesta nel log dice ora quanti token erano ragionamento e se il tetto li ha tagliati.
 
+**Due modelli, scelti dal compito (17 dicembre).** Nessun modello di decisione davanti alle richieste:
+ogni comando chiede un profilo, "veloce" (E4B: chat, schede) o "clinico" (26B: `medagent referto`,
+`medagent --clinico`), e un router locale (`pacchetto/router.py`, solo libreria standard di Python) su
+127.0.0.1:8000 accende il modello giusto, ognuno con il suo `coli serve` su una porta propria. Tiene
+accesi insieme i modelli che stanno nella RAM lasciando 8 GB al resto del PC (E4B circa 4 GB, 26B da
+4,5 a 18 secondo gli esperti in RAM); altrimenti spegne quello fermo prima di accendere l'altro, e una
+richiesta per l'altro modello aspetta che quello acceso finisca la sua. Anche `avvia`, `ferma` e `stato`
+sono nel router, una volta sola per Windows, macOS e Linux. Provato qui con 15 GB di RAM, dove i due si
+alternano: accensione, scambi nei due sensi, richieste contemporanee, spegnimento, installazione da zero.
+Nella chat libera il modello veloce potrà chiedere un parere al clinico con uno strumento (prossimo passo).
+
 **Non ancora fatto (in ordine di priorità):**
 
 1. **Misure sul Mac dei kernel NEON**; sul PC Windows, la scrittura con i thread scelti dal motore.

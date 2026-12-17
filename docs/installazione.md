@@ -112,13 +112,14 @@ I motori Windows in `pacchetto\windows\motore` si rigenerano da Linux con
 In alternativa si può usare WSL2, il Linux integrato in Windows, con i passi per Linux:
 installa nella home di Linux, non in `/mnt/c`.
 
-### Il modello più grande (facoltativo)
+### Il modello clinico (facoltativo)
 
 ```bash
 ./med-agent/pacchetto/installa.sh 26b
 ```
 
-Installa MedGemma 2 26B-A4B: 17 GB su disco. Il modello è fatto di 128 "esperti" per
+Aggiunge MedGemma 2 26B-A4B come modello clinico, accanto all'E4B, che resta il modello
+veloce (vedi [Due modelli](#due-modelli-veloce-e-clinico)): 17 GB in più su disco. Il modello è fatto di 128 "esperti" per
 strato, di cui ne usa 8 a ogni token. L'installatore decide quanti tenerne in RAM in
 base alla RAM del PC, lasciando spazio agli altri programmi:
 
@@ -133,9 +134,8 @@ Gli esperti che restano fuori si leggono dal disco quando servono: serve un SSD,
 disco meccanico è inutilizzabile. Con tutti gli esperti in RAM il 26B legge a ogni token
 più o meno quanto l'E4B. Per scegliere a mano: `MEDAGENT_CAP=64 ./med-agent/pacchetto/installa.sh 26b`
 (su Windows `set MEDAGENT_CAP=64` prima di `INSTALLA.bat 26b`). Nelle prove ha risposto
-meglio dell'E4B a una domanda sui farmaci da rivedere con un eGFR di 35. Diventa il
-modello attivo; rilanciando l'installatore senza argomenti si torna all'E4B (non viene
-riscaricato).
+meglio dell'E4B a una domanda sui farmaci da rivedere con un eGFR di 35. Rilanciando
+l'installatore senza argomenti il 26B già installato resta.
 
 ## Uso
 
@@ -150,13 +150,32 @@ Poi apri un nuovo terminale.
 | Comando | Cosa fa |
 |---|---|
 | `medagent finestra` | [la finestra](#la-finestra): i documenti salvati nella cartella di arrivo e le loro schede, nel browser. Su Windows c'è anche l'icona sul desktop |
-| `medagent referto FILE` | analizza un referto: valori fuori norma, criticità, cosa approfondire |
+| `medagent referto FILE` | analizza un referto con il modello clinico: valori fuori norma, criticità, cosa approfondire |
 | `medagent estrai FILE` | la scheda del documento: paziente, esami, diagnosi, terapie, consigli, con ogni voce ricontrollata sul testo |
 | `medagent` | chat con l'agente goose: puoi chiedergli di leggere file e di lanciare comandi; prima di ogni comando chiede conferma; `/exit` per uscire |
 | `medagent chiedi "DOMANDA"` | apre la chat con questa domanda (per esempio `medagent chiedi "riassumi lettera.docx"`); `/exit` per uscire |
+| `medagent --clinico` | la chat con il modello clinico invece del veloce (anche `medagent chiedi --clinico "..."`) |
 | `medagent pulisci` | cancella lo storico delle chat di goose e il prompt di sistema salvato |
-| `medagent stato` | dice se il modello e la finestra sono accesi |
-| `medagent ferma` | chiude la finestra, spegne il modello e libera la RAM |
+| `medagent stato` | dice quali modelli sono accesi, e se lo è la finestra |
+| `medagent ferma` | chiude la finestra, spegne i modelli e libera la RAM |
+
+### Due modelli: veloce e clinico
+
+MedAgent usa due modelli, ognuno per i compiti in cui rende meglio. La scelta la fa il
+compito, non un altro modello: così è prevedibile, e per ogni risposta clinica si sa quale
+modello l'ha scritta.
+
+| Profilo | Modello | Compiti |
+|---|---|---|
+| veloce | MedGemma 2 E4B | la chat con goose, le schede (`estrai`, la finestra) |
+| clinico | MedGemma 2 26B-A4B, se installato | `medagent referto`, `medagent --clinico` |
+
+Senza il 26B il modello veloce fa anche il clinico. Davanti ai modelli c'è un piccolo router
+(`~/medagent/strumenti/router.py`) sull'indirizzo di sempre, `127.0.0.1:8000`: accende il modello
+che il compito chiede e, se la RAM non basta per tenerli accesi entrambi lasciandone 8 GB al
+resto del PC, spegne prima l'altro (se non sta lavorando). Con 32 GB di RAM restano accesi insieme;
+con 16 GB si alternano, e il cambio costa il tempo di caricare l'altro modello. `medagent stato`
+dice quali sono accesi.
 
 I documenti possono essere PDF (anche scansionati), Word (`.docx`, `.doc`, `.rtf`), `.odt`, testo,
 pagine web salvate (`.html`), immagini (`.jpg`, `.png`, `.tif`) e file firmati (`.p7m`: si legge il
@@ -328,9 +347,10 @@ riavvio del PC. Sul server di prova la prima risposta di una nuova sessione part
 3 secondi invece di 30. Ogni file pesa circa 83 MB con l'E4B e 470 MB con il 26B; ne
 restano al massimo quattro. Si rigenerano da soli quando il motore viene ricompilato.
 
-Il log del modello (`~/medagent/log/server.log`) ha una riga per ogni richiesta, con i
-token letti e generati e i tempi (nessun testo): è il dato che serve per capire dove va
-il tempo su un PC.
+Ogni modello ha il suo log (`~/medagent/log/modello-medgemma-2-e4b.log`,
+`modello-medgemma-2-26b.log`), con una riga per ogni richiesta: token letti e generati,
+quanti di ragionamento, i tempi (nessun testo). È il dato che serve per capire dove va il
+tempo su un PC. Il router scrive in `router.log` quando accende e spegne i modelli.
 
 ## Privacy
 

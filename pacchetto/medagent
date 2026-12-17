@@ -5,33 +5,18 @@ set -euo pipefail
 MEDAGENT_HOME="${MEDAGENT_HOME:-$(cd "$(dirname "$0")/.." && pwd)}"
 # shellcheck source=/dev/null
 . "$MEDAGENT_HOME/medagent.conf"
-COLI="$MEDAGENT_HOME/colibri/c/coli"
 PY="${PY:-python3}"   # da medagent.conf: un Python 3.10 o più recente
 export MEDAGENT_PY="$PY"   # lo usa strumenti/leggi, anche dalla shell di goose
 GOOSE="$MEDAGENT_HOME/bin/goose"
-URL="http://127.0.0.1:$PORTA"
 
-attivo() { curl -sf --noproxy '*' "$URL/v1/models" >/dev/null 2>&1; }
+ROUTER="$MEDAGENT_HOME/strumenti/router.py"
 
+# I modelli passano da un router (strumenti/router.py) su 127.0.0.1:PORTA: "veloce" (MedGemma 2 E4B)
+# per la chat e le schede, "clinico" (MedGemma 2 26B-A4B, se installato) per l'analisi clinica. Il
+# router accende il modello che serve e spegne l'altro solo se la RAM non basta per entrambi.
 avvia() {
-    attivo && return 0
-    echo "Avvio il modello $MODELLO_ID (dopo l'accensione del PC la prima volta può volerci qualche minuto)..."
-    # Il server ascolta solo su 127.0.0.1: dall'esterno del PC non è raggiungibile.
-    cap=(); [ -n "${CAP:-}" ] && cap=(--cap "$CAP")
-    # Il motore salva qui lo stato già letto del prompt di sistema (istruzioni e strumenti, mai il
-    # testo dei messaggi), così una nuova sessione non lo rilegge: `medagent pulisci` lo cancella.
-    mkdir -p "$MEDAGENT_HOME/cache" && chmod 700 "$MEDAGENT_HOME/cache"
-    GEMMA4_KV_DIR="$MEDAGENT_HOME/cache" nohup "$PY" "$COLI" serve --model "$DIR_MODELLO" --ctx "$CTX" --port "$PORTA" \
-        --model-id "$MODELLO_ID" ${cap[@]+"${cap[@]}"} >"$MEDAGENT_HOME/log/server.log" 2>&1 &
-    pid=$!
-    for _ in $(seq 1 600); do
-        attivo && { echo "Modello pronto."; return 0; }
-        kill -0 "$pid" 2>/dev/null || {
-            tail -20 "$MEDAGENT_HOME/log/server.log"
-            echo "Il modello non è partito (log: $MEDAGENT_HOME/log/server.log)"; exit 1; }
-        sleep 1
-    done
-    echo "Il modello non risponde dopo 10 minuti (log: $MEDAGENT_HOME/log/server.log)"; exit 1
+    "$PY" -I "$ROUTER" avvia --casa "$MEDAGENT_HOME" --porta "$PORTA" --ctx "$CTX" --cap "${CAP:-}" \
+        --profilo "${1:-veloce}" || exit 1
 }
 
 # L'ambiente di goose: lo prepara solo per goose, il server parte con quello normale.
@@ -75,15 +60,21 @@ prepara_goose() {
 pulisci_log() { rm -f "$MEDAGENT_HOME"/goose/state/logs/llm_request.*.jsonl; }
 goose_e_pulisci() { esito=0; "$GOOSE" "$@" || esito=$?; pulisci_log; exit "$esito"; }
 
+# --clinico, prima del comando o subito dopo: la chat con il modello clinico invece del veloce.
+PROFILO=veloce
+[ "${1:-}" = --clinico ] && { PROFILO=clinico; shift; }
 comando="${1:-chat}"
 [ $# -gt 0 ] && shift
+[ "${1:-}" = --clinico ] && { PROFILO=clinico; shift; }
 case "$comando" in
 chat)
-    avvia; prepara_goose
+    avvia "$PROFILO"; prepara_goose
+    [ "$PROFILO" = clinico ] && export GOOSE_MODEL=clinico
     goose_e_pulisci session "$@" ;;
 chiedi)
-    [ $# -ge 1 ] || { echo "Uso: medagent chiedi \"DOMANDA\""; exit 2; }
-    avvia; prepara_goose
+    [ $# -ge 1 ] || { echo "Uso: medagent chiedi [--clinico] \"DOMANDA\""; exit 2; }
+    avvia "$PROFILO"; prepara_goose
+    [ "$PROFILO" = clinico ] && export GOOSE_MODEL=clinico
     # -s: la domanda in modalità interattiva, così goose può chiedere conferma
     # prima dei comandi; poi la chat resta aperta (/exit per uscire).
     goose_e_pulisci run --no-session -s -t "$*" ;;
@@ -91,10 +82,10 @@ referto)
     [ $# -ge 1 ] || { echo "Uso: medagent referto FILE"; exit 2; }
     [ -f "$1" ] || { echo "File non trovato: $1"; exit 2; }
     testo="$("$MEDAGENT_HOME/strumenti/leggi" "$1")" || { printf '%s\n' "$testo"; exit 1; }
-    avvia
-    # Un compito fisso: una chiamata diretta al modello, senza agente (vedi chiedi).
+    # Un compito clinico: il modello clinico, con una chiamata diretta senza agente (vedi chiedi).
+    avvia clinico
     printf '%s\n' "$testo" | "$PY" -I "$MEDAGENT_HOME/strumenti/chiedi" --porta "$PORTA" \
-        --modello "$MODELLO_ID" --sistema "$MEDAGENT_HOME/compiti/sistema.md" \
+        --modello clinico --sistema "$MEDAGENT_HOME/compiti/sistema.md" \
         --compito "$MEDAGENT_HOME/compiti/referto.md" ;;
 estrai)
     [ $# -ge 1 ] || { echo "Uso: medagent estrai FILE [--json USCITA]"; exit 2; }
@@ -122,27 +113,27 @@ avvia)
     avvia ;;
 ferma)
     "$PY" -I "$MEDAGENT_HOME/strumenti/finestra.py" --casa "$MEDAGENT_HOME" --spegni || true
-    "$PY" "$COLI" stop --port "$PORTA" ;;
+    "$PY" -I "$ROUTER" ferma --casa "$MEDAGENT_HOME" --porta "$PORTA" ;;
 pulisci)
     pulisci_log
     rm -rf "$MEDAGENT_HOME/goose/data/sessions"
     rm -f "$MEDAGENT_HOME"/cache/*.g4kv "$MEDAGENT_HOME"/cache/*.g4kv.tmp
     echo "Cancellati lo storico delle chat, i log delle richieste di goose e il prompt di sistema salvato." ;;
 stato)
-    if attivo; then echo "Modello $MODELLO_ID attivo su $URL"; else echo "Modello spento"; fi
+    "$PY" -I "$ROUTER" stato --casa "$MEDAGENT_HOME" --porta "$PORTA"
     "$PY" -I "$MEDAGENT_HOME/strumenti/finestra.py" --casa "$MEDAGENT_HOME" --stato ;;
 *)
     cat <<EOF
 Uso: medagent [comando]
   finestra             la finestra con i documenti in arrivo e le loro schede, nel browser
-  chat                 chat con l'agente (predefinito)
-  chiedi "DOMANDA"     apre la chat con questa domanda (/exit per uscire)
-  referto FILE         analisi di un referto: valori fuori norma, criticità
+  chat                 chat con l'agente (predefinito); --clinico: con il modello clinico
+  chiedi "DOMANDA"     apre la chat con questa domanda (/exit per uscire); anche --clinico
+  referto FILE         analisi di un referto con il modello clinico: valori fuori norma, criticità
   estrai FILE          la scheda di un documento (paziente, esami, diagnosi, terapie),
                        con ogni voce ricontrollata sul testo; --json FILE la salva
   ricetta NOME [k=v]   esegue una ricetta di $MEDAGENT_HOME/ricette
   pulisci              cancella lo storico delle chat e il prompt di sistema salvato
-  avvia | ferma | stato
+  avvia | ferma | stato  i modelli: "veloce" per la chat e le schede, "clinico" per i referti
 I documenti: .pdf (anche scansionati), .docx, .doc, .rtf, .odt, .txt, .html, immagini, .p7m.
 EOF
     ;;
