@@ -19,6 +19,7 @@ permissions:
 
 env:
   PYTHONUTF8: "1"
+  MEDAGENT_PROVA_REGISTRI: "1"   # le prove del router stampano i registri dei motori finti
 
 jobs:
   prove:
@@ -63,6 +64,16 @@ jobs:
         run: $PY pacchetto/prove/prova_hardware.py
       - name: Prove del piano e dell'installazione dei motori
         run: $PY pacchetto/prove/prova_piano.py
+      - name: Il motore finto, da solo
+        run: |
+          $PY pacchetto/prove/motore_finto.py serve --port 18555 > finto.log 2>&1 &
+          for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+            if curl -s -m 2 -o /dev/null http://127.0.0.1:18555/v1/models; then echo "risponde dopo circa $i s"; break; fi
+            sleep 1
+          done
+          curl -s -m 5 -w ' %{http_code} in %{time_total} s\n' http://127.0.0.1:18555/v1/models || echo "non risponde"
+          $PY pacchetto/prove/motore_finto.py stop --port 18555 || true
+          cat finto.log
       - name: Prove del router e della misura, con motori finti
         timeout-minutes: 15
         run: $PY pacchetto/prove/prova_router.py -v

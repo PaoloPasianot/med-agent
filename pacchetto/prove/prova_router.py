@@ -89,6 +89,13 @@ class ConCasa(unittest.TestCase):
         for r in self.accesi:
             r.spegni_tutto()
             r.log.close()
+        if os.environ.get("MEDAGENT_PROVA_REGISTRI"):   # per capire una prova che fallisce su una macchina lontana
+            cartella = os.path.join(self.casa, "log")
+            for nome in sorted(os.listdir(cartella)):
+                with open(os.path.join(cartella, nome), encoding="utf-8", errors="replace") as f:
+                    testo = f.read().strip()
+                if testo:
+                    print(f"\n--- {self.id().split('.')[-1]}: {nome}\n{testo[-1500:]}", flush=True)
         router.motori.comando, router.ram_totale_gb, router.ATTESA_AVVIO = self.vecchi
         shutil.rmtree(self.casa, ignore_errors=True)
 
