@@ -61,6 +61,35 @@
 
 ## Blocco E. Dal documento al gestionale
 
-- [ ] **T41** Scheda. FR-240.
-- [ ] **T42** Cartella di arrivo e rilettura. FR-241, FR-242.
-- [ ] **T43** Scrittura guidata. FR-243.
+- [~] **T41** Scheda. FR-240.
+  `Core/Records/` (`RecordText.cs`, `Transcription.cs`, `DocumentRecord.cs`, `RecordBuilder.cs`,
+  `RecordExtractor.cs`), `Core/Tools/DocumentReader.cs` (formato, note, OCR).
+  C: `La_scheda_e_quella_di_Python` (28 documenti, 177 esami), `Intervalli_e_numeri`, `Codice_fiscale`,
+  `Pezzi_e_unione`, `Correzione_di_un_esame`, `Trascrizione_a_pezzi_come_Python` (8 casi),
+  `Dal_documento_alla_scheda`, `Una_risposta_troncata_e_segnalata`, `Un_documento_lungo_va_a_pezzi`,
+  `Il_compito_si_puo_ritoccare`, `Gli_errori_si_distinguono`, `Le_note_del_lettore_non_si_perdono`.
+  *Il controllo sul testo dà gli stessi risultati della versione Python su tutti i casi. La
+  trascrizione è provata con un motore finto: con MedGemma vero nessuno l'ha ancora provata da qui.
+  Il formato del documento è dedotto dal nome del file, non dal contenuto come fa `leggi.py`: è
+  solo un'indicazione nella scheda.*
+- [~] **T42** Cartella di arrivo e rilettura. FR-241, FR-242.
+  `Core/Records/RecordWorklist.cs`, `Core/Records/RecordService.cs`,
+  `Presentation/ViewModels/RecordsViewModel.cs`, `App/Views/RecordsView.xaml`.
+  C: `Un_documento_salvato_nella_cartella_entra_in_coda`, `Un_documento_scelto_dalla_finestra`,
+  `Trascrive_e_prepara_la_scheda`, `Con_il_modello_spento_il_documento_aspetta`,
+  `Un_documento_illeggibile_non_ferma_la_coda`, `Le_correzioni_del_medico`, `Fatto_cancella_la_scheda`,
+  `Sul_disco_protette_e_ritrovate_alla_riapertura`, `Avviata_lavora_da_sola`.
+  P: `Dal_documento_alla_scheda_da_rileggere`, `Correggere_scegliere_confermare`, `Copiare_valori_e_voci`,
+  `Fatto_con_conferma`, `Errore_riprova_e_apri`, `I_cambiamenti_arrivano_sul_thread_della_finestra`.
+  W: la prova della finestra salva un documento nella cartella di arrivo e lo aspetta in coda.
+  *La pagina compila ed è provata fino al documento in coda; la scheda aperta a schermo (righe,
+  correzione scrivendo sopra, casella del modello di battitura) nessuno l'ha ancora vista.*
+- [~] **T43** Scrittura guidata. FR-243.
+  `Core/Records/GuidedTyping.cs` (regole, modelli di battitura, tasti, registro),
+  `Desktop/WindowsKeyboard.cs` (tastiera di Windows, tasti globali).
+  C: `Stesse_regole_della_versione_Python` (65 passi su 8 scenari), `Modelli_di_battitura`,
+  `Passi_e_anteprima`, `Tasti_globali`, `Nome_nel_titolo`, `Ogni_scrittura_finisce_nel_registro`,
+  `La_scrittura_segue_la_scheda`. P: `Scrittura_guidata_dalla_pagina`, `Senza_tastiera_restano_i_pulsanti_Copia`.
+  D (solo Windows): `Scrive_nel_campo_che_ha_il_cursore`, `Il_tasto_globale_scrive`.
+  *Provata su una finestra di prova, non su un gestionale vero: Millewin o un programma avviato come
+  amministratore possono comportarsi diversamente.*

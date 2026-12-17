@@ -136,7 +136,9 @@ try {
     Set-Content -Path $document -Value 'Paziente: PROVA FINESTRA', 'Glicemia 92 mg/dL 70 - 100' -Encoding UTF8
     Wait-For 'il documento nella coda delle schede' { Get-Tree | Where-Object { $_.Type -eq 'Text' -and $_.Name -eq 'prova-schede.txt' } | Select-Object -First 1 } 40 | Out-Null
     Wait-Name 'In attesa del modello' | Out-Null      # a modello spento il documento aspetta, non va in errore
-    $queued = Get-Tree | Where-Object { $_.Type -eq 'ListItem' } | Select-Object -First 1
+    # Anche le voci del menu sono voci di elenco: quella del documento è l'altra.
+    $menu = 'Chat', 'Schede', 'Cronologia', 'Ricette', 'Impostazioni', 'Settings'
+    $queued = Get-Tree | Where-Object { $_.Type -eq 'ListItem' -and $_.Name -notin $menu } | Select-Object -First 1
     if (-not $queued) { throw "Il documento è in coda ma l'elenco non ha voci per le tecnologie assistive. Nella finestra: $(Get-Visible)" }
     if ($queued.Name -ne 'prova-schede.txt: In attesa del modello') { throw "La voce dell'elenco si chiama '$($queued.Name)': una tecnologia assistiva deve leggere il nome del documento e a che punto è" }
     Invoke-Element $queued

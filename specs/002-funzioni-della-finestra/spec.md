@@ -86,17 +86,53 @@ niente scritture in cartella clinica senza che il medico le veda.
 
 ## 6. Blocco E: dal documento al gestionale
 
-- **FR-240** Scheda: da un documento, una chiamata al modello dà paziente, esami, diagnosi, terapie
-  e consigli; poi ogni voce è ricercata nel testo senza modello, con l'esito *ok*, *da controllare*,
-  *no*, come fa oggi `medagent estrai`.
-- **FR-241** Cartella di arrivo: i documenti salvati in una cartella entrano in coda quando hanno
-  smesso di cambiare e sono trascritti uno alla volta; la finestra li elenca con il loro stato.
-- **FR-242** La scheda si rilegge con il documento accanto, si corregge, e i valori si copiano.
+- **FR-240** Scheda: da un documento il modello trascrive paziente, esami, diagnosi, terapie e
+  consigli; poi ogni voce è ricercata nel testo senza modello, con l'esito *ok*, *da controllare*,
+  *assente*, come fa oggi `medagent estrai`.
+  - La richiesta al modello è quella del pacchetto: i testi di `compiti/scheda.md` e
+    `compiti/scheda-sistema.md` (una copia sola, inclusa nel programma; quelli nella cartella di
+    MedAgent, se ci sono, hanno la precedenza), temperatura zero, 2500 token, nessuno strumento.
+  - Un documento lungo va al modello a pezzi di 7000 caratteri. Un pezzo la cui risposta si ferma al
+    limite di token si divide in due e si riprova, fino a tre volte; se resta a metà, la scheda lo
+    dice negli avvisi.
+  - Le note del lettore dei documenti (testo ottenuto con l'OCR, firma non verificata) finiscono
+    negli avvisi della scheda, e arrivano anche al modello quando legge un documento in chat.
+- **FR-241** Cartella di arrivo: i documenti salvati in `arrivo`, nella cartella di MedAgent, entrano
+  in coda quando hanno smesso di cambiare e sono trascritti uno alla volta, dal più vecchio; la
+  finestra li elenca con il loro stato e ne accetta altri con *Aggiungi documenti*.
+  - I file ancora in scrittura, nascosti, vuoti o che non sono documenti non entrano in coda.
+  - Si trascrive solo a modello acceso. A modello spento un documento aspetta: non è un errore.
+  - Un documento che non si legge va in errore con il motivo, non ferma gli altri e si può riprovare.
+- **FR-242** La scheda si rilegge, si corregge e si copia.
+  - Le voci da controllare per prime stanno in alto, con il motivo.
+  - Un risultato si corregge scrivendoci sopra: resta anche quello letto dal documento.
+  - Di partenza sono scelte solo le voci ritrovate nel documento.
+  - Il documento si apre con il programma di Windows, per tenerlo accanto; il testo letto è nella pagina.
+  - *Fatto* cancella la scheda; il documento solo se il medico lo chiede. Se resta, la coda ricorda
+    di non rileggerlo, senza tenere dati del paziente.
+  - L'elenco e le schede sul disco sono protetti come le sessioni (FR-053 della funzione 001).
 - **FR-243** Scrittura guidata: un tasto globale batte il valore successivo nel campo che ha il
-  cursore, con le regole di oggi (controllo del paziente dichiarato, un solo programma, registro).
+  cursore, con le regole di oggi.
+  - Si scrive solo dopo che il medico ha dichiarato di aver controllato il paziente; se toglie la
+    conferma, la scrittura si ferma.
+  - Il primo programma in cui si scrive diventa quello della scheda: in un altro non si scrive,
+    finché il medico non lo cambia.
+  - Si aspetta che i tasti della combinazione siano rilasciati.
+  - La pagina dice se il titolo della finestra di destinazione contiene il nome del paziente.
+  - Ogni valore scritto finisce nel registro (`dati/registro`, un file al mese, in chiaro perché il
+    medico lo possa leggere).
+  - I tasti sono Ctrl+Alt+V (scrivi), Ctrl+Alt+S (salta), Ctrl+Alt+Z (indietro); si cambiano in
+    `impostazioni.json`, alla voce `Typing`. Un tasto che Windows non concede è segnalato.
 
-Le prove di `pacchetto/prove` (70) sono il riferimento: la versione .NET deve dare gli stessi
-risultati sugli stessi documenti.
+`pacchetto/scheda.py` e `pacchetto/tastiera.py` sono il riferimento: la versione .NET deve dare gli
+stessi risultati sugli stessi ingressi. Il confronto è fatto con casi generati dalla versione Python
+(`tests/MedAgent.Core.Tests/Dati/genera_schede.py`).
+
+Differenze volute rispetto alla finestra Python (`medagent finestra`): elenco e schede sono cifrati
+e stanno in `dati/schede`; il documento originale non è mostrato dentro la pagina ma aperto con il
+programma di Windows; non c'è il trascinamento; i tasti non si leggono da `MEDAGENT_TASTI`. Le due
+finestre sorvegliano la stessa cartella di arrivo: tenute aperte insieme, leggerebbero due volte lo
+stesso documento.
 
 ## 7. Fuori anche da questa funzione
 
