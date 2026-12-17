@@ -1,0 +1,187 @@
+/* La pagina della finestra di MedAgent. Nessun font e nessuna immagine da fuori. */
+:root {
+  --inchiostro: #1c2733; --tenue: #586573; --linea: #d7dde3; --fondo: #f2f4f6; --carta: #ffffff;
+  --primo: #0f5ea8; --primo-scuro: #0a4680; --primo-chiaro: #e6f0fa;
+  --ok: #1b6b36; --ok-fondo: #e3f3e7; --dubbio: #7a4f00; --dubbio-fondo: #fff0c7; --no: #a32018; --no-fondo: #fde6e3;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: flex; flex-direction: column; background: var(--fondo); color: var(--inchiostro);
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+h1, h2, h3, p, ul { margin: 0; }
+code { font: 0.93em ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+
+button, select, input[type="text"] { font: inherit; color: inherit; }
+button {
+  padding: 7px 14px; border: 1px solid #b4bdc7; border-radius: 6px; background: var(--carta); cursor: pointer;
+}
+button:hover:not(:disabled) { background: #eef1f4; }
+button:disabled { opacity: 0.5; cursor: default; }
+button.primario { background: var(--primo); border-color: var(--primo); color: #fff; font-weight: 600; }
+button.primario:hover:not(:disabled) { background: var(--primo-scuro); }
+button.piccolo { padding: 2px 9px; font-size: 13px; }
+:focus-visible { outline: 2px solid var(--primo); outline-offset: 2px; }
+.pulsanti { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* --- testata */
+.testata {
+  display: flex; align-items: center; gap: 16px; padding: 10px 18px; background: var(--carta);
+  border-bottom: 1px solid var(--linea);
+}
+.testata h1 { font-size: 18px; white-space: nowrap; }
+.testata h1 span { color: var(--tenue); font-weight: 400; font-size: 14px; margin-left: 6px; }
+.modello { flex: 1; font-size: 13px; color: var(--tenue); }
+.modello::before { content: "●"; margin-right: 6px; }
+.modello.pronto::before { color: var(--ok); }
+.modello.accensione::before { color: #c98a00; }
+.modello.spento { color: var(--no); }
+
+/* --- le tre colonne */
+.corpo { flex: 1; min-height: 0; display: grid; grid-template-columns: 270px minmax(0, 1.2fr) minmax(0, 1fr); }
+.elenco, .scheda, .documento { min-height: 0; overflow: auto; }
+.elenco { padding: 14px 12px; border-right: 1px solid var(--linea); background: #e9edf1; }
+.elenco h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--tenue); margin: 0 6px 8px; }
+.voce {
+  display: grid; gap: 1px; width: 100%; margin-bottom: 6px; padding: 9px 11px; text-align: left;
+  border: 1px solid transparent; background: var(--carta);
+}
+.voce[aria-current="true"] { border-color: var(--primo); box-shadow: inset 3px 0 0 var(--primo); }
+.voce .chi { font-weight: 600; overflow-wrap: anywhere; }
+.voce .cosa { font-size: 12.5px; color: var(--tenue); overflow-wrap: anywhere; }
+.stato { justify-self: start; margin-top: 4px; padding: 0 8px; border-radius: 10px; font-size: 12px; background: #e4e8ec; color: var(--tenue); }
+.stato.pronta { background: var(--ok-fondo); color: var(--ok); }
+.stato.pronta.dubbi, .stato.lettura { background: var(--dubbio-fondo); color: var(--dubbio); }
+.stato.errore { background: var(--no-fondo); color: var(--no); }
+.arrivo { margin: 14px 6px 0; font-size: 12.5px; color: var(--tenue); }
+.vuoto { color: var(--tenue); padding: 6px; }
+.vuoto.grande { max-width: 560px; margin: 12vh auto 0; padding: 0 20px; display: grid; gap: 12px; }
+.vuoto.grande h2 { color: var(--inchiostro); font-size: 20px; }
+.quanto { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--inchiostro); }
+.nomefile { font-size: 12.5px; color: var(--tenue); overflow-wrap: anywhere; }
+.errore { color: var(--no); }
+
+/* --- la scheda */
+.scheda { padding: 18px 22px 0; }
+.paziente { margin-bottom: 14px; }
+.paziente .tipo { font-size: 13px; color: var(--tenue); }
+.paziente h2 { font-size: 24px; line-height: 1.2; margin: 2px 0; }
+.anagrafe { color: var(--tenue); }
+.anagrafe code { color: var(--inchiostro); }
+.controllo {
+  display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; padding: 7px 12px;
+  background: var(--primo-chiaro); border: 1px solid #b9d2ea; border-radius: 6px; font-weight: 600; cursor: pointer;
+}
+input[type="checkbox"] { width: 17px; height: 17px; margin: 0; accent-color: var(--primo); }
+.richiamo, .avvisi {
+  margin-bottom: 12px; padding: 9px 13px; border-radius: 6px; background: var(--dubbio-fondo); color: var(--dubbio);
+  border: 1px solid #ecd58f;
+}
+.avvisi { padding-left: 30px; }
+.blocco { margin-bottom: 14px; padding: 13px 15px; background: var(--carta); border: 1px solid var(--linea); border-radius: 8px; }
+.titolo { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+h3 { font-size: 15px; }
+.regola { font-size: 13px; color: var(--tenue); margin: 4px 0 8px; }
+.regola.errore { color: var(--no); font-weight: 600; }
+
+.scorri { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 5px 8px; text-align: left; vertical-align: middle; border-top: 1px solid #e8ecef; }
+thead th { border-top: 0; font-size: 12px; font-weight: 600; color: var(--tenue); white-space: nowrap; }
+tbody th { font-weight: 600; }
+.sotto { display: block; font-weight: 400; font-size: 12.5px; color: var(--tenue); }
+.segni { line-height: 1.9; }   /* i segni possono andare a capo: lo spazio serve al nome dell'esame */
+tbody th { min-width: 11em; }
+.stretta { width: 1%; white-space: nowrap; }
+.valore { white-space: nowrap; }
+.valore input { width: 10ch; padding: 3px 6px; border: 1px solid #b4bdc7; border-radius: 4px; font-weight: 600; }
+.valore input.corretto { border-color: var(--primo); background: var(--primo-chiaro); }
+.nota { margin-left: 6px; font-size: 12px; color: var(--tenue); }
+.fuori {
+  display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 10px; font-size: 12px; font-weight: 600;
+  background: var(--no-fondo); color: var(--no); white-space: nowrap;
+}
+.segno { display: inline-block; padding: 0 8px; border-radius: 10px; font-size: 12px; white-space: nowrap; }
+.segno.ok { background: var(--ok-fondo); color: var(--ok); }
+.segno.ok::before { content: "✓"; }
+.segno.dubbio { background: var(--dubbio-fondo); color: var(--dubbio); font-weight: 600; }
+.segno.dubbio::before { content: "? "; }
+.segno.no { background: var(--no-fondo); color: var(--no); font-weight: 600; }
+.segno.no::before { content: "✕ "; }
+.segno.mano { background: var(--primo-chiaro); color: var(--primo-scuro); }
+tr.prossima > * { background: var(--primo-chiaro); }
+tr.prossima > :first-child { box-shadow: inset 4px 0 0 var(--primo); }
+tr.scritta > * { color: var(--tenue); }
+tr.scritta th::after { content: "  ✓ scritto"; color: var(--ok); font-weight: 400; font-size: 12px; }
+
+.frasi { list-style: none; padding: 0; }
+.frasi li { display: flex; align-items: baseline; gap: 10px; padding: 6px 0; border-top: 1px solid #e8ecef; }
+.frasi li:first-child { border-top: 0; }
+.frase { flex: 1; }
+
+/* --- la scrittura guidata */
+.scrittura select { padding: 4px 6px; border: 1px solid #b4bdc7; border-radius: 4px; background: var(--carta); }
+.scrittura p { margin-bottom: 8px; }
+.scrittura[data-modo="attiva"] {
+  position: sticky; bottom: 0; z-index: 2; border: 2px solid var(--primo); box-shadow: 0 -6px 18px rgba(20, 40, 60, 0.14);
+}
+.prossimo { font-size: 17px; }
+.prossimo strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+.messaggio { min-height: 1.45em; font-weight: 600; }
+.messaggio.ok { color: var(--ok); }
+.messaggio.no { color: var(--no); }
+.fine { background: transparent; border: 0; padding: 4px 2px 22px; }
+.fine p { font-size: 13px; color: var(--tenue); margin-bottom: 10px; }
+
+/* --- il documento accanto */
+.documento { display: flex; flex-direction: column; border-left: 1px solid var(--linea); background: var(--carta); overflow: hidden; }
+.linguette { display: flex; align-items: center; gap: 4px; padding: 8px 10px 0; border-bottom: 1px solid var(--linea); }
+.linguette button { border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; background: transparent; padding: 6px 12px; }
+.linguette button[aria-selected="true"] { border-color: var(--linea); background: var(--fondo); font-weight: 600; }
+.linguette .nomefile { margin-left: auto; padding-right: 4px; }
+.documento iframe { flex: 1; width: 100%; border: 0; background: #525659; }
+.immagine { flex: 1; overflow: auto; background: #525659; padding: 10px; }
+.immagine img { display: block; max-width: 100%; margin: 0 auto; background: #fff; }
+.testo { flex: 1; overflow: auto; padding: 12px 14px; font: 12.5px/1.5 ui-monospace, Consolas, monospace; white-space: pre; tab-size: 4; }
+.riga.evidenza { background: #ffe58a; outline: 1px solid #e0b400; }
+
+/* --- avvisi, conferme, trascinamento */
+.avviso {
+  position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 10; max-width: 80vw; margin: 0;
+  padding: 9px 18px; border-radius: 8px; background: #1c2733; color: #fff; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+}
+.avviso.male { background: var(--no); }
+.rilascia {
+  position: fixed; inset: 12px; z-index: 9; display: grid; place-items: center; font-size: 24px; font-weight: 600;
+  color: var(--primo-scuro); background: rgba(230, 240, 250, 0.92); border: 3px dashed var(--primo); border-radius: 14px;
+}
+dialog { max-width: 460px; padding: 20px 22px; border: 0; border-radius: 10px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3); color: var(--inchiostro); }
+dialog::backdrop { background: rgba(20, 30, 40, 0.45); }
+dialog h2 { font-size: 18px; margin-bottom: 8px; }
+dialog .pulsanti { justify-content: flex-end; margin-top: 18px; }
+.nascosta { position: fixed; left: -9999px; }
+.staccata .corpo { opacity: 0.45; pointer-events: none; }
+
+/* --- finestra stretta: accanto al gestionale, o su uno schermo piccolo */
+@media (max-width: 1250px) {
+  .corpo { grid-template-columns: 220px minmax(0, 1fr); grid-auto-rows: min-content; overflow: auto; }
+  .elenco { grid-row: 1 / span 2; overflow: visible; }
+  .scheda { overflow: visible; }
+  .documento { grid-column: 2; height: 80vh; border-left: 0; border-top: 1px solid var(--linea); }
+}
+@media (max-width: 800px) {
+  .testata { flex-wrap: wrap; gap: 6px 12px; padding: 8px 12px; }
+  .testata h1 span { display: none; }
+  .corpo { grid-template-columns: minmax(0, 1fr); }
+  .elenco { grid-row: auto; border-right: 0; border-bottom: 1px solid var(--linea); padding: 8px 10px; }
+  .elenco h2, .arrivo { display: none; }
+  #documenti { display: flex; gap: 6px; overflow-x: auto; }
+  .voce { width: auto; min-width: 180px; margin-bottom: 0; }
+  .scheda { padding: 12px 12px 0; }
+  .paziente h2 { font-size: 20px; }
+  .documento { grid-column: 1; }
+  tbody th { min-width: 0; }
+}

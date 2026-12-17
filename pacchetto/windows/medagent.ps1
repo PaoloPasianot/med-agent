@@ -109,6 +109,27 @@ switch ($comando) {
             --sistema (Join-Path $MedHome 'compiti\sistema.md') --compito (Join-Path $MedHome 'compiti\referto.md')
         exit $LASTEXITCODE
     }
+    'estrai' {
+        if ($resto.Count -lt 1) { Write-Host 'Uso: medagent estrai FILE [--json USCITA]'; exit 2 }
+        $percorso = [Environment]::ExpandEnvironmentVariables($resto[0])
+        if (-not (Test-Path -LiteralPath $percorso -PathType Leaf)) { Write-Host "File non trovato: $percorso"; exit 2 }
+        $file = (Resolve-Path -LiteralPath $percorso).Path
+        $altri = @($resto | Select-Object -Skip 1)
+        Avvia
+        # Come referto, una chiamata diretta al modello; poi ogni voce trascritta viene ricercata nel
+        # testo del documento, senza modello (vedi estrai e scheda.py).
+        & $Py -I (Join-Path $Strumenti 'estrai') $file --porta $conf.porta --modello $conf.modello_id `
+            --sistema (Join-Path $MedHome 'compiti\scheda-sistema.md') --compito (Join-Path $MedHome 'compiti\scheda.md') @altri
+        exit $LASTEXITCODE
+    }
+    'finestra' {
+        # Al posto del terminale: una pagina nel browser con i documenti della cartella di arrivo e le
+        # loro schede. Il servizio accende da sé il modello, se è spento (--avvia), e su Windows
+        # ascolta i tasti della scrittura guidata.
+        & $Py -I (Join-Path $Strumenti 'finestra.py') --casa $MedHome --modello $conf.modello_id `
+            --porta-modello $conf.porta --avvia (Join-Path $MedHome 'bin\medagent.cmd') @resto
+        exit $LASTEXITCODE
+    }
     'ricetta' {
         if ($resto.Count -lt 1) { Write-Host 'Uso: medagent ricetta NOME [chiave=valore ...]'; Get-ChildItem (Join-Path $MedHome 'ricette'); exit 2 }
         $argomenti = @('run', '--no-session', '--recipe', (Join-Path $MedHome "ricette\$($resto[0]).yaml"))
@@ -120,6 +141,7 @@ switch ($comando) {
     'avvia' { Avvia }
     'ferma' {
         $vecchia = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+        & $Py -I (Join-Path $Strumenti 'finestra.py') --casa $MedHome --spegni
         & $Py $Coli stop --port $conf.porta
         $ErrorActionPreference = $vecchia
         # quello che coli stop avesse lasciato acceso: motore e gateway che girano da questa cartella
@@ -135,16 +157,23 @@ switch ($comando) {
         Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $MedHome 'cache\*.g4kv*')
         Write-Host 'Cancellati lo storico delle chat, i log delle richieste di goose e il prompt di sistema salvato.'
     }
-    'stato' { if (Attivo) { Write-Host "Modello $($conf.modello_id) attivo su $Url" } else { Write-Host 'Modello spento' } }
+    'stato' {
+        if (Attivo) { Write-Host "Modello $($conf.modello_id) attivo su $Url" } else { Write-Host 'Modello spento' }
+        & $Py -I (Join-Path $Strumenti 'finestra.py') --casa $MedHome --stato
+    }
     default {
         Write-Host @"
 Uso: medagent [comando]
+  finestra             la finestra con i documenti in arrivo e le loro schede, nel browser
   chat                 chat con l'agente (predefinito; /exit per uscire)
   chiedi "DOMANDA"     apre la chat con questa domanda
-  referto FILE         analisi di un referto (.txt, .pdf, .docx, .odt)
+  referto FILE         analisi di un referto: valori fuori norma, criticità
+  estrai FILE          la scheda di un documento (paziente, esami, diagnosi, terapie),
+                       con ogni voce ricontrollata sul testo; --json FILE la salva
   ricetta NOME [k=v]   esegue una ricetta di $MedHome\ricette
   pulisci              cancella lo storico delle chat e il prompt di sistema salvato
   avvia | ferma | stato
+I documenti: .pdf (anche scansionati), .docx, .doc, .rtf, .odt, .txt, .html, immagini, .p7m.
 "@
     }
 }

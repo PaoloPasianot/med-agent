@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MedAgent</title>
+<link rel="stylesheet" href="/pagina.css">
+</head>
+<body>
+<header class="testata">
+  <h1>MedAgent <span>schede dei documenti</span></h1>
+  <p id="modello" class="modello" role="status"></p>
+  <button type="button" id="aggiungi">Aggiungi un documento…</button>
+  <button type="button" id="spegni" title="Ferma il modello e libera la memoria">Spegni</button>
+  <input type="file" id="file" multiple hidden>
+</header>
+<div class="corpo" id="corpo">
+  <nav class="elenco" aria-label="Documenti">
+    <h2>Documenti</h2>
+    <div id="documenti"></div>
+    <p id="arrivo" class="arrivo"></p>
+  </nav>
+  <main id="scheda" class="scheda" tabindex="-1"></main>
+  <aside id="documento" class="documento" aria-label="Il documento"></aside>
+</div>
+<div id="rilascia" class="rilascia" hidden>Lascia qui il documento</div>
+<p id="avviso" class="avviso" role="status" aria-live="polite" hidden></p>
+<dialog id="conferma">
+  <h2 id="conferma-titolo"></h2>
+  <p id="conferma-testo"></p>
+  <div class="pulsanti">
+    <button type="button" id="conferma-no">Annulla</button>
+    <button type="button" id="conferma-si" class="primario"></button>
+  </div>
+</dialog>
+<script src="/pagina.js"></script>
+</body>
+</html>

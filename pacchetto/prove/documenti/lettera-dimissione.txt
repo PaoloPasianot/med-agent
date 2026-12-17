@@ -1,0 +1,43 @@
+OSPEDALE DI PROVA - DOCUMENTO FINTO PER I TEST DI MEDAGENT
+S.O.C. Medicina Interna
+
+LETTERA DI DIMISSIONE
+
+Udine, 28/10/2026
+
+Al medico curante
+
+Paziente: VERDI ANNA, nata il 14/02/1943
+Codice fiscale: VRDNNA43B54X000O
+Ricovero dal 21/10/2026 al 28/10/2026
+
+Diagnosi alla dimissione
+Scompenso cardiaco acuto in cardiopatia ischemica cronica (FE 35%).
+Fibrillazione atriale permanente.
+Insufficienza renale cronica stadio G3b.
+Diabete mellito tipo 2.
+
+Decorso
+La paziente è giunta in Pronto Soccorso per dispnea ingravescente ed edemi declivi. In reparto è stata
+trattata con diuretico endovena, con calo ponderale di 4 kg e regressione dei sintomi. Alla dimissione
+peso 68 kg, pressione arteriosa 118/70 mmHg, frequenza cardiaca 74 bpm.
+Esami alla dimissione: creatinina 1,62 mg/dL, eGFR 31 mL/min, potassio 4,4 mmol/L, emoglobina 11,8 g/dL,
+NT-proBNP 2840 pg/mL.
+
+Terapia alla dimissione
+- Furosemide 25 mg: 2 compresse ore 8, 1 compressa ore 14
+- Bisoprololo 2,5 mg: 1 compressa ore 8
+- Apixaban 2,5 mg: 1 compressa ore 8 e ore 20
+- Ramipril 2,5 mg: 1 compressa ore 20
+- Atorvastatina 40 mg: 1 compressa ore 20
+- Linagliptin 5 mg: 1 compressa ore 8
+- Pantoprazolo 20 mg: 1 compressa ore 8
+- Metformina: SOSPESA per riduzione della funzione renale
+
+Si consiglia
+Controllo di creatinina, elettroliti ed emocromo tra 7 giorni.
+Visita cardiologica di controllo il 27/11/2026 (già prenotata).
+Peso corporeo quotidiano: contattare il curante se aumento di più di 2 kg in 3 giorni.
+
+Il medico di reparto
+Dott. Giuseppe Bianchi

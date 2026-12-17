@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""estrai: da un documento alla sua scheda (paziente, esami, diagnosi, terapie, consigli).
+
+    estrai FILE --modello ID --compito compiti/scheda.md [--sistema FILE] [--json USCITA]
+
+Il modello trascrive il documento; poi, senza modello, ogni voce si ricerca nel testo del
+documento e quel che non si trova viene segnato (vedi scheda.py). Stampa la scheda da rileggere;
+con --json la salva anche in un file (--json - stampa solo il JSON), che è il formato da cui
+partiranno i passi che scrivono nel gestionale. Un documento lungo viene trascritto a pezzi.
+Usa solo la libreria standard di Python.
+"""
+import argparse
+import importlib.util
+import json
+import os
+import sys
+import time
+
+
+def accanto(nome):
+    """Un modulo accanto a questo file (python -I non mette la sua cartella nel path)."""
+    percorso = os.path.join(os.path.dirname(os.path.abspath(__file__)), nome + ".py")
+    spec = importlib.util.spec_from_file_location(nome, percorso)
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("file", help="il documento (.pdf, .docx, .doc, .rtf, .odt, .txt, .html, immagini, .p7m)")
+    ap.add_argument("--modello", required=True)
+    ap.add_argument("--compito", required=True, help="file con {{ testo }}")
+    ap.add_argument("--sistema", help="file con il prompt di sistema")
+    ap.add_argument("--porta", default="8000")
+    ap.add_argument("--json", metavar="USCITA", help="salva la scheda in JSON (- per stamparla al posto del testo)")
+    ap.add_argument("--grezzo", action="store_true", help="mostra anche la trascrizione del modello così com'è")
+    ap.add_argument("--max-token", type=int, default=2500)
+    ap.add_argument("--max-caratteri", type=int, default=7000, help="caratteri di documento per richiesta")
+    a = ap.parse_args()
+    for flusso in (sys.stdout, sys.stderr):   # su Windows la console non è in UTF-8
+        try:
+            flusso.reconfigure(encoding="utf-8")
+        except (AttributeError, ValueError):
+            pass
+    leggi, scheda, modello = accanto("leggi"), accanto("scheda"), accanto("modello")
+
+    def dire(*cose, **opzioni):
+        print(*cose, file=sys.stderr, flush=True, **opzioni)
+
+    try:
+        documento = leggi.leggi_documento(a.file)
+    except RuntimeError as e:
+        sys.exit(f"Errore: {e}")
+    with open(a.compito, encoding="utf-8") as f:
+        compito = f.read()
+    sistema = None
+    if a.sistema:
+        with open(a.sistema, encoding="utf-8") as f:
+            sistema = f.read()
+    parti = len(scheda.a_pezzi(scheda.per_il_modello(documento.testo), a.max_caratteri))
+    dire(f"Documento letto ({documento.formato}, {len(documento.testo)} caratteri"
+         + (f", in {parti} parti" if parti > 1 else "") + "). Il modello lo trascrive: qualche minuto...")
+    inizio, righe, a_schermo = time.time(), [0], sys.stderr.isatty()
+
+    def su_testo(pezzo):
+        righe[0] += pezzo.count("\n")
+        if a_schermo:
+            dire(f"\r  {righe[0]} righe trascritte", end="")
+
+    def chiedi(testo):
+        messaggi = ([{"role": "system", "content": sistema}] if sistema else []) \
+            + [{"role": "user", "content": compito.replace("{{ testo }}", testo)}]
+        risposta, motivo, _ = modello.genera(a.porta, a.modello, messaggi, a.max_token, 0.0, su_testo)
+        if a.grezzo:
+            dire("\n--- trascrizione del modello ---\n" + risposta.strip() + "\n--- fine ---")
+        return risposta, motivo
+
+    try:
+        risultato = scheda.da_documento(documento, chiedi, a.max_caratteri, os.path.basename(a.file))
+    except modello.ErroreModello as e:
+        if a_schermo:
+            dire()
+        sys.exit(f"Errore: {e}")
+    if a_schermo:
+        dire()
+
+    in_json = json.dumps(risultato, ensure_ascii=False, indent=2)
+    if a.json == "-":
+        print(in_json)
+    else:
+        print(scheda.mostra(risultato), flush=True)
+        if a.json:
+            with open(a.json, "w", encoding="utf-8") as f:
+                f.write(in_json + "\n")
+            dire(f"\nScheda salvata in {a.json}: contiene dati del paziente, cancellala quando non serve più.")
+    dire(f"\n[{time.time() - inizio:.0f} s]")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        sys.exit(130)
