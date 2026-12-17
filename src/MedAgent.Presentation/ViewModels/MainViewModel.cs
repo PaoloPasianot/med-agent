@@ -34,6 +34,10 @@ public sealed partial class MainViewModel : ObservableObject
             await chat.LoadSessionAsync(sessionId);
             CurrentPage = AppPage.Chat;
         };
+        // Una ricetta nuova può nascere dalla conversazione aperta nella chat (FR-231).
+        recipes.CurrentConversation = () => chat.Items.FirstOrDefault(i => i.Kind == ChatItemKind.User) is { } first
+            ? (chat.Title, first.Text)
+            : null;
         recipes.RunRequested += async (_, rendered) =>
         {
             CurrentPage = AppPage.Chat;

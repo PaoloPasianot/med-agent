@@ -454,6 +454,62 @@ public sealed class ViewModelTests
     }
 
     [TestMethod]
+    [Description("FR-230, FR-231: l'editor crea una ricetta i cui parametri nascono dalle variabili scritte, la salva, la riapre e la cancella; una ricetta può partire dalla conversazione aperta.")]
+    public async Task Editor_delle_ricette()
+    {
+        await using var f = new Fixture();
+        f.Main.CurrentPage = AppPage.Recipes;
+        f.Recipes.NewRecipeCommand.Execute(null);
+        Assert.IsTrue(f.Recipes.IsEditing);
+
+        f.Recipes.EditTitle = "Lettera di dimissione: riassunto";
+        f.Recipes.SaveEditCommand.Execute(null);
+        StringAssert.Contains(f.Recipes.ErrorMessage, "manca \"description\"");
+        Assert.IsTrue(f.Recipes.IsEditing, "con un errore l'editor resta aperto");
+
+        f.Recipes.EditDescription = "Riassume una lettera.";
+        f.Recipes.EditPrompt = "Riassumi in {{ righe }} righe:\n{{ lettera }}";
+        CollectionAssert.AreEqual((string[])["lettera", "righe"], f.Recipes.EditParameters.Select(p => p.Key).ToArray());
+        f.Recipes.EditParameters[0].IsFile = true;
+        f.Recipes.EditParameters[0].Description = "La lettera";
+        f.Recipes.EditParameters[1].DefaultValue = "5";
+        f.Recipes.EditPrompt = "Riassumi in {{ righe }} righe:\n{{ lettera }}\nGrazie.";
+        Assert.IsTrue(f.Recipes.EditParameters[0].IsFile, "correggere il testo non cancella quanto già scritto sui parametri");
+        f.Recipes.SaveEditCommand.Execute(null);
+
+        Assert.IsFalse(f.Recipes.IsEditing, f.Recipes.ErrorMessage);
+        var saved = f.Recipes.Recipes.Single();
+        Assert.AreEqual("lettera-di-dimissione-riassunto", saved.Name);
+        Assert.AreSame(saved, f.Recipes.SelectedRecipe);
+        Assert.IsTrue(f.Recipes.Parameters[0].IsFile);
+        Assert.AreEqual("5", f.Recipes.Parameters[1].Value);
+
+        f.Recipes.EditSelectedCommand.Execute(null);
+        Assert.AreEqual("Riassume una lettera.", f.Recipes.EditDescription);
+        Assert.AreEqual("La lettera", f.Recipes.EditParameters[0].Description);
+        f.Recipes.EditPrompt = "Riassumi:\n{{ lettera }}";
+        Assert.HasCount(1, f.Recipes.EditParameters);
+        f.Recipes.SaveEditCommand.Execute(null);
+        Assert.HasCount(1, f.Recipes.Recipes, "modificare non crea un'altra ricetta");
+        Assert.HasCount(1, f.Recipes.Parameters);
+
+        f.Recipes.NewFromConversationCommand.Execute(null);
+        StringAssert.Contains(f.Recipes.ErrorMessage, "non c'è una conversazione");
+        f.Engine.ReplyText("Fatto.");
+        f.Chat.InputText = "Elenca i farmaci della lettera";
+        await f.Chat.SendCommand.ExecuteAsync(null);
+        f.Recipes.NewFromConversationCommand.Execute(null);
+        Assert.IsTrue(f.Recipes.IsEditing);
+        Assert.AreEqual("Elenca i farmaci della lettera", f.Recipes.EditPrompt);
+        Assert.AreEqual("Elenca i farmaci della lettera", f.Recipes.EditTitle);
+        f.Recipes.CancelEditCommand.Execute(null);
+
+        f.Recipes.SelectedRecipe = f.Recipes.Recipes[0];
+        await f.Recipes.DeleteSelectedCommand.ExecuteAsync(null);
+        Assert.IsTrue(f.Recipes.IsEmpty);
+    }
+
+    [TestMethod]
     [Description("FR-220, FR-221: dalle impostazioni si aggiunge, corregge e toglie un'estensione; quella del desktop nasce con la telemetria spenta e la conferma a ogni azione; un nome mancante o ripetuto è spiegato.")]
     public async Task Estensioni_dalle_impostazioni()
     {

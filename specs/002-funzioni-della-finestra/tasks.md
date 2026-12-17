@@ -49,7 +49,12 @@
 
 ## Blocco D. Le ricette
 
-- [ ] **T40** Editor e "salva come ricetta". FR-230, FR-231.
+- [~] **T40** Editor e "salva come ricetta". FR-230, FR-231.
+  `Core/Recipes/RecipeCatalog.cs` (`Save`, `Delete`, `ToYaml`), `Presentation/ViewModels/RecipesViewModel.cs`.
+  C: `Salva_e_rilegge_una_ricetta`. P: `Editor_delle_ricette`.
+  I parametri nascono dalle variabili scritte nel testo, così una ricetta salvata supera sempre i
+  controlli di FR-062. *L'editor a schermo compila ma nessuno l'ha ancora usato; non si possono
+  ancora dichiarare parametri a scelta né la temperatura.*
 
 ## Blocco E. Dal documento al gestionale
 

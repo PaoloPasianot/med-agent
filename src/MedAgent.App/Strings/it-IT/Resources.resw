@@ -333,4 +333,52 @@
   <data name="SaveExtensionsButton.Content" xml:space="preserve">
     <value>Salva</value>
   </data>
+  <data name="NewRecipeButton.Content" xml:space="preserve">
+    <value>Nuova ricetta</value>
+  </data>
+  <data name="NewFromConversationButton.Content" xml:space="preserve">
+    <value>Dalla conversazione aperta</value>
+  </data>
+  <data name="EditRecipeButton.Content" xml:space="preserve">
+    <value>Modifica</value>
+  </data>
+  <data name="DeleteRecipeButton.Content" xml:space="preserve">
+    <value>Cancella</value>
+  </data>
+  <data name="EditTitleBox.Header" xml:space="preserve">
+    <value>Titolo</value>
+  </data>
+  <data name="EditDescriptionBox.Header" xml:space="preserve">
+    <value>Che cosa fa</value>
+  </data>
+  <data name="EditVariablesNote.Text" xml:space="preserve">
+    <value>Dove va un valore scrivi il suo nome tra doppie graffe, per esempio {{ referto }}: diventa un parametro da riempire quando la ricetta parte.</value>
+  </data>
+  <data name="EditInstructionsBox.Header" xml:space="preserve">
+    <value>Istruzioni per l'agente (facoltative)</value>
+  </data>
+  <data name="EditPromptBox.Header" xml:space="preserve">
+    <value>Messaggio</value>
+  </data>
+  <data name="ParameterDescriptionBox.Header" xml:space="preserve">
+    <value>Che cosa chiedere al medico</value>
+  </data>
+  <data name="ParameterIsFileSwitch.Header" xml:space="preserve">
+    <value>È un documento: nella ricetta entra il suo testo</value>
+  </data>
+  <data name="ParameterDefaultBox.Header" xml:space="preserve">
+    <value>Valore se non indicato (vuoto: obbligatorio)</value>
+  </data>
+  <data name="EditUseToolsSwitch.Header" xml:space="preserve">
+    <value>La ricetta può usare gli strumenti dell'agente</value>
+  </data>
+  <data name="EditorErrorBar.Title" xml:space="preserve">
+    <value>La ricetta non si può salvare</value>
+  </data>
+  <data name="SaveRecipeButton.Content" xml:space="preserve">
+    <value>Salva</value>
+  </data>
+  <data name="CancelRecipeButton.Content" xml:space="preserve">
+    <value>Annulla</value>
+  </data>
 </root>

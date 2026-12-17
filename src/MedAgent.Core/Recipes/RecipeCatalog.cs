@@ -1,13 +1,15 @@
 using System.Globalization;
 using MedAgent.Core.Configuration;
 using MedAgent.Core.Tools;
+using System.Text;
+using System.Text.RegularExpressions;
 using YamlDotNet.Core;
 using YamlDotNet.Serialization;
 
 namespace MedAgent.Core.Recipes;
 
 /// <summary>Le ricette nella cartella di MedAgent: lettura, controlli, valori (FR-060 … FR-065).</summary>
-public sealed class RecipeCatalog
+public sealed partial class RecipeCatalog
 {
     private const int MaxParameters = 32;
     private static readonly string[] UsedFields =
@@ -39,6 +41,91 @@ public sealed class RecipeCatalog
 
         return Parse(name, File.ReadAllText(file));
     }
+
+    /// <summary>
+    /// Scrive una ricetta nella cartella (FR-230). Prima la rilegge con gli stessi controlli di
+    /// <see cref="Parse"/>: una ricetta che non si potrebbe caricare non viene salvata.
+    /// </summary>
+    public void Save(Recipe recipe)
+    {
+        ArgumentNullException.ThrowIfNull(recipe);
+        if (!ValidName().IsMatch(recipe.Name))
+        {
+            throw new RecipeException("Il nome del file della ricetta può avere solo lettere, cifre, trattini e trattini bassi.");
+        }
+
+        var yaml = ToYaml(recipe);
+        Parse(recipe.Name, yaml);
+        Directory.CreateDirectory(_directory);
+        var file = Path.Combine(_directory, recipe.Name + ".yaml");
+        var temporary = file + ".tmp";
+        File.WriteAllText(temporary, yaml, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        File.Move(temporary, file, overwrite: true);
+    }
+
+    public void Delete(string name)
+    {
+        if (ValidName().IsMatch(name ?? ""))
+        {
+            File.Delete(Path.Combine(_directory, name + ".yaml"));
+        }
+    }
+
+    /// <summary>La ricetta nel formato YAML delle ricette di goose (FR-060).</summary>
+    public static string ToYaml(Recipe recipe)
+    {
+        ArgumentNullException.ThrowIfNull(recipe);
+        var root = new Dictionary<string, object?> { ["version"] = "1.0.0", ["title"] = recipe.Title, ["description"] = recipe.Description };
+        if (!string.IsNullOrWhiteSpace(recipe.Instructions))
+        {
+            root["instructions"] = recipe.Instructions;
+        }
+
+        if (!string.IsNullOrWhiteSpace(recipe.Prompt))
+        {
+            root["prompt"] = recipe.Prompt;
+        }
+
+        if (recipe.Parameters.Count > 0)
+        {
+            root["parameters"] = recipe.Parameters.Select(parameter =>
+            {
+                var item = new Dictionary<string, object?>
+                {
+                    ["key"] = parameter.Key,
+                    ["input_type"] = parameter.InputType == RecipeInputType.Text ? "string" : parameter.InputType.ToString().ToLowerInvariant(),
+                    ["requirement"] = parameter.Requirement == RecipeRequirement.UserPrompt ? "user_prompt" : parameter.Requirement.ToString().ToLowerInvariant(),
+                    ["description"] = parameter.Description,
+                };
+                if (parameter.Default is not null)
+                {
+                    item["default"] = parameter.Default;
+                }
+
+                if (parameter.Options.Count > 0)
+                {
+                    item["options"] = parameter.Options.ToList();
+                }
+
+                return item;
+            }).ToList();
+        }
+
+        if (!recipe.UseTools)
+        {
+            root["extensions"] = new List<string>();
+        }
+
+        if (recipe.Temperature is { } temperature)
+        {
+            root["settings"] = new Dictionary<string, object?> { ["temperature"] = temperature };
+        }
+
+        return new SerializerBuilder().Build().Serialize(root);
+    }
+
+    [GeneratedRegex(@"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")]
+    private static partial Regex ValidName();
 
     /// <summary>Legge e controlla il testo di una ricetta (FR-062).</summary>
     public static Recipe Parse(string name, string yaml)

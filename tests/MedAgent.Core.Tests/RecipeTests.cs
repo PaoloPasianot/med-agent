@@ -83,6 +83,42 @@ public sealed class RecipeTests
     }
 
     [TestMethod]
+    [Description("FR-230: una ricetta scritta dall'editor si rilegge uguale, anche con più righe, virgolette e filtri; una ricetta sbagliata o un nome non valido non si salvano.")]
+    public async Task Salva_e_rilegge_una_ricetta()
+    {
+        await using var home = new TestHome();
+        var catalog = new RecipeCatalog(home.Paths, new Tools.ProcessDocumentReader(home.Options.Tools, home.Paths));
+        var recipe = new Recipe(
+            "controllo-esami", "Controllo: esami \"di routine\"", "Segnala i valori fuori norma.",
+            "Rispondi in {{ righe }} righe.\nNon inventare: se manca, dillo.",
+            "Referto:\n```\n{{ referto | indent(2) }}\n```\n# non è un commento: è testo",
+            [
+                new RecipeParameter("referto", RecipeInputType.File, RecipeRequirement.Required, "Il referto", null, []),
+                new RecipeParameter("righe", RecipeInputType.Text, RecipeRequirement.Optional, "Quante righe", "5", []),
+            ],
+            UseTools: false, Temperature: 0.2f, []);
+
+        catalog.Save(recipe);
+        var loaded = catalog.Load("controllo-esami");
+
+        Assert.AreEqual(recipe.Title, loaded.Title);
+        Assert.AreEqual(recipe.Instructions, loaded.Instructions);
+        Assert.AreEqual(recipe.Prompt, loaded.Prompt);
+        CollectionAssert.AreEqual(recipe.Parameters.Select(p => (p.Key, p.InputType, p.Requirement, p.Description, p.Default)).ToList(),
+            loaded.Parameters.Select(p => (p.Key, p.InputType, p.Requirement, p.Description, p.Default)).ToList());
+        Assert.IsFalse(loaded.UseTools);
+        Assert.AreEqual(0.2f, loaded.Temperature);
+        Assert.IsEmpty(loaded.Warnings);
+
+        StringAssert.Contains(Assert.ThrowsExactly<RecipeException>(() => catalog.Save(recipe with { Name = "../fuori" })).Message, "solo lettere");
+        StringAssert.Contains(Assert.ThrowsExactly<RecipeException>(() => catalog.Save(recipe with { Name = "rotta", Prompt = "senza variabili", Instructions = null })).Message, "non è usato");
+        CollectionAssert.AreEqual((string[])["controllo-esami"], catalog.ListNames().ToArray(), "la ricetta sbagliata non è stata scritta");
+
+        catalog.Delete("controllo-esami");
+        Assert.IsEmpty(catalog.ListNames());
+    }
+
+    [TestMethod]
     [Description("S5; FR-063, FR-064, FR-065: una ricetta della cartella, con un parametro file letto dal lettore, parte in una conversazione nuova senza strumenti.")]
     public async Task Esegue_una_ricetta_con_un_file()
     {
