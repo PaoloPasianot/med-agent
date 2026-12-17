@@ -93,7 +93,7 @@ try {
     Wait-For 'la finestra' { $app.MainWindowHandle -ne 0 } 60 | Out-Null
 
     # 1. All'avvio: navigazione, chat vuota, avviso del modello spento. I testi vengono dalle risorse.
-    foreach ($name in 'Chat', 'Cronologia', 'Ricette', 'Nuova chat', 'Riassumi', 'Invia', 'Come posso aiutarti?', 'Il modello è spento') {
+    foreach ($name in 'Chat', 'Cronologia', 'Ricette', 'Impostazioni', 'Nuova chat', 'Riassumi', 'Invia', 'Come posso aiutarti?', 'Il modello è spento') {
         Wait-Name $name 60 | Out-Null
     }
     $tree = @(Get-Tree)

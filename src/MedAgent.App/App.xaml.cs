@@ -16,7 +16,13 @@ public partial class App : Application
     private ServiceProvider? _services;
     private Window? _window;
 
-    public App() => InitializeComponent();
+    public App()
+    {
+        // L'interfaccia è in italiano anche su un Windows in un'altra lingua: senza questo i testi
+        // che scrive WinUI (Impostazioni, i pulsanti della finestra) seguirebbero la lingua di Windows.
+        Microsoft.Windows.Globalization.ApplicationLanguages.PrimaryLanguageOverride = "it-IT";
+        InitializeComponent();
+    }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
