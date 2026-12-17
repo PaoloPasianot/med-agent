@@ -16,7 +16,10 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace MedAgent.Core.Agents;
 
 /// <summary>L'agente e il rischio di ciascuno dei suoi strumenti.</summary>
-public sealed record AgentHandle(AIAgent Agent, IReadOnlyDictionary<string, ToolRisk> Risks);
+public sealed record AgentHandle(
+    AIAgent Agent,
+    IReadOnlyDictionary<string, ToolRisk> Risks,
+    IReadOnlyDictionary<string, Func<IDictionary<string, object?>, string>> Describers);
 
 /// <summary>
 /// Costruisce l'agente con Microsoft Agent Framework: <see cref="ChatClientAgent"/> sopra il client
@@ -71,7 +74,9 @@ public sealed class AgentFactory
             .Use(InvokeToolAsync)
             .UseToolApproval(new ToolApprovalAgentOptions { AutoApprovalRules = [_policy.CreateAutoApprovalRule(risks)] })
             .Build();
-        return new AgentHandle(agent, risks);
+        var describers = tools.Select(tool => (tool.Name, Describe: ToolMetadata.GetDescriber(tool))).Where(t => t.Describe is not null)
+            .ToDictionary(t => t.Name, t => t.Describe!, StringComparer.Ordinal);
+        return new AgentHandle(agent, risks, describers);
     }
 
     /// <summary>Passa da qui ogni esecuzione di uno strumento: argomenti non validi tornano al modello

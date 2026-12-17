@@ -1,0 +1,144 @@
+using System.Runtime.InteropServices;
+
+namespace MedAgent.Desktop;
+
+/// <summary>Tastiera e mouse attraverso SendInput, la funzione di Windows per l'ingresso simulato.</summary>
+internal static class NativeInput
+{
+    private const uint InputMouse = 0;
+    private const uint InputKeyboard = 1;
+    private const uint KeyUp = 0x0002;
+    private const uint Unicode = 0x0004;
+    private const uint MouseLeftDown = 0x0002;
+    private const uint MouseLeftUp = 0x0004;
+
+    private static readonly Dictionary<string, ushort> Keys = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["enter"] = 0x0D, ["invio"] = 0x0D, ["tab"] = 0x09, ["esc"] = 0x1B, ["escape"] = 0x1B, ["space"] = 0x20, ["spazio"] = 0x20,
+        ["backspace"] = 0x08, ["delete"] = 0x2E, ["del"] = 0x2E, ["canc"] = 0x2E, ["insert"] = 0x2D, ["ins"] = 0x2D,
+        ["up"] = 0x26, ["down"] = 0x28, ["left"] = 0x25, ["right"] = 0x27, ["su"] = 0x26, ["giu"] = 0x28,
+        ["home"] = 0x24, ["end"] = 0x23, ["fine"] = 0x23, ["pgup"] = 0x21, ["pgdn"] = 0x22, ["pageup"] = 0x21, ["pagedown"] = 0x22,
+        ["ctrl"] = 0x11, ["control"] = 0x11, ["alt"] = 0x12, ["shift"] = 0x10, ["maiusc"] = 0x10,
+    };
+
+    /// <summary>Il codice del tasto, o <c>null</c> se il nome non è tra quelli conosciuti.</summary>
+    public static ushort? VirtualKey(string name)
+    {
+        if (Keys.TryGetValue(name, out var key))
+        {
+            return key;
+        }
+
+        if (name.Length == 1 && char.IsAsciiLetterOrDigit(name[0]))
+        {
+            return char.ToUpperInvariant(name[0]);
+        }
+
+        // f1 … f12
+        return name.Length is 2 or 3 && name[0] is 'f' or 'F' && int.TryParse(name.AsSpan(1), out var n) && n is >= 1 and <= 12
+            ? (ushort)(0x70 + n - 1)
+            : null;
+    }
+
+    /// <summary>Preme insieme i tasti di una combinazione (ctrl+s) e li rilascia in ordine inverso.</summary>
+    public static void PressChord(IReadOnlyList<ushort> keys)
+    {
+        var inputs = new List<Input>();
+        inputs.AddRange(keys.Select(key => Key(key, 0, 0)));
+        inputs.AddRange(keys.Reverse().Select(key => Key(key, 0, KeyUp)));
+        Send(inputs);
+    }
+
+    /// <summary>Batte un testo carattere per carattere, com'è scritto, senza dipendere dalla tastiera.</summary>
+    public static void TypeText(string text)
+    {
+        foreach (var c in text.ReplaceLineEndings("\n"))
+        {
+            if (c == '\n')
+            {
+                PressChord([0x0D]);
+            }
+            else
+            {
+                Send([Key(0, c, Unicode), Key(0, c, Unicode | KeyUp)]);
+            }
+        }
+    }
+
+    public static void Click(int x, int y)
+    {
+        SetCursorPos(x, y);
+        Send([Mouse(MouseLeftDown), Mouse(MouseLeftUp)]);
+    }
+
+    public static void BringToFront(nint window)
+    {
+        if (window != 0)
+        {
+            SetForegroundWindow(window);
+        }
+    }
+
+    private static Input Key(ushort virtualKey, ushort scan, uint flags) =>
+        new() { Type = InputKeyboard, Data = new InputUnion { Keyboard = new KeyboardInput { VirtualKey = virtualKey, Scan = scan, Flags = flags } } };
+
+    private static Input Mouse(uint flags) =>
+        new() { Type = InputMouse, Data = new InputUnion { Mouse = new MouseInput { Flags = flags } } };
+
+    private static void Send(List<Input> inputs)
+    {
+        if (inputs.Count > 0)
+        {
+            _ = SendInput((uint)inputs.Count, [.. inputs], Marshal.SizeOf<Input>());
+        }
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern uint SendInput(uint count, [In] Input[] inputs, int size);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetCursorPos(int x, int y);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetForegroundWindow(nint window);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Input
+    {
+        public uint Type;
+        public InputUnion Data;
+    }
+
+    [StructLayout(LayoutKind.Explicit)]
+    private struct InputUnion
+    {
+        [FieldOffset(0)]
+        public MouseInput Mouse;
+
+        [FieldOffset(0)]
+        public KeyboardInput Keyboard;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MouseInput
+    {
+        public int X;
+        public int Y;
+        public uint Data;
+        public uint Flags;
+        public uint Time;
+        public nint ExtraInfo;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct KeyboardInput
+    {
+        public ushort VirtualKey;
+        public ushort Scan;
+        public uint Flags;
+        public uint Time;
+        public nint ExtraInfo;
+    }
+}

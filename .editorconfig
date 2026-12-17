@@ -65,3 +65,6 @@ dotnet_diagnostic.IDE0005.severity = warning  # using inutili
 
 [tests/**.cs]
 dotnet_diagnostic.CA1707.severity = none      # nomi delle prove con il trattino basso
+
+[src/MedAgent.Desktop/DesktopToolSource.cs]
+dotnet_diagnostic.CA1822.severity = none      # le proprietà realizzano un'interfaccia: non possono essere statiche

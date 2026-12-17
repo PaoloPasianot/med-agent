@@ -33,6 +33,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\MedAgent.Presentation\MedAgent.Presentation.csproj" />
+    <ProjectReference Include="..\..\src\MedAgent.Desktop\MedAgent.Desktop.csproj" />
     <Compile Remove="XamlStubs\**" />
     <Compile Include="$(AppDirectory)/**/*.cs" Exclude="$(AppDirectory)/obj/**;$(AppDirectory)/bin/**" LinkBase="App" />
   </ItemGroup>

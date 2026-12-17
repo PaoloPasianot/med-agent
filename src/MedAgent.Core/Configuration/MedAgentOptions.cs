@@ -89,6 +89,12 @@ public sealed class ToolOptions
     /// <summary>Se falso (predefinito) i comandi ricevono un proxy che non esiste (FR-033).</summary>
     public bool NetworkEnabled { get; set; }
 
+    /// <summary>
+    /// Il controllo del desktop (FR-221): l'agente vede le finestre e può usarle. Vale dove il
+    /// programma lo offre (l'applicazione per Windows); ogni azione chiede conferma.
+    /// </summary>
+    public bool DesktopControl { get; set; } = true;
+
     /// <summary>Il comando che legge un documento; vuoto: <c>strumenti/leggi</c> nella cartella di MedAgent.</summary>
     public string? DocumentReaderCommand { get; set; }
 }

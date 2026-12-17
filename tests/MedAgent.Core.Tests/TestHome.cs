@@ -14,8 +14,11 @@ internal sealed class TestHome : IAsyncDisposable
 {
     private ServiceProvider? _services;
 
-    public TestHome(Action<MedAgentOptions>? configure = null)
+    private readonly Action<IServiceCollection>? _services0;
+
+    public TestHome(Action<MedAgentOptions>? configure = null, Action<IServiceCollection>? services = null)
     {
+        _services0 = services;
         Directory = System.IO.Directory.CreateTempSubdirectory("medagent-prova-").FullName;
         Paths = new AppPaths(Path.Combine(Directory, "casa"));
         Work = System.IO.Directory.CreateDirectory(Path.Combine(Directory, "lavoro")).FullName;
@@ -79,6 +82,7 @@ internal sealed class TestHome : IAsyncDisposable
         // Senza attese tra un tentativo e l'altro: le prove non devono dormire.
         services.AddSingleton<IChatClient>(provider =>
             new LocalChatClient(Options.Model, provider.GetRequiredService<ILogger<LocalChatClient>>()) { RetryDelay = TimeSpan.Zero });
+        _services0?.Invoke(services);
         return services.BuildServiceProvider();
     }
 }

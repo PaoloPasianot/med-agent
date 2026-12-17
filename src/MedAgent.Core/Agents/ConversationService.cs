@@ -433,6 +433,15 @@ public sealed class ConversationService : IConversation
                 summary = File.Exists(path) ? path + " (esiste già: verrà sostituito)" : path;
                 details = Transcript.Argument(call!, "content");
                 break;
+            default:
+                // Uno strumento che sa dire in parole che cosa farà (il controllo del desktop).
+                if (call is not null && _context.Handle.Describers.TryGetValue(name, out var describe))
+                {
+                    details = summary;
+                    summary = describe(call.Arguments ?? new Dictionary<string, object?>());
+                }
+
+                break;
         }
 
         return new ApprovalRequest(

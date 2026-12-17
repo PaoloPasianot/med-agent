@@ -3,6 +3,7 @@ using MedAgent.Core.Configuration;
 using MedAgent.Core.Extensions;
 using MedAgent.Core.Permissions;
 using MedAgent.Core.Tools;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace MedAgent.Core.Tests;
 
@@ -119,6 +120,62 @@ public sealed class ExtensionTests
         await manager.StartAsync();
         Assert.IsEmpty(manager.Tools);
         Assert.IsEmpty(MedAgentConfiguration.Load(paths).Extensions);
+    }
+
+    private sealed class FakeSource(bool enabled) : IToolSource
+    {
+        public string Name => "desktop";
+
+        public bool IsEnabled => enabled;
+
+        public string? Instructions => "Per usare un programma guarda prima la finestra.";
+
+        public string? DisabledNote => "Il controllo del desktop è spento: dillo al medico.";
+
+        public List<string> Done { get; } = [];
+
+        public IReadOnlyList<Microsoft.Extensions.AI.AIFunction> CreateTools() =>
+        [
+            Microsoft.Extensions.AI.AIFunctionFactory.Create(
+                (int id) =>
+                {
+                    Done.Add("clic " + id);
+                    return "Fatto.";
+                },
+                new Microsoft.Extensions.AI.AIFunctionFactoryOptions
+                {
+                    Name = "desktop_act",
+                    Description = "Usa un controllo.",
+                    AdditionalProperties = ToolMetadata.ForRisk(ToolRisk.Unrestricted, arguments => $"Clic su: Pulsante \"Salva\" (controllo {arguments["id"]})"),
+                }),
+        ];
+    }
+
+    [TestMethod]
+    [Description("FR-221, FR-026: gli strumenti di una parte del programma entrano nella conversazione con le loro istruzioni; la conferma dice in parole che cosa verrà fatto; spenti, il modello sa dirlo al medico.")]
+    public async Task Strumenti_aggiunti_dal_programma()
+    {
+        var source = new FakeSource(enabled: true);
+        await using var home = new TestHome(services: services => services.AddSingleton<IToolSource>(source));
+        home.Engine.ReplyToolCall("desktop_act", "{\"id\":12}").ReplyText("Salvato.");
+        var conversation = await home.NewConversationAsync();
+
+        var asked = await conversation.SendAsync("salva").CollectAsync();
+
+        var request = asked.OfType<ApprovalRequested>().Single().Request;
+        Assert.AreEqual("Clic su: Pulsante \"Salva\" (controllo 12)", request.Summary);
+        Assert.IsFalse(request.CanAlwaysAllow);
+        Assert.IsEmpty(source.Done, "senza conferma niente clic");
+        StringAssert.Contains(home.Engine.LastMessages()[0].Content, "## desktop\n\nPer usare un programma guarda prima la finestra.");
+        Assert.AreEqual(5, home.Engine.Requests[^1].GetProperty("tools").GetArrayLength());
+        await conversation.ResolveApprovalAsync(ApprovalDecision.AllowOnce).CollectAsync();
+        CollectionAssert.AreEqual((string[])["clic 12"], source.Done.ToArray());
+
+        await using var off = new TestHome(services: services => services.AddSingleton<IToolSource>(new FakeSource(enabled: false)));
+        off.Engine.ReplyText("Non posso: è spento.");
+        await (await off.NewConversationAsync()).SendAsync("salva").CollectAsync();
+        Assert.AreEqual(4, off.Engine.Requests[^1].GetProperty("tools").GetArrayLength());
+        StringAssert.Contains(off.Engine.LastMessages()[0].Content, "Il controllo del desktop è spento: dillo al medico.");
     }
 
     [TestMethod]

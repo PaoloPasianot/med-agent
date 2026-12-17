@@ -327,9 +327,6 @@
   <data name="AddExtensionButton.Content" xml:space="preserve">
     <value>Aggiungi</value>
   </data>
-  <data name="AddDesktopButton.Content" xml:space="preserve">
-    <value>Aggiungi il controllo del desktop</value>
-  </data>
   <data name="SaveExtensionsButton.Content" xml:space="preserve">
     <value>Salva</value>
   </data>
@@ -380,5 +377,14 @@
   </data>
   <data name="CancelRecipeButton.Content" xml:space="preserve">
     <value>Annulla</value>
+  </data>
+  <data name="DesktopHeader.Text" xml:space="preserve">
+    <value>Controllo del desktop</value>
+  </data>
+  <data name="DesktopControlSwitch.Header" xml:space="preserve">
+    <value>L'agente può vedere e usare gli altri programmi</value>
+  </data>
+  <data name="DesktopNote.Text" xml:space="preserve">
+    <value>L'agente vede le finestre aperte e i loro controlli, e può fare clic, scrivere e premere tasti. Guardare non chiede conferma. Ogni azione chiede conferma e dice su quale controllo di quale finestra; non si può autorizzare una volta per tutte. È lento: il modello ragiona prima di ogni azione. Vale dalla prossima conversazione.</value>
   </data>
 </root>

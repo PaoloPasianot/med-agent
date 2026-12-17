@@ -52,6 +52,7 @@ public sealed class ConversationFactory : IConversationFactory
     private readonly ISessionStore _store;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
+    private readonly IReadOnlyList<IToolSource> _sources;
 
     public ConversationFactory(
         MedAgentOptions options,
@@ -64,8 +65,10 @@ public sealed class ConversationFactory : IConversationFactory
         IChatClient chatClient,
         ISessionStore store,
         TimeProvider? timeProvider = null,
-        ILogger<ConversationFactory>? logger = null)
+        ILogger<ConversationFactory>? logger = null,
+        IEnumerable<IToolSource>? toolSources = null)
     {
+        _sources = [.. toolSources ?? []];
         _options = options;
         _agents = agents;
         _prompts = prompts;
@@ -120,8 +123,19 @@ public sealed class ConversationFactory : IConversationFactory
 
         settings ??= new ConversationSettings(null, true, null);
         var tools = new BuiltInTools(_options.Tools, _reader, () => info.WorkingDirectory);
-        IReadOnlyList<AIFunction> functions = settings.UseTools ? [.. tools.Create(), .. _extensions.Tools] : [];
-        var instructions = _prompts.Build(settings.UseTools ? _extensions.Instructions : null);
+        IReadOnlyList<AIFunction> functions = settings.UseTools
+            ? [.. tools.Create(), .. _extensions.Tools, .. _sources.Where(s => s.IsEnabled).SelectMany(s => s.CreateTools())]
+            : [];
+        var notes = new Dictionary<string, string>(_extensions.Instructions, StringComparer.Ordinal);
+        foreach (var source in _sources)
+        {
+            if ((source.IsEnabled ? source.Instructions : source.DisabledNote) is { Length: > 0 } note)
+            {
+                notes[source.Name] = note;
+            }
+        }
+
+        var instructions = _prompts.Build(settings.UseTools ? notes : null);
         if (!string.IsNullOrWhiteSpace(settings.ExtraInstructions))
         {
             instructions += "\n\n" + settings.ExtraInstructions.Trim();

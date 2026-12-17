@@ -50,6 +50,13 @@ public sealed class SettingsWriter
         });
     }
 
+    /// <summary>Accende o spegne il controllo del desktop; vale dalla prossima conversazione.</summary>
+    public void SetDesktopControl(bool enabled)
+    {
+        _options.Tools.DesktopControl = enabled;
+        Update(root => Section(root, "Tools")["DesktopControl"] = enabled);
+    }
+
     /// <summary>Sostituisce l'elenco delle estensioni (FR-220); vale dalla prossima conversazione.</summary>
     public void SetExtensions(IEnumerable<ExtensionOptions> extensions)
     {

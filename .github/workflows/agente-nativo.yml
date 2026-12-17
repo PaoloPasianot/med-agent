@@ -82,6 +82,19 @@ jobs:
           name: MedAgent-windows-x64
           path: MedAgent/
           if-no-files-found: error
+      # Il controllo del desktop su una finestra vera. Gli errori finiscono nelle annotazioni.
+      - name: Prove del controllo del desktop
+        shell: pwsh
+        run: |
+          dotnet run --project tests/MedAgent.Desktop.Tests 2>&1 | Tee-Object -FilePath desktop.log
+          $code = $LASTEXITCODE
+          $lines = Get-Content desktop.log
+          if ($code -ne 0) {
+            $why = ($lines | Where-Object { $_ -match 'failed|Assert|rror|xception|expected|actual|Inconclusive|non ' } | Select-Object -First 30) -join ' ~ '
+            Write-Host "::error title=Prove del desktop::$($why.Substring(0, [Math]::Min(1900, $why.Length)))"
+            exit 1
+          }
+          Write-Host "::notice title=Prove del desktop::$(($lines | Where-Object { $_ -match 'total:|succeeded:|skipped:|failed:|Inconclusive|primo piano' }) -join ' ')"
       - name: Compila le prove
         run: dotnet build MedAgent.Portabile.slnf
       - name: Prove

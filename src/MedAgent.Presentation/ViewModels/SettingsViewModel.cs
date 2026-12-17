@@ -128,6 +128,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _writer = writer;
         _permissions = permissions;
         AskAlways = options.Agent.PermissionMode == PermissionMode.AskAlways;
+        DesktopControl = options.Tools.DesktopControl;
         ModelId = options.Model.ModelId;
         ModelEndpoint = options.Model.Endpoint.ToString();
         ContextTokens = options.Model.ContextTokens;
@@ -156,6 +157,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Vero: chiedi sempre. Falso: chiedi per le modifiche (FR-020).</summary>
     [ObservableProperty]
     public partial bool AskAlways { get; set; }
+
+    /// <summary>L'agente può vedere e usare le finestre degli altri programmi (FR-221).</summary>
+    [ObservableProperty]
+    public partial bool DesktopControl { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNoRules))]
@@ -251,6 +256,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             _permissions.Forget(rule.ToolName);
             RefreshRules();
+        }
+    }
+
+    partial void OnDesktopControlChanged(bool value)
+    {
+        if (_options.Tools.DesktopControl != value)
+        {
+            _writer.SetDesktopControl(value);
         }
     }
 

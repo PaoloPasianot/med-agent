@@ -44,6 +44,8 @@ public partial class App : Application
         var services = new ServiceCollection();
         services.AddMedAgent(paths, options);
         services.AddSingleton<IDialogService>(dialogs);
+        // Il controllo del desktop: gli strumenti con cui l'agente vede e usa gli altri programmi.
+        services.AddSingleton<MedAgent.Core.Tools.IToolSource>(new MedAgent.Desktop.DesktopToolSource(options.Tools));
         services.AddSingleton<IClipboardService, ClipboardService>();
         services.AddSingleton(provider => new ChatViewModel(
             provider.GetRequiredService<IConversationFactory>(), workingDirectory: null, dialogs, provider.GetRequiredService<IClipboardService>()));
