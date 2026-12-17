@@ -376,6 +376,11 @@ di un thread in meno, a blocchi di 16 token alternati due volte (8, 7, 8, 7); pa
 è più veloce del 2%, e non scende sotto i tre quarti dei core. Ogni confronto finisce nel log (`writing:`),
 la scelta pure (`writing with N threads`); `GEMMA4_DECODE_THREADS` la fissa a mano.
 
+Sul Ryzen ha confrontato 8 thread (167 ms a token) con 7 (161 ms), poi 7 (155 ms) con 6 (155 ms), e ha tenuto
+7: circa 6,4 token/s a regime contro 6,0. A quel punto le moltiplicazioni leggono i pesi a circa 31 GB/s,
+vicino a quello che dà la RAM DDR4 di un Ryzen con un solo chiplet: per scrivere più in fretta servono pesi
+più leggeri, non altri thread.
+
 Due versioni precedenti hanno sbagliato sullo stesso Ryzen, e spiegano queste regole. La prima misurava 8
 token di una squadra e poi 8 dell'altra: il PC era occupato subito dopo l'installazione (una richiesta a
 1,5 token/s, la stessa poco dopo a 5,9) e ha tenuto 8 thread. La seconda alternava le squadre token per
