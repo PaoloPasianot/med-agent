@@ -371,9 +371,13 @@ dopo `medagent ferma` lo rilegge da disco in 0,06 s e legge 11 token in 0,2 s.
 tutti gli 8 core (7,18 contro 6,21 token/s): scrivere un token è un passaggio sui pesi, limitato dalla
 memoria, dove gli ultimi core costano più di quanto rendono, mentre la lettura del prompt vuole tutti i
 core. Nessun risultato dipende dal numero di thread (logit identici al bit con 2 e 4 thread), quindi il
-motore usa una squadra sua per la scrittura: in modalità server parte da tutti i core, ne toglie uno alla
-volta misurando 8 token per volta e tiene il più veloce; lo scrive nel log (`writing with N threads`).
-`GEMMA4_DECODE_THREADS` la fissa a mano.
+motore usa una squadra sua per la scrittura: in modalità server confronta la squadra migliore finora con
+una di un thread in meno, alternandole token per token (8 token ciascuna), tiene la più veloce e prosegue
+finché una non è più lenta del 3%; lo scrive nel log (`writing with N threads`). `GEMMA4_DECODE_THREADS` la
+fissa a mano. La prima versione misurava 8 token di una squadra e poi 8 dell'altra: sul Ryzen, subito dopo
+l'installazione, il PC era occupato (una richiesta andava a 1,5 token/s e la stessa, poco dopo, a 5,9) e il
+confronto ha tenuto 8 thread. Alternando, un disturbo pesa allo stesso modo su entrambe. Su Windows il
+motore chiede anche al sistema di non rallentarlo come processo in background (EcoQoS di Windows 11).
 
 **Non ancora fatto (in ordine di priorità):**
 
