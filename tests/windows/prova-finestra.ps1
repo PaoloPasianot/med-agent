@@ -25,19 +25,25 @@ function Annotate([string]$kind, [string]$title, [string]$text) {
 }
 
 function Get-Tree {
-    $root = $Automation::FromHandle($script:app.MainWindowHandle)
-    $all = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
-    foreach ($element in $all) {
+    # Mentre la finestra si compone la lettura dell'albero può fallire: si riprova.
+    for ($attempt = 0; $attempt -lt 6; $attempt++) {
         try {
-            [pscustomobject]@{
-                Element   = $element
-                Type      = $element.Current.ControlType.ProgrammaticName -replace 'ControlType\.', ''
-                Name      = $element.Current.Name
-                Id        = $element.Current.AutomationId
-                Framework = $element.Current.FrameworkId
-                Enabled   = $element.Current.IsEnabled
+            $root = $Automation::FromHandle($script:app.MainWindowHandle)
+            $all = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+            $items = foreach ($element in $all) {
+                try {
+                    [pscustomobject]@{
+                        Element   = $element
+                        Type      = $element.Current.ControlType.ProgrammaticName -replace 'ControlType\.', ''
+                        Name      = $element.Current.Name
+                        Id        = $element.Current.AutomationId
+                        Framework = $element.Current.FrameworkId
+                        Enabled   = $element.Current.IsEnabled
+                    }
+                } catch { }   # un elemento sparito mentre lo si leggeva
             }
-        } catch { }   # un elemento sparito mentre lo si leggeva
+            return $items
+        } catch { Start-Sleep -Milliseconds 400 }
     }
 }
 
