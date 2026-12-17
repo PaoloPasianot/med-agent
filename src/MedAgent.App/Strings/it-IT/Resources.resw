@@ -294,4 +294,43 @@
   <data name="StopModelButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>Ferma il modello e libera la memoria del PC</value>
   </data>
+  <data name="ExtensionsHeader.Text" xml:space="preserve">
+    <value>Estensioni</value>
+  </data>
+  <data name="ExtensionsNote.Text" xml:space="preserve">
+    <value>Un'estensione è un programma già installato su questo PC che dà all'agente altri strumenti. Parte con la telemetria spenta e senza rete. Leggere non chiede conferma; ogni altra azione sì.</value>
+  </data>
+  <data name="ExtensionNameBox.Header" xml:space="preserve">
+    <value>Nome</value>
+  </data>
+  <data name="ExtensionCommandBox.Header" xml:space="preserve">
+    <value>Comando</value>
+  </data>
+  <data name="ExtensionArgumentsBox.Header" xml:space="preserve">
+    <value>Argomenti, uno per riga</value>
+  </data>
+  <data name="ExtensionEnvironmentBox.Header" xml:space="preserve">
+    <value>Variabili, una per riga: NOME=valore</value>
+  </data>
+  <data name="ExtensionEnabledSwitch.Header" xml:space="preserve">
+    <value>Accesa</value>
+  </data>
+  <data name="ExtensionAlwaysAskSwitch.Header" xml:space="preserve">
+    <value>Chiedi conferma a ogni azione, senza "Consenti sempre"</value>
+  </data>
+  <data name="RemoveExtensionButton.Content" xml:space="preserve">
+    <value>Togli</value>
+  </data>
+  <data name="ExtensionsMessageBar.Title" xml:space="preserve">
+    <value>Estensioni</value>
+  </data>
+  <data name="AddExtensionButton.Content" xml:space="preserve">
+    <value>Aggiungi</value>
+  </data>
+  <data name="AddDesktopButton.Content" xml:space="preserve">
+    <value>Aggiungi il controllo del desktop</value>
+  </data>
+  <data name="SaveExtensionsButton.Content" xml:space="preserve">
+    <value>Salva</value>
+  </data>
 </root>

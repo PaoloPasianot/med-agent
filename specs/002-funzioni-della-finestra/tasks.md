@@ -32,9 +32,20 @@
 
 ## Blocco C. Estensioni, desktop, skill
 
-- [ ] **T37** Gestione delle estensioni. FR-220.
-- [ ] **T38** Pilotare il desktop. FR-221.
-- [ ] **T39** Skill e cose da fare. FR-222, FR-223.
+- [~] **T37** Gestione delle estensioni. FR-220, e FR-073 della funzione 001.
+  `Core/Extensions/ExtensionManager.cs` (riavvio, stato), `Core/Configuration/SettingsWriter.cs`,
+  `Presentation/ViewModels/SettingsViewModel.cs`.
+  C: `Salva_e_riavvia_le_estensioni`, `Un_estensione_che_non_parte_e_segnalata`,
+  `Collega_un_server_MCP_locale`. P: `Estensioni_dalle_impostazioni`.
+  Ogni estensione parte con la telemetria spenta e, a rete spenta, con il proxy che non esiste.
+  *Una conversazione già aperta tiene le estensioni di prima finché non se ne apre un'altra.*
+- [~] **T38** Pilotare il desktop. FR-221.
+  Collegato come estensione: `ExtensionOptions.DesktopControl()` avvia Windows-MCP con la
+  telemetria spenta, e ogni sua azione chiede conferma senza "Consenti sempre".
+  ***Non provato**: Windows-MCP non si installa qui e nessuna prova lo ha fatto girare. Vuole
+  Python 3.14 e va installato a parte (docs/agente-nativo.md). I tempi attesi sono quelli di
+  `docs/flusso-medico.md` §3: uno o due minuti per clic.*
+- [ ] **T39** Skill e cose da fare. FR-222, FR-223. *Non cominciato.*
 
 ## Blocco D. Le ricette
 

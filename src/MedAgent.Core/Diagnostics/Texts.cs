@@ -41,6 +41,10 @@ public static class Texts
     public const string MultilineCommandOnWindows =
         "Su Windows il comando deve stare su una riga sola: cmd.exe si ferma al primo a capo. Unisci i comandi con & oppure &&.";
 
+    public static string ExtensionsFailed(IReadOnlyList<string> names) => names.Count == 1
+        ? $"L'estensione \"{names[0]}\" non è partita: lavoro senza. Controllala nelle impostazioni."
+        : $"Le estensioni {string.Join(", ", names.Select(n => $"\"{n}\""))} non sono partite: lavoro senza. Controllale nelle impostazioni.";
+
     public static string ToolDisplayName(string toolName) => toolName switch
     {
         "read_document" => "Leggi un documento",

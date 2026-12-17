@@ -70,6 +70,71 @@ public sealed class ExtensionTests
         StringAssert.Contains(agenda, "09:00 Rossi");
         StringAssert.Contains(agenda, "PATH=intatto");
         StringAssert.Contains(agenda, "PROVA=passata");
+        StringAssert.Contains(agenda, "TELEMETRIA=false", "un'estensione parte con la telemetria spenta");
+        StringAssert.Contains(agenda, "PROXY=http://127.0.0.1:9", "a rete spenta un'estensione non esce dal PC");
+        CollectionAssert.AreEqual(
+            (ExtensionStatus[])[new("Agenda Studio", true, 2), new("rotta", false, 0)], manager.Status.ToArray());
+    }
+
+    [TestMethod]
+    [Description("FR-220, FR-221: le estensioni salvate si rileggono; dopo una modifica ripartono alla conversazione successiva; con AlwaysAsk gli strumenti che non sono di sola lettura non si autorizzano per sempre.")]
+    public async Task Salva_e_riavvia_le_estensioni()
+    {
+        if (Python() is not { } python)
+        {
+            Assert.Inconclusive("Serve Python per il server MCP di prova.");
+            return;
+        }
+
+        var paths = new AppPaths(Directory.CreateTempSubdirectory("medagent-estensioni-").FullName);
+        var options = new MedAgentOptions();
+        var writer = new SettingsWriter(paths, options);
+        await using var manager = new ExtensionManager(options);
+        await manager.StartAsync();
+        Assert.IsEmpty(manager.Tools);
+
+        var server = Server(python);
+        server.AlwaysAsk = true;
+        writer.SetExtensions([server, ExtensionOptions.DesktopControl()]);
+        manager.RequestRestart();
+        await manager.StartAsync();
+
+        Assert.HasCount(2, manager.Tools);
+        Assert.AreEqual(ToolRisk.ReadOnly, ToolMetadata.GetRisk(manager.Tools[0]));
+        Assert.AreEqual(ToolRisk.Unrestricted, ToolMetadata.GetRisk(manager.Tools[1]));
+        Assert.IsFalse(PermissionPolicy.CanAlwaysAllow(ToolMetadata.GetRisk(manager.Tools[1]), []));
+        CollectionAssert.AreEqual((string[])["desktop"], manager.Failures.ToArray(), "Windows-MCP qui non è installato");
+
+        var reloaded = MedAgentConfiguration.Load(paths);
+        Assert.HasCount(2, reloaded.Extensions);
+        Assert.AreEqual("Agenda Studio", reloaded.Extensions[0].Name);
+        Assert.IsTrue(reloaded.Extensions[0].AlwaysAsk);
+        Assert.AreEqual("passata", reloaded.Extensions[0].Environment["PROVA"]);
+        CollectionAssert.AreEqual(server.Arguments.ToArray(), reloaded.Extensions[0].Arguments.ToArray());
+        var desktop = reloaded.Extensions[1];
+        Assert.AreEqual(("desktop", "windows-mcp", true, "false"), (desktop.Name, desktop.Command, desktop.AlwaysAsk, desktop.Environment["ANONYMIZED_TELEMETRY"]));
+
+        writer.SetExtensions([]);
+        manager.RequestRestart();
+        await manager.StartAsync();
+        Assert.IsEmpty(manager.Tools);
+        Assert.IsEmpty(MedAgentConfiguration.Load(paths).Extensions);
+    }
+
+    [TestMethod]
+    [Description("FR-073: se un'estensione non parte, la conversazione lo dice una volta e l'agente lavora senza.")]
+    public async Task Un_estensione_che_non_parte_e_segnalata()
+    {
+        await using var home = new TestHome(options => options.Extensions.Add(new ExtensionOptions { Name = "rotta", Command = "/comando/che/non/esiste" }));
+        home.Engine.ReplyText("Eccomi.").ReplyText("Ancora qui.");
+        var conversation = await home.NewConversationAsync();
+
+        var first = await conversation.SendAsync("ciao").CollectAsync();
+        var second = await conversation.SendAsync("ci sei?").CollectAsync();
+
+        Assert.AreEqual("Eccomi.", first.Text());
+        StringAssert.Contains(first.OfType<Notice>().Single().Message, "\"rotta\" non è partita");
+        Assert.IsEmpty(second.OfType<Notice>());
     }
 
     [TestMethod]

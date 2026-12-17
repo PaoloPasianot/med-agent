@@ -62,7 +62,8 @@ internal sealed record ConversationContext(
     IChatClient ChatClient,
     ISessionStore? Store,
     TimeProvider Time,
-    ILogger Logger);
+    ILogger Logger,
+    IReadOnlyList<string> ExtensionFailures);
 
 /// <inheritdoc cref="IConversation"/>
 public sealed class ConversationService : IConversation
@@ -77,6 +78,7 @@ public sealed class ConversationService : IConversation
     private SessionInfo _info;
     private ToolApprovalRequestContent? _pending;
     private bool _compactionNoticed;
+    private bool _failuresNoticed;
 
     internal ConversationService(ConversationContext context)
     {
@@ -204,6 +206,13 @@ public sealed class ConversationService : IConversation
     {
         _pending = null;
         PendingApproval = null;
+
+        // Un'estensione che non è partita: l'agente lavora senza, e il medico lo sa (FR-073).
+        if (!_failuresNoticed && _context.ExtensionFailures.Count > 0)
+        {
+            _failuresNoticed = true;
+            yield return new Notice(NoticeKind.Warning, Texts.ExtensionsFailed(_context.ExtensionFailures));
+        }
 
         // Vicino alla soglia la prossima richiesta sarà compattata: il medico lo deve sapere (FR-041).
         if (!_compactionNoticed && Usage.Fraction >= _context.Options.Agent.CompactionThreshold)

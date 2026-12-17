@@ -24,6 +24,9 @@ public sealed partial class SettingsView : UserControl
     /// <summary>Lo stato del modello e i comandi per avviarlo e fermarlo (FR-210).</summary>
     public MainViewModel Main { get; set; } = null!;
 
+    private void OnRemoveExtensionClick(object sender, RoutedEventArgs e) =>
+        ViewModel.RemoveExtensionCommand.Execute((sender as FrameworkElement)?.DataContext as ExtensionItemViewModel);
+
     private void OnForgetClick(object sender, RoutedEventArgs e) =>
         ViewModel.ForgetCommand.Execute((sender as FrameworkElement)?.DataContext as PermissionRuleViewModel);
 }

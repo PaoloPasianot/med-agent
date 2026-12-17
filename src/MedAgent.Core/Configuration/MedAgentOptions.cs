@@ -112,4 +112,25 @@ public sealed class ExtensionOptions
 #pragma warning restore CA2227
 
     public int TimeoutSeconds { get; set; } = 300;
+
+    /// <summary>
+    /// Vero: ogni strumento che non è di sola lettura chiede conferma ogni volta, senza "Consenti
+    /// sempre" (FR-221). È così per chi pilota il desktop.
+    /// </summary>
+    public bool AlwaysAsk { get; set; }
+
+    /// <summary>
+    /// L'estensione che pilota il desktop: Windows-MCP, che va già installato sul PC. Per impostazione
+    /// sua manda telemetria a un servizio esterno: qui è spenta, e ogni azione chiede conferma.
+    /// </summary>
+    public static ExtensionOptions DesktopControl() => new()
+    {
+        Name = DesktopControlName,
+        Command = "windows-mcp",
+        Environment = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["ANONYMIZED_TELEMETRY"] = "false" },
+        TimeoutSeconds = 120,
+        AlwaysAsk = true,
+    };
+
+    public const string DesktopControlName = "desktop";
 }

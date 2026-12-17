@@ -13,6 +13,9 @@ using ModelContextProtocol.Protocol;
 
 namespace MedAgent.Core.Extensions;
 
+/// <summary>Com'è andato l'avvio di un'estensione.</summary>
+public sealed record ExtensionStatus(string Name, bool Started, int ToolCount);
+
 /// <summary>
 /// Le estensioni: server MCP avviati come processi locali (FR-070 … FR-073). Si avviano una volta,
 /// alla prima conversazione; se una non parte l'agente lavora senza.
@@ -37,8 +40,10 @@ public sealed partial class ExtensionManager : IAsyncDisposable
     private readonly List<AIFunction> _tools = [];
     private readonly Dictionary<string, string> _instructions = new(StringComparer.Ordinal);
     private readonly List<string> _failures = [];
+    private readonly List<ExtensionStatus> _status = [];
     private readonly SemaphoreSlim _gate = new(1, 1);
     private bool _started;
+    private bool _restartRequested;
 
     public ExtensionManager(MedAgentOptions options, ILoggerFactory? loggerFactory = null)
     {
@@ -57,6 +62,12 @@ public sealed partial class ExtensionManager : IAsyncDisposable
     /// <summary>Le estensioni che non sono partite (FR-073).</summary>
     public IReadOnlyList<string> Failures => _failures;
 
+    /// <summary>Com'è andato l'avvio di ogni estensione accesa (FR-220).</summary>
+    public IReadOnlyList<ExtensionStatus> Status => _status;
+
+    /// <summary>Le estensioni sono cambiate: alla prossima conversazione si fermano e ripartono (FR-220).</summary>
+    public void RequestRestart() => _restartRequested = true;
+
     /// <summary>Il nome pubblico di uno strumento: prefisso dell'estensione e soli caratteri validi (FR-071).</summary>
     public static string ToolName(string extension, string tool)
     {
@@ -69,6 +80,12 @@ public sealed partial class ExtensionManager : IAsyncDisposable
         await _gate.WaitAsync(cancellationToken);
         try
         {
+            if (_restartRequested)
+            {
+                _restartRequested = false;
+                await StopAllAsync();
+            }
+
             if (_started)
             {
                 return;
@@ -79,11 +96,13 @@ public sealed partial class ExtensionManager : IAsyncDisposable
             {
                 try
                 {
-                    await StartOneAsync(extension, cancellationToken);
+                    var count = await StartOneAsync(extension, cancellationToken);
+                    _status.Add(new ExtensionStatus(extension.Name, true, count));
                 }
                 catch (Exception e) when (e is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
                 {
                     _failures.Add(extension.Name);
+                    _status.Add(new ExtensionStatus(extension.Name, false, 0));
                     Log.ExtensionFailed(_logger, extension.Name, e.GetType().Name);
                 }
             }
@@ -96,13 +115,23 @@ public sealed partial class ExtensionManager : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        await StopAllAsync();
+        _gate.Dispose();
+    }
+
+    private async Task StopAllAsync()
+    {
         foreach (var client in _clients)
         {
             await client.DisposeAsync();
         }
 
         _clients.Clear();
-        _gate.Dispose();
+        _tools.Clear();
+        _instructions.Clear();
+        _failures.Clear();
+        _status.Clear();
+        _started = false;
     }
 
     private static string Key(string extension) => InvalidNameCharacters().Replace(extension.Trim().ToLowerInvariant(), "_");
@@ -110,9 +139,26 @@ public sealed partial class ExtensionManager : IAsyncDisposable
     [GeneratedRegex("[^A-Za-z0-9_-]")]
     private static partial Regex InvalidNameCharacters();
 
-    private async Task StartOneAsync(ExtensionOptions extension, CancellationToken cancellationToken)
+    private async Task<int> StartOneAsync(ExtensionOptions extension, CancellationToken cancellationToken)
     {
-        var environment = new Dictionary<string, string?>(StringComparer.Ordinal);
+        // Prima di tutto: niente telemetria e, a rete spenta, un proxy che non esiste, come per i
+        // comandi (FR-033). Un'estensione è un programma di altri: Windows-MCP, per esempio, per
+        // impostazione sua manda dati a un servizio esterno.
+        var environment = new Dictionary<string, string?>(StringComparer.Ordinal)
+        {
+            ["ANONYMIZED_TELEMETRY"] = "false",
+            ["DO_NOT_TRACK"] = "1",
+        };
+        if (!_toolOptions.NetworkEnabled)
+        {
+            foreach (var proxy in (ReadOnlySpan<string>)["HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "https_proxy", "http_proxy", "all_proxy"])
+            {
+                environment[proxy] = "http://127.0.0.1:9";
+            }
+
+            environment["NO_PROXY"] = "127.0.0.1,localhost";
+        }
+
         foreach (var (name, value) in extension.Environment)
         {
             if (BlockedVariables.Contains(name))
@@ -152,7 +198,9 @@ public sealed partial class ExtensionManager : IAsyncDisposable
             }
 
             // Senza dichiarazione di sola lettura uno strumento è una modifica (FR-021).
-            var risk = tool.ProtocolTool.Annotations?.ReadOnlyHint == true ? ToolRisk.ReadOnly : ToolRisk.Write;
+            var risk = tool.ProtocolTool.Annotations?.ReadOnlyHint == true ? ToolRisk.ReadOnly
+                : extension.AlwaysAsk ? ToolRisk.Unrestricted
+                : ToolRisk.Write;
             var description = ToolOutput.RemoveInvisibleTags(tool.Description ?? "");
             _tools.Add(new ExtensionTool(tool.WithName(ToolName(extension.Name, tool.Name)).WithDescription(description), risk, timeout, _toolOptions.MaxOutputChars));
             count++;
@@ -164,6 +212,7 @@ public sealed partial class ExtensionManager : IAsyncDisposable
         }
 
         Log.ExtensionStarted(_logger, extension.Name, count);
+        return count;
     }
 
     /// <summary>Uno strumento di un'estensione: con il suo rischio, un tempo massimo e il limite sull'output.</summary>

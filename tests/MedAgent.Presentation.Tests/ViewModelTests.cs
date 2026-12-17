@@ -76,7 +76,7 @@ public sealed class ViewModelTests
             Chat = new ChatViewModel(Get<IConversationFactory>(), Work, Dialogs, Clipboard);
             History = new HistoryViewModel(Get<ISessionStore>(), Dialogs, Get<IConversationFactory>());
             Recipes = new RecipesViewModel(Get<RecipeCatalog>(), Dialogs);
-            Settings = new SettingsViewModel(Options, Get<SettingsWriter>(), Get<PermissionStore>(), Paths);
+            Settings = new SettingsViewModel(Options, Get<SettingsWriter>(), Get<PermissionStore>(), Paths, Get<MedAgent.Core.Extensions.ExtensionManager>());
             Main = new MainViewModel(Get<IModelHost>(), Chat, History, Recipes, Settings);
         }
 
@@ -451,6 +451,50 @@ public sealed class ViewModelTests
         var saved = await File.ReadAllTextAsync(target);
         StringAssert.Contains(saved, "# Esami di Bianchi");
         StringAssert.Contains(saved, "La creatinina è 2,31 mg/dL.");
+    }
+
+    [TestMethod]
+    [Description("FR-220, FR-221: dalle impostazioni si aggiunge, corregge e toglie un'estensione; quella del desktop nasce con la telemetria spenta e la conferma a ogni azione; un nome mancante o ripetuto è spiegato.")]
+    public async Task Estensioni_dalle_impostazioni()
+    {
+        await using var f = new Fixture();
+        Assert.IsEmpty(f.Settings.Extensions);
+
+        f.Settings.AddDesktopControlCommand.Execute(null);
+        f.Settings.AddDesktopControlCommand.Execute(null);
+        var desktop = f.Settings.Extensions.Single();
+        Assert.AreEqual(("desktop", "windows-mcp", true, "ANONYMIZED_TELEMETRY=false"), (desktop.Name, desktop.Command, desktop.AlwaysAsk, desktop.EnvironmentText));
+
+        f.Settings.AddExtensionCommand.Execute(null);
+        var added = f.Settings.Extensions[1];
+        added.Name = "Desktop";
+        f.Settings.SaveExtensionsCommand.Execute(null);
+        StringAssert.Contains(f.Settings.ExtensionsMessage, "nome e un comando");
+        added.Command = "python";
+        f.Settings.SaveExtensionsCommand.Execute(null);
+        StringAssert.Contains(f.Settings.ExtensionsMessage, "stesso nome");
+        Assert.IsEmpty(MedAgentConfiguration.Load(f.Paths).Extensions, "finché c'è un errore non si salva niente");
+
+        added.Name = "agenda";
+        added.ArgumentsText = "server.py\n--porta\n 8123 ";
+        added.EnvironmentText = "CARTELLA=C:\\Agenda\nriga senza uguale";
+        added.IsEnabled = false;
+        f.Settings.SaveExtensionsCommand.Execute(null);
+
+        StringAssert.StartsWith(f.Settings.ExtensionsMessage, "Salvate.");
+        var saved = MedAgentConfiguration.Load(f.Paths).Extensions;
+        Assert.HasCount(2, saved);
+        CollectionAssert.AreEqual((string[])["server.py", "--porta", "8123"], saved[1].Arguments.ToArray());
+        Assert.AreEqual("C:\\Agenda", saved[1].Environment["CARTELLA"]);
+        Assert.HasCount(1, saved[1].Environment);
+        Assert.IsFalse(saved[1].Enabled);
+        Assert.IsTrue(saved[0].AlwaysAsk);
+
+        f.Settings.RemoveExtensionCommand.Execute(f.Settings.Extensions[0]);
+        f.Settings.SaveExtensionsCommand.Execute(null);
+        f.Main.CurrentPage = AppPage.Settings;
+        Assert.AreEqual("agenda", f.Settings.Extensions.Single().Name);
+        Assert.AreEqual("Spenta", f.Settings.Extensions[0].Status);
     }
 
     private sealed class FakeModelHost : IModelHost

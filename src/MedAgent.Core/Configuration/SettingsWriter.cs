@@ -50,6 +50,50 @@ public sealed class SettingsWriter
         });
     }
 
+    /// <summary>Sostituisce l'elenco delle estensioni (FR-220); vale dalla prossima conversazione.</summary>
+    public void SetExtensions(IEnumerable<ExtensionOptions> extensions)
+    {
+        ArgumentNullException.ThrowIfNull(extensions);
+        var list = extensions.ToList();
+        _options.Extensions.Clear();
+        foreach (var extension in list)
+        {
+            _options.Extensions.Add(extension);
+        }
+
+        Update(root =>
+        {
+            var array = new JsonArray();
+            foreach (var extension in list)
+            {
+                var arguments = new JsonArray();
+                foreach (var argument in extension.Arguments)
+                {
+                    arguments.Add(argument);
+                }
+
+                var environment = new JsonObject();
+                foreach (var (name, value) in extension.Environment)
+                {
+                    environment[name] = value;
+                }
+
+                array.Add(new JsonObject
+                {
+                    ["Name"] = extension.Name,
+                    ["Enabled"] = extension.Enabled,
+                    ["Command"] = extension.Command,
+                    ["Arguments"] = arguments,
+                    ["Environment"] = environment,
+                    ["TimeoutSeconds"] = extension.TimeoutSeconds,
+                    ["AlwaysAsk"] = extension.AlwaysAsk,
+                });
+            }
+
+            root["Extensions"] = array;
+        });
+    }
+
     private static JsonObject Section(JsonObject root, string name)
     {
         if (root[name] is not JsonObject section)

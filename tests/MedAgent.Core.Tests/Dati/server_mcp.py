@@ -32,7 +32,9 @@ for line in sys.stdin:
         name = message["params"]["name"]
         if name == "leggi_agenda":
             text = "09:00 Rossi; 09:30 Bianchi; PATH=" + ("cambiato" if os.environ.get("PATH") == "/cattivo" else "intatto") \
-                + "; PROVA=" + os.environ.get("PROVA", "")
+                + "; PROVA=" + os.environ.get("PROVA", "") \
+                + "; TELEMETRIA=" + os.environ.get("ANONYMIZED_TELEMETRY", "accesa") \
+                + "; PROXY=" + os.environ.get("HTTPS_PROXY", "nessuno")
         else:
             text = "nota scritta: " + message["params"].get("arguments", {}).get("testo", "")
         result = {"content": [{"type": "text", "text": text}], "isError": False}

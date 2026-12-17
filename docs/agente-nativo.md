@@ -2,8 +2,9 @@
 
 *17 dicembre 2026. Stato: scritto e provato in automatico su Linux e su Windows. Aperta una prima
 volta su un PC Windows vero: la finestra si apre e MedGemma risponde. **Restano da provare con il
-modello la lettura di un documento, le conferme e i tempi, e alla finestra mancano ancora molte
-funzioni.** Il pacchetto in `pacchetto/` usa ancora goose.*
+modello la lettura di un documento, le conferme e i tempi.** Le funzioni chieste dopo quella prova
+sono nella [funzione 002](../specs/002-funzioni-della-finestra/spec.md): fatte le basi della chat,
+il controllo del modello e le estensioni; da fare skill, editor delle ricette, schede e scrittura guidata. Il pacchetto in `pacchetto/` usa ancora goose.*
 
 L'agente che parla con il modello locale è stato riscritto con lo stack Microsoft: C# e .NET 10,
 Microsoft Agent Framework, WinUI 3. Fa quello che il pacchetto chiedeva a goose (chat, una domanda,
@@ -58,6 +59,29 @@ Che cosa aspettarsi:
 mai stata provata**: è proprio la prova che manca.
 
 Chi ha l'SDK di .NET 10 può anche compilarla da sé, vedi sotto.
+
+## Pilotare il desktop
+
+L'agente può vedere le finestre aperte e fare clic, scrivere e premere tasti attraverso
+un'estensione: [Windows-MCP](https://github.com/CursorTouch/Windows-MCP), che usa l'accessibilità
+di Windows. **Non è ancora stato provato**: qui Windows-MCP non si può installare.
+
+1. Windows-MCP va installato a parte, una volta, con la rete: vuole Python 3.14. Con
+   [uv](https://docs.astral.sh/uv/): `uv tool install windows-mcp --python 3.14`, poi
+   `uv tool update-shell` e si riapre MedAgent.
+2. In MedAgent: *Impostazioni*, *Estensioni*, **Aggiungi il controllo del desktop**, *Salva*.
+3. Dalla conversazione successiva l'agente ha gli strumenti del desktop. Nelle impostazioni,
+   accanto al nome, c'è scritto se l'estensione è partita e con quanti strumenti.
+
+Tre cose da sapere:
+
+- **Windows-MCP per conto suo manda telemetria a un servizio esterno.** MedAgent lo avvia con la
+  telemetria spenta e, come ogni estensione, senza accesso alla rete.
+- **Ogni azione chiede conferma**, e non si può autorizzare una volta per tutte. Guardare lo stato
+  di una finestra non chiede conferma.
+- **È lento.** Il modello locale ragiona prima di ogni azione: `docs/flusso-medico.md` §3 stima
+  uno o due minuti per clic. Va bene per provare; per ricopiare dati in Millewin la strada resta
+  la scheda con la scrittura guidata.
 
 ## L'aspetto: il design system di Microsoft
 

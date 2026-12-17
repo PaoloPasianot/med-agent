@@ -72,6 +72,60 @@
                 </StackPanel>
             </Border>
 
+            <!-- Estensioni -->
+            <TextBlock x:Uid="ExtensionsHeader" Margin="0,12,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <Border Style="{StaticResource CardBorderStyle}">
+                <StackPanel Spacing="8">
+                    <TextBlock
+                        x:Uid="ExtensionsNote"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        TextWrapping="Wrap" />
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.Extensions}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ExtensionItemViewModel">
+                                <Expander
+                                    Margin="0,0,0,8"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Stretch">
+                                    <Expander.Header>
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Name, Mode=OneWay}" />
+                                            <TextBlock Foreground="{ThemeResource TextFillColorSecondaryBrush}" Text="{x:Bind Status, Mode=OneWay}" />
+                                        </StackPanel>
+                                    </Expander.Header>
+                                    <StackPanel Spacing="8">
+                                        <TextBox x:Uid="ExtensionNameBox" Text="{x:Bind Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBox x:Uid="ExtensionCommandBox" Text="{x:Bind Command, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBox
+                                            x:Uid="ExtensionArgumentsBox"
+                                            AcceptsReturn="True"
+                                            Text="{x:Bind ArgumentsText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBox
+                                            x:Uid="ExtensionEnvironmentBox"
+                                            AcceptsReturn="True"
+                                            Text="{x:Bind EnvironmentText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        <ToggleSwitch x:Uid="ExtensionEnabledSwitch" IsOn="{x:Bind IsEnabled, Mode=TwoWay}" />
+                                        <ToggleSwitch x:Uid="ExtensionAlwaysAskSwitch" IsOn="{x:Bind AlwaysAsk, Mode=TwoWay}" />
+                                        <Button x:Uid="RemoveExtensionButton" Click="OnRemoveExtensionClick" />
+                                    </StackPanel>
+                                </Expander>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <InfoBar
+                        x:Uid="ExtensionsMessageBar"
+                        IsClosable="False"
+                        IsOpen="{x:Bind ViewModel.HasExtensionsMessage, Mode=OneWay}"
+                        Message="{x:Bind ViewModel.ExtensionsMessage, Mode=OneWay}"
+                        Severity="Informational" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Uid="AddExtensionButton" Command="{x:Bind ViewModel.AddExtensionCommand}" />
+                        <Button x:Uid="AddDesktopButton" Command="{x:Bind ViewModel.AddDesktopControlCommand}" />
+                        <Button x:Uid="SaveExtensionsButton" Command="{x:Bind ViewModel.SaveExtensionsCommand}" Style="{StaticResource AccentButtonStyle}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
             <!-- Modello -->
             <TextBlock x:Uid="ModelHeader" Margin="0,12,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
             <Border Style="{StaticResource CardBorderStyle}">

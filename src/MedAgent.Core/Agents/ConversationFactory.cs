@@ -135,7 +135,8 @@ public sealed class ConversationFactory : IConversationFactory
 
         return new ConversationService(new ConversationContext(
             handle, session, info, tools, _permissions, _options, _compaction, _chatClient,
-            persist ? _store : null, _time, _logger));
+            persist ? _store : null, _time, _logger,
+            settings.UseTools ? [.. _extensions.Failures] : []));
     }
 }
 
