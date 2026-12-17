@@ -1,0 +1,292 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using MedAgent.Core.Agents;
+using MedAgent.Core.Permissions;
+using MedAgent.Core.Recipes;
+using MedAgent.Presentation.Services;
+
+namespace MedAgent.Presentation.ViewModels;
+
+/// <summary>La chat (FR-101, FR-108): messaggi in arrivo, conferme, Stop, contesto.</summary>
+public sealed partial class ChatViewModel : ObservableObject, IDisposable
+{
+    private readonly IConversationFactory _factory;
+    private readonly string _workingDirectory;
+    private IConversation? _conversation;
+    private CancellationTokenSource? _turn;
+    private ChatItemViewModel? _answer;
+    private ChatItemViewModel? _reasoning;
+
+    public ChatViewModel(IConversationFactory factory, string? workingDirectory = null)
+    {
+        _factory = factory;
+        _workingDirectory = workingDirectory ?? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+    }
+
+    public ObservableCollection<ChatItemViewModel> Items { get; } = [];
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SendCommand))]
+    public partial string InputText { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SendCommand), nameof(StopCommand), nameof(NewConversationCommand), nameof(RetryCommand), nameof(SummarizeCommand))]
+    [NotifyCanExecuteChangedFor(nameof(AllowOnceCommand), nameof(AlwaysAllowCommand), nameof(DenyCommand))]
+    public partial bool IsBusy { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPendingApproval))]
+    [NotifyCanExecuteChangedFor(nameof(SendCommand), nameof(AllowOnceCommand), nameof(AlwaysAllowCommand), nameof(DenyCommand))]
+    public partial ApprovalViewModel? PendingApproval { get; set; }
+
+    /// <summary>Il modello non ha risposto: si può riprovare (FR-013).</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RetryCommand))]
+    public partial bool CanRetry { get; set; }
+
+    [ObservableProperty]
+    public partial string Title { get; set; } = "";
+
+    [ObservableProperty]
+    public partial int UsagePercent { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsUsageWarning), nameof(IsUsageCritical))]
+    public partial UsageLevel UsageLevel { get; set; }
+
+    public bool HasPendingApproval => PendingApproval is not null;
+
+    public bool IsUsageWarning => UsageLevel == UsageLevel.Warning;
+
+    public bool IsUsageCritical => UsageLevel == UsageLevel.Critical;
+
+    public bool IsEmpty => Items.Count == 0;
+
+    /// <summary>Scatta quando una conversazione è stata salvata: la cronologia si aggiorna.</summary>
+    public event EventHandler? ConversationSaved;
+
+    public void Dispose() => _turn?.Dispose();
+
+    /// <summary>Apre una conversazione salvata (FR-102).</summary>
+    public async Task LoadSessionAsync(string sessionId)
+    {
+        if (IsBusy)
+        {
+            return;
+        }
+
+        var conversation = await Task.Run(() => _factory.ResumeAsync(sessionId));
+        if (conversation is null)
+        {
+            AddNotice(NoticeKind.Warning, "Questa conversazione non esiste più.");
+            return;
+        }
+
+        Show(conversation);
+    }
+
+    /// <summary>Avvia una ricetta in una conversazione nuova (FR-103).</summary>
+    public async Task StartRecipeAsync(RenderedRecipe rendered)
+    {
+        ArgumentNullException.ThrowIfNull(rendered);
+        if (IsBusy)
+        {
+            return;
+        }
+
+        var recipe = rendered.Recipe;
+        var conversation = await Task.Run(() => _factory.CreateAsync(new ConversationRequest(
+            _workingDirectory, rendered.Instructions, recipe.UseTools, recipe.Temperature, Persist: true, Title: recipe.Title)));
+        Show(conversation);
+        if (rendered.Prompt is { Length: > 0 } prompt)
+        {
+            Items.Add(new ChatItemViewModel(ChatItemKind.User, prompt.Trim()));
+            OnPropertyChanged(nameof(IsEmpty));
+            await RunAsync(token => conversation.SendAsync(prompt, token));
+        }
+    }
+
+    /// <summary>Il percorso di un file trascinato sulla chat entra nel messaggio (FR-108).</summary>
+    public void AddFilePath(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var quoted = path.Contains(' ', StringComparison.Ordinal) ? $"\"{path}\"" : path;
+        InputText = InputText.Length == 0 || InputText.EndsWith(' ') ? InputText + quoted : InputText + " " + quoted;
+    }
+
+    [RelayCommand(CanExecute = nameof(CanSend))]
+    private async Task SendAsync()
+    {
+        var text = InputText.Trim();
+        InputText = "";
+        var conversation = _conversation ??= await Task.Run(() => _factory.CreateAsync(new ConversationRequest(_workingDirectory)));
+        Items.Add(new ChatItemViewModel(ChatItemKind.User, text));
+        OnPropertyChanged(nameof(IsEmpty));
+        await RunAsync(token => conversation.SendAsync(text, token));
+    }
+
+    private bool CanSend() => !IsBusy && PendingApproval is null && !string.IsNullOrWhiteSpace(InputText);
+
+    [RelayCommand(CanExecute = nameof(IsBusy))]
+    private void Stop() => _turn?.Cancel();
+
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private void NewConversation()
+    {
+        _conversation = null;
+        Items.Clear();
+        PendingApproval = null;
+        CanRetry = false;
+        Title = "";
+        UsagePercent = 0;
+        UsageLevel = UsageLevel.Normal;
+        OnPropertyChanged(nameof(IsEmpty));
+    }
+
+    private bool IsIdle() => !IsBusy;
+
+    [RelayCommand(CanExecute = nameof(CanRetryNow))]
+    private Task RetryAsync() => _conversation is { } conversation ? RunAsync(conversation.RetryAsync) : Task.CompletedTask;
+
+    private bool CanRetryNow() => !IsBusy && CanRetry;
+
+    [RelayCommand(CanExecute = nameof(IsIdle))]
+    private Task SummarizeAsync() => _conversation is { } conversation ? RunAsync(conversation.SummarizeAsync, reload: true) : Task.CompletedTask;
+
+    [RelayCommand(CanExecute = nameof(CanDecide))]
+    private Task AllowOnceAsync() => DecideAsync(ApprovalDecision.AllowOnce);
+
+    [RelayCommand(CanExecute = nameof(CanAlwaysAllow))]
+    private Task AlwaysAllowAsync() => DecideAsync(ApprovalDecision.AlwaysAllow);
+
+    [RelayCommand(CanExecute = nameof(CanDecide))]
+    private Task DenyAsync() => DecideAsync(ApprovalDecision.Deny);
+
+    private bool CanDecide() => !IsBusy && PendingApproval is not null;
+
+    private bool CanAlwaysAllow() => CanDecide() && PendingApproval!.CanAlwaysAllow;
+
+    private Task DecideAsync(ApprovalDecision decision)
+    {
+        var conversation = _conversation!;
+        PendingApproval = null;
+        return RunAsync(token => conversation.ResolveApprovalAsync(decision, token));
+    }
+
+    private void Show(IConversation conversation)
+    {
+        _conversation = conversation;
+        Items.Clear();
+        foreach (var item in conversation.GetTranscript())
+        {
+            Items.Add(ChatItemViewModel.FromTranscript(item));
+        }
+
+        Title = conversation.Title;
+        PendingApproval = null;
+        CanRetry = false;
+        ShowUsage(conversation.Usage);
+        OnPropertyChanged(nameof(IsEmpty));
+    }
+
+    private async Task RunAsync(Func<CancellationToken, IAsyncEnumerable<AgentEvent>> start, bool reload = false)
+    {
+        IsBusy = true;
+        CanRetry = false;
+        _answer = null;
+        _reasoning = null;
+        using var turn = _turn = new CancellationTokenSource();
+        try
+        {
+            await EventPump.RunAsync(start, Apply, turn.Token);
+        }
+        finally
+        {
+            _turn = null;
+            IsBusy = false;
+            foreach (var running in Items.Where(i => i.IsRunning))
+            {
+                running.IsRunning = false;
+            }
+        }
+
+        if (_conversation is { } conversation)
+        {
+            Title = conversation.Title;
+            if (reload)
+            {
+                var notices = Items.Where(i => i.Kind == ChatItemKind.Notice).TakeLast(1).ToList();
+                Show(conversation);
+                notices.ForEach(Items.Add);
+            }
+        }
+
+        ConversationSaved?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void Apply(AgentEvent item)
+    {
+        switch (item)
+        {
+            case TextDelta text:
+                _reasoning = null;
+                if (_answer is null)
+                {
+                    Items.Add(_answer = new ChatItemViewModel(ChatItemKind.Assistant));
+                }
+
+                _answer.Text += text.Text;
+                break;
+            case ReasoningDelta reasoning:
+                _answer = null;
+                if (_reasoning is null)
+                {
+                    Items.Add(_reasoning = new ChatItemViewModel(ChatItemKind.Reasoning));
+                }
+
+                _reasoning.Text += reasoning.Text;
+                break;
+            case ToolStarted tool:
+                _answer = null;
+                _reasoning = null;
+                Items.Add(new ChatItemViewModel(ChatItemKind.Tool, tool.Arguments, tool.DisplayName, tool.CallId) { IsRunning = true });
+                break;
+            case ToolCompleted tool:
+                if (Items.LastOrDefault(i => i.CallId == tool.CallId) is { } card)
+                {
+                    card.Result = tool.Result;
+                    card.IsError = tool.IsError;
+                    card.IsRunning = false;
+                }
+
+                break;
+            case ApprovalRequested approval:
+                PendingApproval = new ApprovalViewModel(approval.Request);
+                break;
+            case UsageUpdated usage:
+                ShowUsage(usage.Usage);
+                break;
+            case Notice notice:
+                AddNotice(notice.Kind, notice.Message);
+                break;
+            case TurnCompleted completed:
+                CanRetry = completed.Outcome == TurnOutcome.NoAnswer;
+                break;
+        }
+    }
+
+    private void AddNotice(NoticeKind kind, string message)
+    {
+        _answer = null;
+        _reasoning = null;
+        Items.Add(new ChatItemViewModel(ChatItemKind.Notice, message) { Severity = kind });
+        OnPropertyChanged(nameof(IsEmpty));
+    }
+
+    private void ShowUsage(ContextUsage usage)
+    {
+        UsagePercent = usage.Percent;
+        UsageLevel = usage.Level;
+    }
+}

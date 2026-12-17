@@ -1,0 +1,414 @@
+using MedAgent.Core;
+using MedAgent.Core.Agents;
+using MedAgent.Core.Configuration;
+using MedAgent.Core.Models;
+using MedAgent.Core.Permissions;
+using MedAgent.Core.Recipes;
+using MedAgent.Core.Sessions;
+using MedAgent.Core.Tests;
+using MedAgent.Presentation.Services;
+using MedAgent.Presentation.ViewModels;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace MedAgent.Presentation.Tests;
+
+/// <summary>I ViewModel con i servizi veri, il motore finto e le finestre di dialogo finte.</summary>
+[TestClass]
+public sealed class ViewModelTests
+{
+    private sealed class FakeDialogs : IDialogService
+    {
+        public bool Confirm { get; set; } = true;
+
+        public string? PromptAnswer { get; set; }
+
+        public string? FileAnswer { get; set; }
+
+        public List<string> Asked { get; } = [];
+
+        public Task<bool> ConfirmAsync(string title, string message, string confirmText)
+        {
+            Asked.Add(title);
+            return Task.FromResult(Confirm);
+        }
+
+        public Task<string?> PromptAsync(string title, string initialText) => Task.FromResult(PromptAnswer);
+
+        public Task<string?> PickFileAsync() => Task.FromResult(FileAnswer);
+    }
+
+    private sealed class Fixture : IAsyncDisposable
+    {
+        private readonly ServiceProvider _services;
+
+        public Fixture()
+        {
+            Root = Directory.CreateTempSubdirectory("medagent-vm-").FullName;
+            Paths = new AppPaths(Path.Combine(Root, "casa"));
+            Work = Directory.CreateDirectory(Path.Combine(Root, "lavoro")).FullName;
+            Options = new MedAgentOptions();
+            Options.Model.Port = Engine.Port;
+            Options.Model.MaxRetries = 0;
+            var services = new ServiceCollection();
+            services.AddMedAgent(Paths, Options);
+            services.AddSingleton<IChatClient>(_ => new LocalChatClient(Options.Model) { RetryDelay = TimeSpan.Zero });
+            _services = services.BuildServiceProvider();
+            Chat = new ChatViewModel(Get<IConversationFactory>(), Work);
+            History = new HistoryViewModel(Get<ISessionStore>(), Dialogs);
+            Recipes = new RecipesViewModel(Get<RecipeCatalog>(), Dialogs);
+            Settings = new SettingsViewModel(Options, Get<SettingsWriter>(), Get<PermissionStore>(), Paths);
+            Main = new MainViewModel(Get<IModelHost>(), Chat, History, Recipes, Settings);
+        }
+
+        public string Root { get; }
+
+        public string Work { get; }
+
+        public AppPaths Paths { get; }
+
+        public MedAgentOptions Options { get; }
+
+        public FakeEngine Engine { get; } = new();
+
+        public FakeDialogs Dialogs { get; } = new();
+
+        public ChatViewModel Chat { get; }
+
+        public HistoryViewModel History { get; }
+
+        public RecipesViewModel Recipes { get; }
+
+        public SettingsViewModel Settings { get; }
+
+        public MainViewModel Main { get; }
+
+        public T Get<T>()
+            where T : notnull => _services.GetRequiredService<T>();
+
+        public async ValueTask DisposeAsync()
+        {
+            Chat.Dispose();
+            await _services.DisposeAsync();
+            await Engine.DisposeAsync();
+        }
+    }
+
+    private static string Kinds(ChatViewModel chat) => string.Join(",", chat.Items.Select(i => i.Kind));
+
+    [TestMethod]
+    [Description("FR-101: una domanda con uno strumento: voci nell'ordine giusto, scheda dello strumento con risultato, contesto aggiornato, comandi disponibili al momento giusto.")]
+    public async Task Chat_con_uno_strumento()
+    {
+        await using var f = new Fixture();
+        var file = Path.Combine(f.Work, "esami.txt");
+        File.WriteAllText(file, "Glicemia 98 mg/dL");
+        f.Engine.ReplyToolCall("read_document", System.Text.Json.JsonSerializer.Serialize(new { path = file }), reasoning: "Leggo.")
+            .ReplyText("La glicemia è 98 mg/dL.", promptTokens: 6200, completionTokens: 100);
+        Assert.IsTrue(f.Chat.IsEmpty);
+        Assert.IsFalse(f.Chat.SendCommand.CanExecute(null), "senza testo non si manda");
+        var saved = 0;
+        f.Chat.ConversationSaved += (_, _) => saved++;
+
+        f.Chat.InputText = "  Com'è la glicemia?  ";
+        Assert.IsTrue(f.Chat.SendCommand.CanExecute(null));
+        await f.Chat.SendCommand.ExecuteAsync(null);
+
+        Assert.AreEqual("User,Reasoning,Tool,Assistant", Kinds(f.Chat));
+        Assert.AreEqual("Com'è la glicemia?", f.Chat.Items[0].Text);
+        Assert.AreEqual("", f.Chat.InputText);
+        var tool = f.Chat.Items[2];
+        Assert.AreEqual("Leggi un documento", tool.Title);
+        Assert.AreEqual(file, tool.Text);
+        Assert.AreEqual("Glicemia 98 mg/dL", tool.Result);
+        Assert.IsTrue(tool.HasResult);
+        Assert.IsFalse(tool.IsRunning);
+        Assert.AreEqual("La glicemia è 98 mg/dL.", f.Chat.Items[3].Text);
+        Assert.AreEqual(77, f.Chat.UsagePercent);
+        Assert.IsTrue(f.Chat.IsUsageWarning);
+        Assert.AreEqual("Com'è la glicemia?", f.Chat.Title);
+        Assert.IsFalse(f.Chat.IsBusy);
+        Assert.IsFalse(f.Chat.StopCommand.CanExecute(null));
+        Assert.AreEqual(1, saved);
+    }
+
+    [TestMethod]
+    [Description("FR-101, FR-022: la conferma compare nella chat; finché c'è non si manda altro; Consenti sempre non è disponibile per la shell; il rifiuto prosegue il turno.")]
+    public async Task Conferma_nella_chat()
+    {
+        await using var f = new Fixture();
+        var marker = Path.Combine(f.Work, "no.txt");
+        f.Engine.ReplyToolCall("shell", System.Text.Json.JsonSerializer.Serialize(new { command = $"echo x > \"{marker}\" && curl esempio.it" }));
+        f.Chat.InputText = "fai";
+        await f.Chat.SendCommand.ExecuteAsync(null);
+
+        var approval = f.Chat.PendingApproval;
+        Assert.IsNotNull(approval);
+        Assert.IsTrue(f.Chat.HasPendingApproval);
+        Assert.AreEqual("Esegui un comando", approval.DisplayName);
+        StringAssert.Contains(approval.Summary, "curl esempio.it");
+        Assert.IsTrue(approval.HasWarnings);
+        Assert.IsTrue(approval.IsUnrestricted);
+        f.Chat.InputText = "altro";
+        Assert.IsFalse(f.Chat.SendCommand.CanExecute(null), "prima si risponde alla richiesta");
+        Assert.IsTrue(f.Chat.AllowOnceCommand.CanExecute(null));
+        Assert.IsFalse(f.Chat.AlwaysAllowCommand.CanExecute(null));
+        Assert.IsFalse(f.Chat.NewConversationCommand.CanExecute(null) && f.Chat.IsBusy);
+
+        f.Engine.ReplyText("Non l'ho fatto.");
+        await f.Chat.DenyCommand.ExecuteAsync(null);
+
+        Assert.IsNull(f.Chat.PendingApproval);
+        Assert.IsFalse(File.Exists(marker));
+        Assert.AreEqual("User,Tool,Assistant", Kinds(f.Chat));
+        Assert.IsTrue(f.Chat.Items[1].IsError);
+        Assert.IsTrue(f.Chat.SendCommand.CanExecute(null));
+    }
+
+    [TestMethod]
+    [Description("FR-101, FR-012, FR-013: Stop ferma la risposta e lascia il testo; una risposta vuota accende Riprova; un errore del modello è un avviso nella chat.")]
+    public async Task Stop_riprova_ed_errori()
+    {
+        await using var f = new Fixture();
+        f.Engine.ReplyHanging("Sto scrivendo");
+        f.Chat.InputText = "racconta";
+        var sending = f.Chat.SendCommand.ExecuteAsync(null);
+        for (var i = 0; i < 200 && !f.Chat.Items.Any(item => item.Kind == ChatItemKind.Assistant); i++)
+        {
+            await Task.Delay(20);
+        }
+
+        Assert.IsTrue(f.Chat.IsBusy);
+        Assert.IsTrue(f.Chat.StopCommand.CanExecute(null));
+        f.Chat.StopCommand.Execute(null);
+        await sending;
+
+        Assert.IsFalse(f.Chat.IsBusy);
+        Assert.AreEqual("User,Assistant,Notice", Kinds(f.Chat));
+        Assert.AreEqual("Sto scrivendo", f.Chat.Items[1].Text);
+
+        f.Engine.ReplyText("", reasoning: "Mah.").ReplyText("Eccomi.");
+        f.Chat.InputText = "ci sei?";
+        await f.Chat.SendCommand.ExecuteAsync(null);
+        Assert.IsTrue(f.Chat.CanRetry);
+        Assert.IsTrue(f.Chat.RetryCommand.CanExecute(null));
+        await f.Chat.RetryCommand.ExecuteAsync(null);
+        Assert.IsFalse(f.Chat.CanRetry);
+        Assert.AreEqual("Eccomi.", f.Chat.Items[^1].Text);
+
+        f.Engine.ReplyError(400, "richiesta non valida");
+        f.Chat.InputText = "ancora";
+        await f.Chat.SendCommand.ExecuteAsync(null);
+        var notice = f.Chat.Items[^1];
+        Assert.AreEqual(ChatItemKind.Notice, notice.Kind);
+        Assert.AreEqual(NoticeKind.Error, notice.Severity);
+    }
+
+    [TestMethod]
+    [Description("FR-108: il percorso di un file trascinato entra nel messaggio, tra virgolette se ha spazi.")]
+    public async Task Trascina_un_file()
+    {
+        await using var f = new Fixture();
+
+        f.Chat.AddFilePath(@"C:\Referti\esami.pdf");
+        f.Chat.InputText = "Riassumi";
+        f.Chat.AddFilePath(@"C:\Referti\lettera di dimissione.pdf");
+
+        Assert.AreEqual("Riassumi \"C:\\Referti\\lettera di dimissione.pdf\"", f.Chat.InputText);
+        Assert.IsTrue(f.Chat.SendCommand.CanExecute(null));
+    }
+
+    [TestMethod]
+    [Description("FR-102, FR-100: la cronologia elenca, apre nella chat, rinomina e cancella solo dopo la conferma.")]
+    public async Task Cronologia()
+    {
+        await using var f = new Fixture();
+        f.Engine.ReplyText("Prima risposta.").ReplyText("Seconda risposta.");
+        f.Chat.InputText = "Prima conversazione";
+        await f.Chat.SendCommand.ExecuteAsync(null);
+        f.Chat.NewConversationCommand.Execute(null);
+        Assert.IsTrue(f.Chat.IsEmpty);
+        f.Chat.InputText = "Seconda conversazione";
+        await f.Chat.SendCommand.ExecuteAsync(null);
+
+        // La pagina della cronologia si aggiorna da sé quando la si apre; qui la prova lo fa a mano,
+        // partendo da un'altra pagina, per vedere poi il ritorno alla chat.
+        f.Main.CurrentPage = AppPage.Settings;
+        await f.History.RefreshCommand.ExecuteAsync(null);
+
+        Assert.IsFalse(f.History.IsEmpty);
+        CollectionAssert.AreEqual((string[])["Seconda conversazione", "Prima conversazione"], f.History.Sessions.Select(s => s.Title).ToArray());
+
+        var first = f.History.Sessions[1];
+        f.History.OpenCommand.Execute(first);
+        for (var i = 0; i < 200 && f.Main.CurrentPage != AppPage.Chat; i++)
+        {
+            await Task.Delay(20);
+        }
+
+        Assert.AreEqual(AppPage.Chat, f.Main.CurrentPage);
+        Assert.AreEqual("User,Assistant", Kinds(f.Chat));
+        Assert.AreEqual("Prima risposta.", f.Chat.Items[1].Text);
+
+        f.Dialogs.PromptAnswer = "Rossi, controllo";
+        await f.History.RenameCommand.ExecuteAsync(first);
+        Assert.AreEqual("Rossi, controllo", first.Title);
+
+        f.Dialogs.Confirm = false;
+        await f.History.DeleteCommand.ExecuteAsync(first);
+        Assert.HasCount(2, f.History.Sessions, "senza conferma non si cancella");
+        f.Dialogs.Confirm = true;
+        await f.History.DeleteCommand.ExecuteAsync(first);
+        Assert.HasCount(1, await f.Get<ISessionStore>().ListAsync());
+        await f.History.DeleteAllCommand.ExecuteAsync(null);
+        Assert.IsTrue(f.History.IsEmpty);
+        Assert.IsEmpty(await f.Get<ISessionStore>().ListAsync());
+        Assert.HasCount(3, f.Dialogs.Asked);
+    }
+
+    [TestMethod]
+    [Description("FR-103, S5: le ricette con il modulo dei parametri; una ricetta sbagliata resta in elenco con il suo errore; l'avvio apre la chat con la risposta.")]
+    public async Task Ricette()
+    {
+        await using var f = new Fixture();
+        Directory.CreateDirectory(f.Paths.RecipesDirectory);
+        File.WriteAllText(Path.Combine(f.Paths.RecipesDirectory, "analizza.yaml"), """
+            title: Analizza referto
+            description: Segnala i valori fuori norma.
+            prompt: "Referto:\n{{ referto }}\nStile: {{ stile }}"
+            parameters:
+              - key: referto
+                input_type: file
+                description: Il referto
+              - key: stile
+                input_type: select
+                requirement: optional
+                default: breve
+                options: [breve, completo]
+            extensions: []
+            """);
+        File.WriteAllText(Path.Combine(f.Paths.RecipesDirectory, "rotta.yaml"), "title: Rotta\n");
+        var file = Path.Combine(f.Work, "referto.txt");
+        File.WriteAllText(file, "Emoglobina 9,8");
+
+        f.Main.CurrentPage = AppPage.Recipes;
+
+        Assert.IsFalse(f.Recipes.IsEmpty);
+        CollectionAssert.AreEqual((string[])["Analizza referto", "rotta"], f.Recipes.Recipes.Select(r => r.Title).ToArray());
+        Assert.IsFalse(f.Recipes.Recipes[1].IsValid);
+        StringAssert.Contains(f.Recipes.Recipes[1].Description, "manca \"description\"");
+        Assert.IsFalse(f.Recipes.RunCommand.CanExecute(null));
+
+        f.Recipes.SelectedRecipe = f.Recipes.Recipes[0];
+        Assert.IsTrue(f.Recipes.HasSelection);
+        var (referto, stile) = (f.Recipes.Parameters[0], f.Recipes.Parameters[1]);
+        Assert.IsTrue(referto.IsFile && referto.IsRequired);
+        Assert.IsTrue(stile.IsSelect && !stile.IsRequired);
+        Assert.AreEqual("breve", stile.Value);
+
+        await f.Recipes.RunCommand.ExecuteAsync(null);
+        Assert.AreEqual("Manca: Il referto", f.Recipes.ErrorMessage);
+
+        f.Dialogs.FileAnswer = file;
+        await referto.BrowseCommand.ExecuteAsync(null);
+        Assert.AreEqual(file, referto.Value);
+        f.Engine.ReplyText("Emoglobina bassa.");
+        await f.Recipes.RunCommand.ExecuteAsync(null);
+        for (var i = 0; i < 200 && (f.Chat.IsBusy || f.Chat.Items.Count < 2); i++)
+        {
+            await Task.Delay(20);
+        }
+
+        Assert.AreEqual(AppPage.Chat, f.Main.CurrentPage);
+        Assert.AreEqual("Analizza referto", f.Chat.Title);
+        Assert.AreEqual("Referto:\nEmoglobina 9,8\nStile: breve", f.Chat.Items[0].Text);
+        Assert.AreEqual("Emoglobina bassa.", f.Chat.Items[^1].Text);
+        Assert.IsFalse(f.Engine.Requests.Single().TryGetProperty("tools", out _));
+    }
+
+    [TestMethod]
+    [Description("FR-104: modalità dei permessi e strumenti si cambiano e restano salvati; le regole salvate si vedono e si dimenticano.")]
+    public async Task Impostazioni()
+    {
+        await using var f = new Fixture();
+        Assert.IsFalse(f.Settings.AskAlways);
+        CollectionAssert.AreEqual(
+            (string[])["Elenca una cartella", "Leggi un documento", "Esegui un comando", "Scrivi un file"],
+            f.Settings.Tools.Select(t => t.DisplayName).ToArray());
+        Assert.IsTrue(f.Settings.Tools.All(t => t.IsEnabled));
+        StringAssert.StartsWith(f.Settings.ModelEndpoint, "http://127.0.0.1:");
+
+        f.Settings.AskAlways = true;
+        f.Settings.Tools.Single(t => t.Name == "shell").IsEnabled = false;
+
+        var reloaded = MedAgentConfiguration.Load(f.Paths);
+        Assert.AreEqual(PermissionMode.AskAlways, reloaded.Agent.PermissionMode);
+        CollectionAssert.AreEqual((string[])["shell"], reloaded.Tools.Disabled.ToArray());
+
+        Assert.IsFalse(f.Settings.HasRules);
+        f.Get<PermissionStore>().AlwaysAllow("write_file");
+        f.Get<PermissionStore>().NeverAllow("windows__click");
+        f.Main.CurrentPage = AppPage.Settings;
+        Assert.IsTrue(f.Settings.HasRules);
+        Assert.AreEqual("Scrivi un file", f.Settings.Rules[0].DisplayName);
+        Assert.IsTrue(f.Settings.Rules[0].IsAlways);
+        Assert.IsFalse(f.Settings.Rules[1].IsAlways);
+
+        f.Settings.ForgetCommand.Execute(f.Settings.Rules[0]);
+        Assert.HasCount(1, f.Settings.Rules);
+        Assert.IsFalse(f.Get<PermissionStore>().IsAlwaysAllowed("write_file"));
+    }
+
+    private sealed class FakeModelHost : IModelHost
+    {
+        public bool Ready { get; set; }
+
+        public Exception? StartFailure { get; set; }
+
+        public bool CanStart { get; set; } = true;
+
+        public Task<bool> IsReadyAsync(CancellationToken cancellationToken = default) => Task.FromResult(Ready);
+
+        public Task StartAsync(CancellationToken cancellationToken = default)
+        {
+            if (StartFailure is not null)
+            {
+                throw StartFailure;
+            }
+
+            Ready = true;
+            return Task.CompletedTask;
+        }
+
+        public Task StopAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
+    [TestMethod]
+    [Description("S4; FR-105: a modello spento la finestra mostra l'avviso con Avvia; dopo l'avvio l'avviso sparisce; se l'avvio fallisce il motivo è mostrato.")]
+    public async Task Stato_del_modello()
+    {
+        await using var f = new Fixture();
+        var host = new FakeModelHost();
+        var main = new MainViewModel(host, f.Chat, f.History, f.Recipes, f.Settings);
+        Assert.IsFalse(main.ShowModelStopped, "prima del primo controllo niente avviso");
+
+        await main.RefreshModelStatusCommand.ExecuteAsync(null);
+        Assert.IsTrue(main.ShowModelStopped);
+        Assert.IsTrue(main.StartModelCommand.CanExecute(null));
+
+        host.StartFailure = new InvalidOperationException("Il modello non è partito (dettagli in server.log).");
+        await main.StartModelCommand.ExecuteAsync(null);
+        Assert.IsTrue(main.HasModelError);
+        StringAssert.Contains(main.ModelError, "non è partito");
+        Assert.IsTrue(main.ShowModelStopped);
+
+        host.StartFailure = null;
+        await main.StartModelCommand.ExecuteAsync(null);
+        Assert.IsTrue(main.IsModelReady);
+        Assert.IsFalse(main.ShowModelStopped);
+        Assert.IsFalse(main.HasModelError);
+
+        host.CanStart = false;
+        Assert.IsFalse(new MainViewModel(host, f.Chat, f.History, f.Recipes, f.Settings).StartModelCommand.CanExecute(null));
+    }
+}

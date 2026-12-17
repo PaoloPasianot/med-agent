@@ -1,9 +1,11 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/MedAgent.Core/MedAgent.Core.csproj" />
+    <Project Path="src/MedAgent.Presentation/MedAgent.Presentation.csproj" />
     <Project Path="src/MedAgent.Cli/MedAgent.Cli.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/MedAgent.Core.Tests/MedAgent.Core.Tests.csproj" />
+    <Project Path="tests/MedAgent.Presentation.Tests/MedAgent.Presentation.Tests.csproj" />
   </Folder>
 </Solution>
