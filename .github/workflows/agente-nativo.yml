@@ -53,23 +53,21 @@ jobs:
           dotnet-version: 10.0.x
       - name: Compila l'applicazione
         run: dotnet build src/MedAgent.App/MedAgent.App.csproj -p:Platform=x64
-      # Un errore nelle viste che il compilatore non vede (una risorsa di tema che non esiste, per
-      # esempio) chiude l'applicazione all'avvio: qui la si apre e si guarda che la finestra resti.
-      - name: Apre l'applicazione e controlla che la finestra resti aperta
-        shell: pwsh
+      # Quello che nessun compilatore vede: la finestra aperta e usata attraverso l'accessibilità di
+      # Windows. Le immagini della finestra si scaricano dalla pagina dell'esecuzione ("finestra").
+      - name: Apre l'applicazione e la usa
+        shell: powershell
         run: |
           $exe = Get-ChildItem -Recurse src/MedAgent.App/bin -Filter MedAgent.exe | Select-Object -First 1
-          $app = Start-Process $exe.FullName -PassThru
-          Start-Sleep -Seconds 20
-          $app.Refresh()
-          if ($app.HasExited -or $app.MainWindowHandle -eq 0) {
-            $why = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = '.NET Runtime' } -MaxEvents 1 -ErrorAction SilentlyContinue
-            $text = if ($why) { ($why.Message -replace '\s+', ' ') } else { 'nessun evento del runtime' }
-            Write-Host "::error title=L'applicazione non resta aperta::uscita=$($app.HasExited) finestra=$($app.MainWindowHandle) - $($text.Substring(0, [Math]::Min(900, $text.Length)))"
-            exit 1
-          }
-          Write-Host "::notice title=Applicazione avviata::finestra '$($app.MainWindowTitle)', $([int]($app.WorkingSet64 / 1MB)) MB"
-          Stop-Process -Id $app.Id
+          powershell -NoProfile -File tests/windows/prova-finestra.ps1 -Exe $exe.FullName -OutDir finestra
+          exit $LASTEXITCODE
+      - name: Immagini della finestra
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: finestra
+          path: finestra/
+          if-no-files-found: warn
       - name: Compila le prove
         run: dotnet build MedAgent.Portabile.slnf
       - name: Prove

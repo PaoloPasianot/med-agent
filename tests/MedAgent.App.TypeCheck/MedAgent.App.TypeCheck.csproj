@@ -37,7 +37,7 @@
     <Compile Include="$(AppDirectory)/**/*.cs" Exclude="$(AppDirectory)/obj/**;$(AppDirectory)/bin/**" LinkBase="App" />
   </ItemGroup>
   <Target Name="GenerateXamlStubs" BeforeTargets="CoreCompile">
-    <Exec Command="dotnet run --project &quot;$(MSBuildProjectDirectory)/XamlStubs/XamlStubs.csproj&quot; -- &quot;$(AppDirectory)&quot; &quot;$(MSBuildProjectDirectory)/$(IntermediateOutputPath)XamlStubs.g.cs&quot;" />
+    <Exec Command="dotnet run --project &quot;$(MSBuildProjectDirectory)/XamlStubs/XamlStubs.csproj&quot; -- &quot;$(AppDirectory)&quot; &quot;$(MSBuildProjectDirectory)/$(IntermediateOutputPath)XamlStubs.g.cs&quot; &quot;$(NuGetPackageRoot)&quot;" />
     <ItemGroup>
       <Compile Include="$(IntermediateOutputPath)XamlStubs.g.cs" />
     </ItemGroup>

@@ -204,4 +204,34 @@
   <data name="DialogOk" xml:space="preserve">
     <value>OK</value>
   </data>
+  <data name="NavChat.AccessKey" xml:space="preserve">
+    <value>C</value>
+  </data>
+  <data name="NavHistory.AccessKey" xml:space="preserve">
+    <value>O</value>
+  </data>
+  <data name="NavRecipes.AccessKey" xml:space="preserve">
+    <value>R</value>
+  </data>
+  <data name="NewChatButton.AccessKey" xml:space="preserve">
+    <value>N</value>
+  </data>
+  <data name="NewChatButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Nuova chat (Ctrl+N)</value>
+  </data>
+  <data name="SummarizeButton.AccessKey" xml:space="preserve">
+    <value>U</value>
+  </data>
+  <data name="SendButton.AccessKey" xml:space="preserve">
+    <value>I</value>
+  </data>
+  <data name="SendButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Invia (Invio)</value>
+  </data>
+  <data name="StopButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Ferma la risposta (Esc)</value>
+  </data>
+  <data name="RetryButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Richiama il modello sull'ultimo messaggio</value>
+  </data>
 </root>
