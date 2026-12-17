@@ -203,21 +203,21 @@ try {
     if ($hotkeys) { throw "I tasti globali non sono stati concessi: $($hotkeys.Name)" }
 
     # Un "gestionale" di prova: un'altra finestra, di un altro programma, con una casella.
-    $form = 'Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.Form; $f.Text = ''Gestionale di prova - Prova Finestra''; $f.TopMost = $true; ' +
-        '$f.StartPosition = ''Manual''; $f.Left = 60; $f.Top = 60; $t = New-Object System.Windows.Forms.TextBox; $t.Width = 240; $t.Left = 16; $t.Top = 16; $f.Controls.Add($t); ' +
-        '[System.Windows.Forms.Application]::Run($f)'
-    $target = Start-Process powershell -ArgumentList '-NoProfile', '-Command', $form -PassThru
+    $target = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $PSScriptRoot 'gestionale-finto.ps1')`"" -PassThru
     $box = $null
     for ($i = 0; $i -lt 60 -and -not $box; $i++) {
         Start-Sleep -Milliseconds 500
-        $window = $Automation::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children,
-            (New-Object System.Windows.Automation.PropertyCondition $Automation::NameProperty, 'Gestionale di prova - Prova Finestra'))
+        $window = $Automation::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition) |
+            Where-Object { $_.Current.Name -eq 'Gestionale di prova - Prova Finestra' } | Select-Object -First 1
         if ($window) {
             $box = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition) |
                 Where-Object { $_.Current.ControlType.ProgrammaticName -eq 'ControlType.Edit' } | Select-Object -First 1
         }
     }
-    if (-not $box) { throw 'La finestra del gestionale di prova non si è aperta' }
+    if (-not $box) {
+        $open = ($Automation::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name }) -join ' | '
+        throw "La finestra del gestionale di prova non si è aperta (processo chiuso: $($target.HasExited)). Finestre aperte: $open"
+    }
     Click-Element $box
     Start-Sleep -Milliseconds 500
     Press-Keys 0x11, 0x12, 0x56          # Ctrl+Alt+V
