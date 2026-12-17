@@ -36,6 +36,7 @@ import importlib.util
 import json
 import os
 import signal
+import socketserver
 import subprocess
 import sys
 import threading
@@ -524,6 +525,12 @@ class Gestore(http.server.BaseHTTPRequestHandler):
 
 class Server(http.server.ThreadingHTTPServer):
     daemon_threads = True
+
+    def server_bind(self):
+        # http.server, partendo, chiede al sistema il nome di 127.0.0.1: su alcuni Mac la risposta
+        # arriva dopo più di dieci secondi, e al router quel nome non serve.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = "127.0.0.1", self.server_address[1]
 
     def spegni(self):
         self.router.spegni_tutto()

@@ -42,16 +42,23 @@ jobs:
           else
             echo "PY=python" >> "$GITHUB_ENV"
           fi
-      - name: Quanto ci mette questa macchina a rifiutare una connessione a una porta chiusa
+      - name: I tempi di questa macchina (un nome per 127.0.0.1, un server che parte)
         run: |
           $PY - <<'FINE'
-          import socket, time
-          inizio = time.time()
-          try:
-              socket.create_connection(("127.0.0.1", 9), timeout=5).close()
-          except OSError as e:
-              print(type(e).__name__, e)
-          print(f"{time.time() - inizio:.2f} s")
+          import http.server, socket, socketserver, time
+          def tempo(nome, funzione):
+              inizio = time.time()
+              try:
+                  esito = funzione()
+              except OSError as e:
+                  esito = f"{type(e).__name__}: {e}"
+              print(f"{time.time() - inizio:6.2f} s  {nome}: {str(esito)[:60]}", flush=True)
+          tempo("getfqdn di 127.0.0.1", lambda: socket.getfqdn("127.0.0.1"))
+          tempo("ancora", lambda: socket.getfqdn("127.0.0.1"))
+          tempo("nome della macchina", socket.gethostname)
+          tempo("getfqdn della macchina", socket.getfqdn)
+          tempo("server di http.server", lambda: http.server.ThreadingHTTPServer(("127.0.0.1", 18561), http.server.BaseHTTPRequestHandler).server_close())
+          tempo("server senza nome", lambda: socketserver.ThreadingTCPServer(("127.0.0.1", 18562), http.server.BaseHTTPRequestHandler).server_close())
           FINE
       - name: La scansione di questa macchina
         run: |
@@ -64,16 +71,6 @@ jobs:
         run: $PY pacchetto/prove/prova_hardware.py
       - name: Prove del piano e dell'installazione dei motori
         run: $PY pacchetto/prove/prova_piano.py
-      - name: Il motore finto, da solo
-        run: |
-          $PY pacchetto/prove/motore_finto.py serve --port 18555 > finto.log 2>&1 &
-          for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
-            if curl -s -m 2 -o /dev/null http://127.0.0.1:18555/v1/models; then echo "risponde dopo circa $i s"; break; fi
-            sleep 1
-          done
-          curl -s -m 5 -w ' %{http_code} in %{time_total} s\n' http://127.0.0.1:18555/v1/models || echo "non risponde"
-          $PY pacchetto/prove/motore_finto.py stop --port 18555 || true
-          cat finto.log
       - name: Prove del router e della misura, con motori finti
         timeout-minutes: 15
         run: $PY pacchetto/prove/prova_router.py -v

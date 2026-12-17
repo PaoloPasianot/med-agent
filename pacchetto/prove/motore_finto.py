@@ -11,6 +11,7 @@ import http.client
 import http.server
 import json
 import os
+import socketserver
 import sys
 import threading
 import time
@@ -80,8 +81,14 @@ def main():
             fine = {"choices": [], "usage": {"prompt_tokens": 800, "completion_tokens": n}}
             self.wfile.write(b"data: " + json.dumps(fine).encode() + b"\n\ndata: [DONE]\n\n")
 
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", porta), Gestore)
-    server.daemon_threads = True
+    class Server(http.server.ThreadingHTTPServer):
+        daemon_threads = True
+
+        def server_bind(self):   # senza chiedere al sistema il nome di 127.0.0.1 (su alcuni Mac: dieci secondi)
+            socketserver.TCPServer.server_bind(self)
+            self.server_name, self.server_port = "127.0.0.1", porta
+
+    server = Server(("127.0.0.1", porta), Gestore)
     server.serve_forever()
 
 
