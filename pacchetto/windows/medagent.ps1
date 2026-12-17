@@ -59,16 +59,23 @@ function Goose-E-Pulisci([string[]]$argomenti) {
     exit $codice
 }
 
-# --clinico, prima del comando o subito dopo: la chat con il modello clinico invece del veloce.
+# Il modello lo sceglie il medico: la chat usa il veloce; `medagent clinico`, o --clinico prima del
+# comando o subito dopo, la apre con il clinico.
 $argomentiTutti = @($args)
 $Profilo = if ($argomentiTutti -contains '--clinico') { 'clinico' } else { 'veloce' }
 $argomentiTutti = @($argomentiTutti | Where-Object { $_ -ne '--clinico' })
 $comando = if ($argomentiTutti.Count -gt 0) { $argomentiTutti[0] } else { 'chat' }
 $resto = @($argomentiTutti | Select-Object -Skip 1)   # sempre un array, anche con un solo argomento
+if ($comando -eq 'clinico') { $comando = 'chat'; $Profilo = 'clinico' }
 switch ($comando) {
     'chat' {
         Avvia $Profilo; Prepara-Goose
-        if ($Profilo -eq 'clinico') { $env:GOOSE_MODEL = 'clinico' }
+        if ($Profilo -eq 'clinico') {
+            $env:GOOSE_MODEL = 'clinico'
+            Write-Host 'Chat con il modello clinico (MedGemma 2 26B-A4B, se installato): più accurato, più lento.'
+        } else {
+            Write-Host 'Chat con il modello veloce. Per le domande cliniche: medagent clinico'
+        }
         Goose-E-Pulisci (@('session') + $resto)
     }
     'chiedi' {
@@ -150,7 +157,8 @@ switch ($comando) {
         Write-Host @"
 Uso: medagent [comando]
   finestra             la finestra con i documenti in arrivo e le loro schede, nel browser
-  chat                 chat con l'agente (predefinito; /exit per uscire); --clinico: con il modello clinico
+  chat                 chat con l'agente, con il modello veloce (predefinito; /exit per uscire)
+  clinico              chat con il modello clinico (anche --clinico prima di un comando)
   chiedi "DOMANDA"     apre la chat con questa domanda; anche --clinico
   referto FILE         analisi di un referto con il modello clinico: valori fuori norma, criticità
   estrai FILE          la scheda di un documento (paziente, esami, diagnosi, terapie),

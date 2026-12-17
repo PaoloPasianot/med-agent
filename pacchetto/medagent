@@ -63,16 +63,23 @@ prepara_goose() {
 pulisci_log() { rm -f "$MEDAGENT_HOME"/goose/state/logs/llm_request.*.jsonl; }
 goose_e_pulisci() { esito=0; "$GOOSE" "$@" || esito=$?; pulisci_log; exit "$esito"; }
 
-# --clinico, prima del comando o subito dopo: la chat con il modello clinico invece del veloce.
+# Il modello lo sceglie il medico: la chat usa il veloce; `medagent clinico`, o --clinico prima del
+# comando o subito dopo, la apre con il clinico.
 PROFILO=veloce
 [ "${1:-}" = --clinico ] && { PROFILO=clinico; shift; }
 comando="${1:-chat}"
 [ $# -gt 0 ] && shift
 [ "${1:-}" = --clinico ] && { PROFILO=clinico; shift; }
+[ "$comando" = clinico ] && { comando=chat; PROFILO=clinico; }
 case "$comando" in
 chat)
     avvia "$PROFILO"; prepara_goose
-    [ "$PROFILO" = clinico ] && export GOOSE_MODEL=clinico
+    if [ "$PROFILO" = clinico ]; then
+        export GOOSE_MODEL=clinico
+        echo "Chat con il modello clinico (MedGemma 2 26B-A4B, se installato): più accurato, più lento."
+    else
+        echo "Chat con il modello veloce. Per le domande cliniche: medagent clinico"
+    fi
     goose_e_pulisci session "$@" ;;
 chiedi)
     [ $# -ge 1 ] || { echo "Uso: medagent chiedi [--clinico] \"DOMANDA\""; exit 2; }
@@ -129,7 +136,8 @@ stato)
     cat <<EOF
 Uso: medagent [comando]
   finestra             la finestra con i documenti in arrivo e le loro schede, nel browser
-  chat                 chat con l'agente (predefinito); --clinico: con il modello clinico
+  chat                 chat con l'agente, con il modello veloce (predefinito)
+  clinico              chat con il modello clinico (anche --clinico prima di un comando)
   chiedi "DOMANDA"     apre la chat con questa domanda (/exit per uscire); anche --clinico
   referto FILE         analisi di un referto con il modello clinico: valori fuori norma, criticità
   estrai FILE          la scheda di un documento (paziente, esami, diagnosi, terapie),

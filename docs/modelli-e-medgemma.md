@@ -452,7 +452,9 @@ stessa domanda clinica in goose:
 | 7 | come la 6, un'altra domanda (INR 3,8 in warfarin) | chiamata giusta, poi richiesta identica sei volte |
 
 Un modello da 4B non sceglie in modo costante quando chiedere aiuto e quando fermarsi, che è proprio
-il rischio di affidare la scelta a un modello. L'estensione resta nel pacchetto ma spenta. Due cose
+il rischio di affidare la scelta a un modello. L'estensione resta nel pacchetto ma spenta, e la scelta
+per la chat la fa il medico: `medagent` apre la chat con il modello veloce (e lo ricorda in una riga),
+`medagent clinico` con il clinico. Due cose
 nate dalle prove restano accese: il motore chiude un turno che si ripete in loop (lo stesso blocco
 di token tre volte di fila), e goose usa temperatura 0,2.
 

@@ -226,7 +226,7 @@ Per usarlo:
   $MEDAGENT_HOME/bin/medagent                  chat con l'agente
   $MEDAGENT_HOME/bin/medagent referto FILE     analisi di un referto con il modello clinico (PDF, Word, scansioni...)
   $MEDAGENT_HOME/bin/medagent estrai FILE      la scheda del documento, ricontrollata sul testo
-  $MEDAGENT_HOME/bin/medagent --clinico        la chat con il modello clinico
+  $MEDAGENT_HOME/bin/medagent clinico         la chat con il modello clinico
   $MEDAGENT_HOME/bin/medagent ferma            spegne i modelli e libera la RAM
 
 Per scrivere solo "medagent", aggiungi questa riga a ~/.bashrc (o ~/.zshrc):

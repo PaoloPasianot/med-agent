@@ -154,7 +154,7 @@ Poi apri un nuovo terminale.
 | `medagent estrai FILE` | la scheda del documento: paziente, esami, diagnosi, terapie, consigli, con ogni voce ricontrollata sul testo |
 | `medagent` | chat con l'agente goose: puoi chiedergli di leggere file e di lanciare comandi; prima di ogni comando chiede conferma; `/exit` per uscire |
 | `medagent chiedi "DOMANDA"` | apre la chat con questa domanda (per esempio `medagent chiedi "riassumi lettera.docx"`); `/exit` per uscire |
-| `medagent --clinico` | la chat con il modello clinico invece del veloce (anche `medagent chiedi --clinico "..."`) |
+| `medagent clinico` | la chat con il modello clinico invece del veloce (anche `medagent chiedi --clinico "..."`) |
 | `medagent pulisci` | cancella lo storico delle chat di goose e il prompt di sistema salvato |
 | `medagent stato` | dice quali modelli sono accesi, e se lo è la finestra |
 | `medagent ferma` | chiude la finestra, spegne i modelli e libera la RAM |
@@ -162,13 +162,16 @@ Poi apri un nuovo terminale.
 ### Due modelli: veloce e clinico
 
 MedAgent usa due modelli, ognuno per i compiti in cui rende meglio. La scelta la fa il
-compito, non un altro modello: così è prevedibile, e per ogni risposta clinica si sa quale
-modello l'ha scritta.
+compito, o il medico per la chat, non un altro modello: così è prevedibile, e per ogni
+risposta clinica si sa quale modello l'ha scritta. (Un consulto chiesto dal modello veloce
+al clinico è stato provato e lasciato spento: l'E4B non sceglieva in modo costante quando
+usarlo; vedi [modelli-e-medgemma.md](modelli-e-medgemma.md).) La chat parte con il modello
+veloce e lo ricorda in una riga; per le domande cliniche si apre con `medagent clinico`.
 
 | Profilo | Modello | Compiti |
 |---|---|---|
 | veloce | MedGemma 2 E4B | la chat con goose, le schede (`estrai`, la finestra) |
-| clinico | MedGemma 2 26B-A4B, se installato | `medagent referto`, `medagent --clinico` |
+| clinico | MedGemma 2 26B-A4B, se installato | `medagent referto`, `medagent clinico` |
 
 Senza il 26B il modello veloce fa anche il clinico. Davanti ai modelli c'è un piccolo router
 (`~/medagent/strumenti/router.py`) sull'indirizzo di sempre, `127.0.0.1:8000`: accende il modello

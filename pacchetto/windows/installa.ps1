@@ -299,6 +299,6 @@ Dal terminale, aprendone uno NUOVO (PowerShell o Prompt dei comandi):
   medagent referto FILE          analisi di un referto con il modello clinico (PDF, Word, scansioni...)
   medagent estrai FILE           la scheda del documento, ricontrollata sul testo
   medagent chiedi "DOMANDA"      apre la chat con questa domanda
-  medagent --clinico             la chat con il modello clinico
+  medagent clinico               la chat con il modello clinico
   medagent ferma                 spegne i modelli e libera la RAM
 "@
