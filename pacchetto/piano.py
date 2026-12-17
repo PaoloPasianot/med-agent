@@ -230,7 +230,7 @@ def modi(hw, modello, scheda=None):
                                           attesa={"scrittura": [40, 95], "lettura": [1000, 3500]},
                                           perche=f"tutto sulla scheda ({scheda['nome']}): in RAM restano solo le tabelle per strato"))
             elif utile >= 2.5:
-                elenco.append(_modo_llama(hw, scheda, modello, ram_gb=4.5, vram_gb=round(utile, 1),
+                elenco.append(_modo_llama(hw, scheda, modello, ram_gb=4.5, vram_gb=round(utile, 1), vram_min_gb=2.5,
                                           perche=f"sulla scheda ({scheda['nome']}) gli strati che ci stanno in {utile:g} GB, "
                                                  "gli altri sul processore: quanto rende va misurato"))
         elif utile >= m["scheda_gb"]:
@@ -249,11 +249,12 @@ def modi(hw, modello, scheda=None):
                     "gli esperti letti dal disco NVMe con letture dirette, perché in RAM non stanno tutti"
                 elenco.append(_modo_llama(
                     hw, scheda, modello, id="llama-cuda-cache", esperti="cache", ram_gb=round(min(in_ram, max(budget, 6.0)), 1),
-                    vram_gb=round(utile, 1), attesa={"scrittura": [15, 35]}, sperimentale=budget < in_ram,
+                    vram_gb=round(utile, 1), vram_min_gb=m["densa_gb"], attesa={"scrittura": [15, 35]}, sperimentale=budget < in_ram,
                     perche=f"sulla scheda ({scheda['nome']}) la parte densa e gli esperti più usati, {dove}"))
             if budget >= in_ram - sulla:
                 elenco.append(_modo_llama(
-                    hw, scheda, modello, ram_gb=round(in_ram - sulla, 1), vram_gb=round(utile, 1), attesa={"scrittura": [12, 30]},
+                    hw, scheda, modello, ram_gb=round(in_ram - sulla, 1), vram_gb=round(utile, 1), vram_min_gb=m["densa_gb"],
+                    attesa={"scrittura": [12, 30]},
                     perche=f"sulla scheda ({scheda['nome']}) la parte densa e gli esperti degli strati che ci stanno "
                            f"(circa {sulla:.0f} GB su {m['esperti_gb']:g}), gli altri in RAM"))
     elif scheda and scheda["tipo"] == "integrata":

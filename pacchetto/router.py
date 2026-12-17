@@ -3,10 +3,16 @@
 
 Ogni compito chiede un profilo, "veloce" (la chat, le schede: MedGemma 2 E4B) o "clinico" (l'analisi
 clinica: MedGemma 2 26B-A4B se è installato), oppure il nome di un modello. Il router accende il
-motore di quel modello (un `coli serve` su una porta sua) se è spento, gli passa la richiesta e
-restituisce la risposta man mano che arriva. Tiene accesi insieme i modelli che stanno nella RAM
-lasciando spazio al resto del PC; se non ci stanno, spegne quelli fermi prima di accenderne un altro.
-Ascolta solo su 127.0.0.1. Solo libreria standard di Python.
+motore di quel modello su una porta sua se è spento, gli passa la richiesta e restituisce la
+risposta man mano che arriva. Tiene accesi insieme i modelli che stanno nella RAM (e nella memoria
+della scheda video) lasciando spazio al resto del PC; se non ci stanno, spegne quelli fermi prima
+di accenderne un altro. Ascolta solo su 127.0.0.1. Solo libreria standard di Python.
+
+Come gira un modello lo dice piano.json, scritto da misura.py dopo aver provato questo PC: per ogni
+modello i "modi" dal più veloce, con il nostro motore sul processore (`coli serve`) o con
+llama.cpp su una scheda video (`llama-server`). Il router prova il primo; se non parte (un driver
+cambiato, la scheda occupata) passa al successivo e lo scrive nel registro. Senza piano.json c'è
+solo il nostro motore, come sempre. I comandi dei motori li costruisce motori.py.
 
   router.py avvia --casa ~/medagent --porta 8000 --ctx 8192 [--cap N] [--profilo veloce|clinico]
   router.py ferma --casa ~/medagent --porta 8000
@@ -26,6 +32,7 @@ import argparse
 import ctypes
 import http.client
 import http.server
+import importlib.util
 import json
 import os
 import signal
@@ -45,6 +52,101 @@ CATALOGO = (
 PROFILI = ("veloce", "clinico")
 RISERVA_GB = 8.0   # la RAM lasciata a Windows, al browser e ai programmi dello studio
 ATTESA_AVVIO = 900   # secondi: il primo avvio dopo l'accensione del PC legge il modello dal disco
+
+
+def accanto(nome):
+    """Un modulo accanto a questo file (python -I non mette la sua cartella nel path)."""
+    spec = importlib.util.spec_from_file_location(nome, os.path.join(os.path.dirname(os.path.abspath(__file__)), nome + ".py"))
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+motori = accanto("motori")
+
+
+def leggi_piano(casa):
+    """piano.json (di misura.py): {} se manca o non si legge."""
+    try:
+        with open(os.path.join(casa, "piano.json"), encoding="utf-8") as f:
+            dati = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return dati if isinstance(dati, dict) else {}
+
+
+def modi_di(piano, voce, cap):
+    """I modi di un modello, in ordine: quelli misurati del piano, poi sempre il nostro motore sul
+    processore. `cap` (gli esperti del 26B in RAM, scelti a mano o dall'installatore) vale per
+    il nostro motore se è dato."""
+    cap26 = cap if voce["id"] == "medgemma-2-26b" else ""
+    elenco = []
+    for m in ((piano.get("modelli") or {}).get(voce["id"]) or {}).get("modi") or []:
+        if isinstance(m, dict) and m.get("motore") in ("colibri", "llama") and m.get("id"):
+            elenco.append(dict(m))
+    if not any(m["motore"] == "colibri" for m in elenco):
+        elenco.append({"id": "colibri-cpu", "motore": "colibri", "dispositivo": "cpu"})
+    for m in elenco:
+        if m["motore"] == "colibri":
+            if cap26:
+                m["cap"] = int(cap26)
+            elif voce["id"] != "medgemma-2-26b":
+                m.pop("cap", None)
+            m["ram_gb"] = voce["ram"](int(m["cap"]) if m.get("cap") else 128)
+            m["vram_gb"] = 0.0
+        m.setdefault("ram_gb", voce["ram"](128))
+        m.setdefault("vram_gb", 0.0)
+    return elenco
+
+
+def _e_llama(pid):
+    """Se il processo con questo numero è un llama-server (il numero può essere passato a un altro)."""
+    try:
+        if os.name == "nt":
+            r = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"], stdin=subprocess.DEVNULL,
+                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=20, creationflags=0x08000000)
+            return b"llama-server" in r.stdout.lower()
+        if os.path.exists(f"/proc/{pid}/cmdline"):
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                return b"llama-server" in f.read()
+        r = subprocess.run(["ps", "-p", str(pid), "-o", "comm="], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                           stderr=subprocess.DEVNULL, timeout=20)
+        return b"llama-server" in r.stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def ferma_orfani(casa, registra=None):
+    """Spegne i llama-server rimasti accesi da un router che non c'è più: la loro chiave la sapeva
+    solo lui, quindi non si possono riusare. I loro numeri di processo stanno in log/motore-*.json."""
+    cartella = os.path.join(casa, "log")
+    try:
+        nomi = [n for n in os.listdir(cartella) if n.startswith("motore-") and n.endswith(".json")]
+    except OSError:
+        return
+    for nome in nomi:
+        percorso = os.path.join(cartella, nome)
+        try:
+            with open(percorso, encoding="utf-8") as f:
+                dati = json.load(f)
+            pid = int(dati.get("pid") or 0)
+        except (OSError, ValueError, TypeError):
+            dati, pid = {}, 0
+        if pid and dati.get("motore") == "llama" and _e_llama(pid):
+            if registra:
+                registra(f"spengo un llama-server rimasto acceso (processo {pid})")
+            try:
+                if os.name == "nt":
+                    subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                   stderr=subprocess.DEVNULL, timeout=30, creationflags=0x08000000)
+                else:
+                    os.kill(pid, signal.SIGTERM)
+            except (OSError, subprocess.SubprocessError):
+                pass
+        try:
+            os.remove(percorso)
+        except OSError:
+            pass
 
 
 def ram_totale_gb():
@@ -74,17 +176,29 @@ def risponde(porta, percorso="/v1/models", attesa=2.0):
 
 
 class Motore:
-    """Un modello e il suo `coli serve`."""
+    """Un modello e il motore che lo fa girare: `coli serve` o `llama-server`, secondo il modo."""
 
-    def __init__(self, voce, casa, porta_router, ctx, cap, registra):
+    def __init__(self, voce, casa, porta_router, ctx, cap, registra, modi=None):
         self.id, self.profilo = voce["id"], voce["profilo"]
         self.dir = os.path.join(casa, "modelli", self.id)
         self.porta = porta_router + voce["scarto"]
-        self.cap = cap if self.id == "medgemma-2-26b" else ""
-        self.ram = voce["ram"](int(self.cap) if self.cap else 128)
+        self.modi = modi or modi_di({}, voce, cap)
+        self.modo, self.chiave, self.vram_presa = None, "", 0.0   # il modo acceso, la sua chiave, la memoria di scheda che tiene
         self.casa, self.ctx, self.registra = casa, ctx, registra
         self.proc, self.stato, self.errore, self.in_corso = None, "spento", "", 0
         self.blocco, self.blocco_conto = threading.Lock(), threading.Lock()
+
+    @property
+    def ram(self):   # la RAM che occupa acceso, in GB: quella del modo acceso, o del primo che si proverà
+        return (self.modo or self.modi[0])["ram_gb"]
+
+    @property
+    def vram(self):   # la memoria di scheda che vorrebbe
+        return (self.modo or self.modi[0])["vram_gb"]
+
+    @property
+    def vram_minima(self):   # quella con cui il suo primo modo ha ancora senso (llama.cpp si adatta a ciò che trova libero)
+        return self.modi[0].get("vram_min_gb", self.modi[0]["vram_gb"])
 
     def entra(self):   # una richiesta in corso su questo modello: non si spegne
         with self.blocco_conto:
@@ -100,83 +214,125 @@ class Motore:
     def acceso(self):
         return (self.proc is not None and self.proc.poll() is None) or risponde(self.porta)
 
-    def avvia(self):
-        """Accende il motore e aspetta che risponda; False (con self.errore) se non parte."""
-        if risponde(self.porta):
+    def _file_log(self):
+        return os.path.join(self.casa, "log", f"modello-{self.id}.log")
+
+    def _file_processo(self):
+        return os.path.join(self.casa, "log", f"motore-{self.id}.json")
+
+    def avvia(self, scheda_libera=None):
+        """Accende il motore nel primo modo che parte e aspetta che risponda; False (con self.errore)
+        se non parte in nessuno. scheda_libera: i GB di scheda che gli altri modelli lasciano."""
+        if self.proc is None and risponde(self.porta):   # un nostro motore già acceso (da un router precedente)
+            self.modo = next(m for m in self.modi if m["motore"] == "colibri")
             self.stato = "pronto"
             return True
-        coli = os.path.join(self.casa, "colibri", "c", "coli")
-        comando = [sys.executable, coli, "serve", "--model", self.dir, "--ctx", str(self.ctx),
-                   "--port", str(self.porta), "--model-id", self.id]
-        if self.cap:
-            comando += ["--cap", str(self.cap)]
-        # Lo stato già letto del prompt di sistema (istruzioni e strumenti, mai il testo dei messaggi)
-        # va su disco, così una nuova sessione non lo rilegge: `medagent pulisci` lo cancella.
-        cache = os.path.join(self.casa, "cache")
-        os.makedirs(cache, exist_ok=True)
-        ambiente = dict(os.environ, GEMMA4_KV_DIR=cache)
-        # Il modello veloce legge e usa gli strumenti: il suo ragionamento si ferma a 256 token (il
-        # clinico ne ha 512, il tetto del motore), salvo una scelta a mano. Più lungo girava a vuoto:
-        # con 512 una domanda sui farmaci arrivava al tetto e poi chiedeva solo altri dati.
-        if self.profilo == "veloce" and "GEMMA4_THINK_BUDGET" not in os.environ:
-            ambiente["GEMMA4_THINK_BUDGET"] = "256"
-        log = open(os.path.join(self.casa, "log", f"modello-{self.id}.log"), "wb")
+        for i, modo in enumerate(self.modi):
+            if self._avvia_modo(modo, primo=(i == 0)):
+                self.vram_presa = modo["vram_gb"] if scheda_libera is None else max(min(modo["vram_gb"], scheda_libera), 0.0)
+                return True
+            if i + 1 < len(self.modi):
+                self.registra(f"{self.id}: il modo {modo['id']} non è partito, provo {self.modi[i + 1]['id']}")
+        self.stato = "errore"
+        return False
+
+    def _avvia_modo(self, modo, primo=True):
+        llama = modo["motore"] == "llama"
+        chiave = motori.nuova_chiave() if llama else ""
+        try:
+            comando, ambiente = motori.comando(self.casa, self.id, self.profilo, self.porta, self.ctx, modo, chiave)
+        except motori.ErroreMotore as e:
+            self.errore = f"il modello {self.id} non può partire nel modo {modo['id']}: {e}"
+            self.registra(self.errore)
+            return False
+        log = open(self._file_log(), "wb" if primo else "ab")
         # Windows: la console nascosta del router (medagent lo avvia senza finestra) passa al motore,
-        # così nemmeno gemma4.exe apre una finestra; un gruppo suo, perché un Ctrl+C al router non lo
+        # così nemmeno lui apre una finestra; un gruppo suo, perché un Ctrl+C al router non lo
         # raggiunga. Altrove una sessione sua, per la stessa ragione.
         opzioni = {"creationflags": 0x00000200} if os.name == "nt" else {"start_new_session": True}
-        self.registra(f"accendo {self.id} sulla porta {self.porta}")
+        self.registra(f"accendo {self.id} sulla porta {self.porta} ({modo['id']})")
         self.stato, self.errore = "avvio", ""
-        self.proc = subprocess.Popen(comando, env=ambiente, stdin=subprocess.DEVNULL, stdout=log,
-                                     stderr=subprocess.STDOUT, **opzioni)
+        try:
+            self.proc = subprocess.Popen(comando, env=ambiente, stdin=subprocess.DEVNULL, stdout=log,
+                                         stderr=subprocess.STDOUT, **opzioni)
+        except OSError as e:
+            log.close()
+            self.errore = f"il modello {self.id} non parte nel modo {modo['id']}: {e}"
+            self.registra(self.errore)
+            self.proc = None
+            return False
         log.close()
+        self.modo, self.chiave = modo, chiave
+        try:
+            with open(self._file_processo(), "w", encoding="utf-8") as f:
+                json.dump({"pid": self.proc.pid, "motore": modo["motore"], "modo": modo["id"]}, f)
+        except OSError:
+            pass
+        pronto = "/health" if llama else "/v1/models"   # llama-server risponde 200 solo a modello caricato
         fine = time.time() + ATTESA_AVVIO
         while time.time() < fine:
-            if risponde(self.porta):
+            if risponde(self.porta, pronto):
                 self.stato = "pronto"
-                self.registra(f"{self.id} pronto")
+                self.registra(f"{self.id} pronto ({modo['id']})")
                 return True
             if self.proc.poll() is not None:
                 break
             time.sleep(0.5)
-        self.stato = "errore"
-        self.errore = (f"il modello {self.id} non è partito (log: {os.path.join(self.casa, 'log', f'modello-{self.id}.log')})"
+        self.errore = (f"il modello {self.id} non è partito nel modo {modo['id']} (log: {self._file_log()})"
                        if self.proc.poll() is not None else f"il modello {self.id} non risponde dopo {ATTESA_AVVIO} s")
         self.registra(self.errore)
         self.ferma()
-        self.stato = "errore"
         return False
 
     def ferma(self):
+        llama = bool(self.modo and self.modo["motore"] == "llama")
         if not self.acceso():
-            self.proc, self.stato = None, "spento"
+            self.proc, self.stato, self.modo, self.chiave, self.vram_presa = None, "spento", None, "", 0.0
             return
         self.registra(f"spengo {self.id}")
-        coli = os.path.join(self.casa, "colibri", "c", "coli")
-        try:
-            subprocess.run([sys.executable, coli, "stop", "--port", str(self.porta)], stdin=subprocess.DEVNULL,
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
-        except (OSError, subprocess.TimeoutExpired):
-            pass
+        if llama:
+            if self.proc is not None and self.proc.poll() is None:
+                self.proc.terminate()   # llama-server chiude al segnale; su Windows il processo finisce subito
+        else:
+            coli = os.path.join(self.casa, "colibri", "c", "coli")
+            try:
+                subprocess.run([sys.executable, coli, "stop", "--port", str(self.porta)], stdin=subprocess.DEVNULL,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
         if self.proc is not None:
             try:
                 self.proc.wait(timeout=30)
             except subprocess.TimeoutExpired:
                 self.proc.kill()
-        self.proc, self.stato = None, "spento"
+                try:
+                    self.proc.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    pass
+        try:
+            os.remove(self._file_processo())
+        except OSError:
+            pass
+        self.proc, self.stato, self.modo, self.chiave, self.vram_presa = None, "spento", None, "", 0.0
 
 
 class Router:
     def __init__(self, casa, porta, ctx, cap):
         self.casa, self.porta = casa, porta
         self.log = open(os.path.join(casa, "log", "router.log"), "a", encoding="utf-8")
-        self.motori = [Motore(v, casa, porta, ctx, cap, self.registra) for v in CATALOGO]
+        ferma_orfani(casa, self.registra)
+        piano = leggi_piano(casa)
+        self.motori = [Motore(v, casa, porta, ctx, cap, self.registra, modi_di(piano, v, cap)) for v in CATALOGO]
         self.ram = ram_totale_gb()
         self.budget = max(self.ram - RISERVA_GB, 0.0)
+        # La memoria della scheda video dedicata su cui girano i modi di llama.cpp (None: nessuna da contare)
+        scheda = piano.get("scheda") if isinstance(piano.get("scheda"), dict) else {}
+        self.scheda = scheda.get("utile_gb") if scheda.get("tipo") == "dedicata" else None
         self.blocco_ram = threading.Lock()
-        installati = [m.id for m in self.motori if m.installato()]
-        self.registra(f"router su 127.0.0.1:{porta}: RAM {self.ram:.0f} GB, {self.budget:.0f} per i modelli; "
-                      f"installati: {', '.join(installati) or 'nessuno'}")
+        installati = [f"{m.id} ({m.modi[0]['id']})" for m in self.motori if m.installato()]
+        self.registra(f"router su 127.0.0.1:{porta}: RAM {self.ram:.0f} GB, {self.budget:.0f} per i modelli"
+                      + (f", scheda {self.scheda:g} GB" if self.scheda else "")
+                      + f"; installati: {', '.join(installati) or 'nessuno'}")
 
     def registra(self, riga):
         self.log.write(time.strftime("%Y-%m-%d %H:%M:%S ") + riga + "\n")
@@ -209,10 +365,10 @@ class Router:
             with self.blocco_ram:
                 altri = [m for m in self.motori if m is not motore and m.acceso()]
                 limite = time.time() + 1800
-                while altri and sum(m.ram for m in altri) + motore.ram > self.budget:
+                while altri and self._stretti(altri, motore):
                     fermi = [m for m in altri if m.in_corso == 0]
                     if fermi:
-                        self.registra(f"{motore.id} e {fermi[0].id} insieme non stanno in {self.budget:.0f} GB")
+                        self.registra(f"{motore.id} e {fermi[0].id} insieme non stanno: {self._stretti(altri, motore)}")
                         fermi[0].ferma()
                         altri.remove(fermi[0])
                     elif time.time() > limite:
@@ -220,12 +376,25 @@ class Router:
                         return False
                     else:
                         time.sleep(1)
-            return motore.avvia()
+                libera = None if self.scheda is None else self.scheda - sum(m.vram_presa for m in altri)
+            return motore.avvia(libera)
+
+    def _stretti(self, altri, motore):
+        """Perché il modello non sta insieme a quelli accesi ("" se ci sta): la RAM, o la scheda video.
+        Sulla scheda un modello acceso tiene ciò che ha preso; a quello nuovo basta il suo minimo,
+        perché llama.cpp si adatta alla memoria che trova libera."""
+        if sum(m.ram for m in altri) + motore.ram > self.budget:
+            return f"la RAM per i modelli è di {self.budget:.0f} GB"
+        if self.scheda is not None and motore.vram_minima > 0 \
+                and sum(m.vram_presa for m in altri) + motore.vram_minima > self.scheda:
+            return f"la scheda video ha {self.scheda:g} GB"
+        return ""
 
     def stato(self):
         return {"ram_gb": round(self.ram, 1), "budget_gb": round(self.budget, 1),
+                "scheda_gb": self.scheda,
                 "modelli": [{"id": m.id, "profilo": m.profilo, "installato": m.installato(), "porta": m.porta,
-                             "ram_gb": round(m.ram, 1), "in_corso": m.in_corso,
+                             "ram_gb": round(m.ram, 1), "in_corso": m.in_corso, "modo": (m.modo or m.modi[0])["id"],
                              "stato": (m.stato if m.acceso() or m.stato == "errore" else "spento"),
                              "errore": m.errore} for m in self.motori]}
 
@@ -289,7 +458,8 @@ class Gestore(http.server.BaseHTTPRequestHandler):
                     ok = router.prepara(motore)
                 finally:
                     motore.esce()
-                return self._json(200 if ok else 503, {"id": motore.id, "pronto": ok, "errore": motore.errore})
+                return self._json(200 if ok else 503, {"id": motore.id, "pronto": ok, "errore": motore.errore,
+                                                       "modo": motore.modo["id"] if motore.modo else ""})
             if parti.path == "/medagent/spegni":
                 self._json(200, {"spegnimento": True})
                 threading.Thread(target=self.server.spegni, daemon=True).start()
@@ -321,6 +491,8 @@ class Gestore(http.server.BaseHTTPRequestHandler):
                 return self._errore(503, motore.errore or f"il modello {motore.id} non è pronto")
             c = http.client.HTTPConnection("127.0.0.1", motore.porta, timeout=3600)
             intestazioni = {"Content-Type": "application/json"} if corpo is not None else {}
+            if motore.chiave:   # llama-server risponde solo a chi ha la chiave: la sa il router, non chi chiama
+                intestazioni["Authorization"] = "Bearer " + motore.chiave
             c.request("POST" if corpo is not None else "GET", self.path, body=corpo, headers=intestazioni)
             r = c.getresponse()
             self.send_response(r.status)
@@ -441,7 +613,7 @@ def avvia(a):
     codice, dati = _chiedi(a.porta, "POST", f"/medagent/prepara?profilo={urllib.parse.quote(a.profilo)}",
                            attesa=ATTESA_AVVIO + 1900)
     if codice == 200 and dati and dati.get("pronto"):
-        print(f"Modello pronto ({dati['id']}).")
+        print(f"Modello pronto ({dati['id']}" + (f", {dati['modo']}" if dati.get("modo") else "") + ").")
         return 0
     errore = (dati or {}).get("errore") or ((dati or {}).get("error") or {}).get("message") or "il router non risponde"
     print(f"Il modello non è partito: {errore}")
@@ -456,6 +628,7 @@ def ferma(a):
                 break
             time.sleep(0.5)
     # un modello di una versione precedente, o un motore rimasto acceso
+    ferma_orfani(a.casa)
     for porta in (a.porta,) + tuple(a.porta + v["scarto"] for v in CATALOGO):
         if risponde(porta):
             _coli_stop(a.casa, porta)
@@ -471,7 +644,7 @@ def stato(a):
     print(f"Router attivo su http://127.0.0.1:{a.porta} (RAM {dati['ram_gb']:.0f} GB, {dati['budget_gb']:.0f} per i modelli)")
     for m in dati["modelli"]:
         if m["installato"]:
-            riga = f"  {m['profilo']:8s} {m['id']:16s} {m['stato']}"
+            riga = f"  {m['profilo']:8s} {m['id']:16s} {m['stato']:7s} {m.get('modo', '')}"
             if m["errore"]:
                 riga += f" ({m['errore']})"
             print(riga)
