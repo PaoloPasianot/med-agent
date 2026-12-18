@@ -240,15 +240,19 @@ manca di più**: nessuna delle strade su scheda video è stata ancora misurata d
 
 | | Dove | Esito |
 |---|---|---|
-| Scansione, piano, installazione dei motori, router, misura: 72 prove | server di prova (Linux) | passano |
-| Le stesse prove, e la scansione vera della macchina | GitHub Actions: Linux, Windows, macOS | vedi sotto |
-| llama.cpp v1.2.0 scaricato, installato e acceso dal router con un modello da 1 MB: impronte, chiave (401 senza), pagina di chat spenta, arresto, pulizia di un server rimasto acceso | server di prova e GitHub Actions | vedi sotto |
+| Scansione, piano, installazione dei motori, router, misura: 73 prove | server di prova (Linux) e, a ogni modifica, GitHub Actions su Linux, Windows 11 e macOS (`.github/workflows/motori.yml`) | passano su Linux e Windows; macOS: vedi sotto |
+| La scansione vera della macchina, su Windows | GitHub Actions (Windows Server, AMD EPYC, nessuna scheda) | legge processore, RAM e moduli, disco, nessuna scheda (quella finta di Microsoft è scartata); ha scambiato "Microsoft Hyper-V Input" per una NPU: corretto |
+| llama.cpp v1.2.0 scaricato, installato e acceso dal router con un modello da 1 MB: impronte, chiave (401 senza), pagina di chat spenta, salto di un modo che non parte, arresto, pulizia di un server rimasto acceso | server di prova; GitHub Actions su Linux e **Windows** (pacchetto Vulkan, acceso in 8,5 s) | passa |
 | `installa.sh` per intero, poi `medagent motore installa`, `misura`, `hardware`, `referto`, `stato`, `ferma` | server di prova, con MedGemma 2 E4B | funzionano |
 | E4B con i due motori sul processore: velocità, risposta, strumenti | server di prova | tabella sopra |
-| Il router che salta un modo che non parte, con llama.cpp vero | server di prova | passa al successivo in meno di un secondo |
 | **Una scheda video vera** (CUDA, Vulkan, Metal), con qualunque modello | nessuno | **non provato** |
 | **Il 26B con llama.cpp**, in qualunque modo | nessuno | **non provato** |
 | **`INSTALLA.bat` e `medagent.ps1` con i comandi nuovi** | nessuno (in CI gira il Python, non gli script PowerShell) | **non provato** |
+
+Su macOS la prima cosa che la CI ha trovato non riguarda i motori: lì un server HTTP di Python
+impiegava circa 13 secondi a rispondere dopo l'avvio, perché `http.server` prima di ascoltare
+chiede al sistema il nome del proprio indirizzo. Valeva anche per il router vero; ora quella
+domanda non la fa più.
 
 ## Rischi e punti aperti
 

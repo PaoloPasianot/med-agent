@@ -22,6 +22,7 @@ import re
 import secrets
 import shutil
 import signal
+import socketserver
 import subprocess
 import sys
 import threading
@@ -419,13 +420,21 @@ def spegni_quella_aperta(aperta):
         return False
 
 
+class _Servizio(http.server.ThreadingHTTPServer):
+    def server_bind(self):
+        # Come nel router: http.server, partendo, chiede al sistema il nome di 127.0.0.1, e su alcuni
+        # Mac la risposta arriva dopo più di dieci secondi. Alla finestra quel nome non serve.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = "127.0.0.1", self.server_address[1]
+
+
 def servizio(app, porta, tentativi=20):
     """Il servizio HTTP sulla prima porta libera a partire da `porta`, solo su 127.0.0.1."""
     gettone = secrets.token_urlsafe(24)
     gestore = type("RichiestaDiQuestaFinestra", (Richiesta,), {"app": app, "gettone": gettone})
     for p in range(porta, porta + tentativi):
         try:
-            return http.server.ThreadingHTTPServer(("127.0.0.1", p), gestore), gettone
+            return _Servizio(("127.0.0.1", p), gestore), gettone
         except OSError:
             continue
     raise OSError(f"nessuna porta libera tra {porta} e {porta + tentativi - 1}")
