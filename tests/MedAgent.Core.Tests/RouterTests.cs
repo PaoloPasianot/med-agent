@@ -54,14 +54,18 @@ public sealed class RouterTests
         return Path.Combine(directory.FullName, "pacchetto");
     }
 
-    /// <summary>Una porta libera con libere anche quelle dei due motori, che il router mette a +11 e +12.</summary>
+    /// <summary>
+    /// Una porta libera con libere anche quelle dei due motori, che il router mette a +11 e +12.
+    /// Si sceglie fuori dalle porte che il sistema assegna da sé: quelle le prendono, una dopo
+    /// l'altra, i motori finti delle altre prove che girano nello stesso momento, e su Windows
+    /// la +11 sarebbe occupata prima che il router la usi.
+    /// </summary>
     private static int FreePorts()
     {
-        // Prima quella che dà il sistema; se le vicine sono occupate o riservate, una a caso tra quelle non effimere.
         for (var attempt = 0; attempt < 200; attempt++)
         {
-            var port = attempt < 20 ? FakeEngine.FreePort() : Random.Shared.Next(20000, 45000);
-            if (port <= 65500 && IsFree(port) && EngineOffsets.All(offset => IsFree(port + offset)))
+            var port = Random.Shared.Next(20000, 30000);
+            if (IsFree(port) && EngineOffsets.All(offset => IsFree(port + offset)))
             {
                 return port;
             }
