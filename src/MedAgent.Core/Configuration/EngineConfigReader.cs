@@ -86,9 +86,12 @@ public static class EngineConfigReader
         {
             // Il pacchetto con il router: i modelli si accendono e si spengono come fa lo script medagent,
             // così l'applicazione e il comando medagent non si contendono la porta.
-            arguments = ["-I", paths.RouterScript, "avvia", "--casa", paths.Home, "--porta", port, "--ctx", context, "--cap=" + cap, "--profilo", "veloce"];
+            // "-X utf8": quel che il router dice (per esempio perché un modello non parte) arriva in
+            // UTF-8 anche su Windows, dove altrimenti userebbe la codifica locale e le lettere
+            // accentate si rovinerebbero.
+            arguments = ["-X", "utf8", "-I", paths.RouterScript, "avvia", "--casa", paths.Home, "--porta", port, "--ctx", context, "--cap=" + cap, "--profilo", "veloce"];
             result["Model:StartCommandReturns"] = "true";
-            Set("Model:StopArguments", ["-I", paths.RouterScript, "ferma", "--casa", paths.Home, "--porta", port]);
+            Set("Model:StopArguments", ["-X", "utf8", "-I", paths.RouterScript, "ferma", "--casa", paths.Home, "--porta", port]);
         }
         else if (values.TryGetValue("dir_modello", out var modelDirectory) && modelDirectory.Length > 0)
         {

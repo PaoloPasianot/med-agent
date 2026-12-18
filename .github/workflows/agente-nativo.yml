@@ -97,5 +97,14 @@ jobs:
           Write-Host "::notice title=Prove del desktop::$(($lines | Where-Object { $_ -match 'total:|succeeded:|skipped:|failed:|Inconclusive|primo piano' }) -join ' ')"
       - name: Compila le prove
         run: dotnet build MedAgent.Portabile.slnf
+      # Gli errori finiscono nelle annotazioni, così si leggono anche senza aprire il registro.
       - name: Prove
-        run: dotnet test --solution MedAgent.Portabile.slnf --no-build
+        shell: pwsh
+        run: |
+          dotnet test --solution MedAgent.Portabile.slnf --no-build 2>&1 | Tee-Object -FilePath prove.log
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            $why = (Get-Content prove.log | Where-Object { $_ -match '^failed|Assert|xception|expected|actual|Errore|Il modello|non ' } | Select-Object -First 40) -join ' ~ '
+            Write-Host "::error title=Prove su Windows::$($why.Substring(0, [Math]::Min(1900, $why.Length)))"
+            exit 1
+          }

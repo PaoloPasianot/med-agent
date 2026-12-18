@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Text;
 using MedAgent.Core.Configuration;
 using MedAgent.Core.Diagnostics;
 using Microsoft.Extensions.Logging;
@@ -82,6 +83,8 @@ public sealed class ModelHost : IModelHost, IDisposable
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             RedirectStandardInput = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
         };
         foreach (var argument in _options.StartArguments)
         {

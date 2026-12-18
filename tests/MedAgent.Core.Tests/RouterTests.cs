@@ -159,6 +159,14 @@ public sealed class RouterTests
             await host.StopAsync();
 
             Assert.IsFalse(await host.IsReadyAsync(), "Ferma spegne il router");
+
+            // Un processo appena chiuso può tenere la porta ancora un istante.
+            var limit = Environment.TickCount64 + 20_000;
+            while (!(IsFree(port) && EngineOffsets.All(offset => IsFree(port + offset))) && Environment.TickCount64 < limit)
+            {
+                await Task.Delay(250);
+            }
+
             Assert.IsTrue(IsFree(port) && EngineOffsets.All(offset => IsFree(port + offset)), "e i motori che aveva acceso");
         }
         finally
@@ -169,7 +177,7 @@ public sealed class RouterTests
             {
                 Directory.Delete(home, recursive: true);
             }
-            catch (IOException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 // Su Windows un file di log può restare aperto un istante: è una cartella temporanea.
             }
@@ -209,7 +217,7 @@ public sealed class RouterTests
         {
             var failure = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => host.StartAsync());
 
-            StringAssert.StartsWith(failure.Message, "Il modello non è partito:", failure.Message);
+            StringAssert.StartsWith(failure.Message, "Il modello non è partito:", failure.Message, "il motivo arriva com'è scritto, accenti compresi");
             StringAssert.Contains(failure.Message, "server.log");
         }
         finally
@@ -219,7 +227,7 @@ public sealed class RouterTests
             {
                 Directory.Delete(home, recursive: true);
             }
-            catch (IOException)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 // Cartella temporanea.
             }

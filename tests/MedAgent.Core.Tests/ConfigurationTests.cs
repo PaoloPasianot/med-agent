@@ -50,10 +50,10 @@ public sealed class ConfigurationTests
 
         Assert.AreEqual("C:\\Python312\\python.exe", model.StartCommand);
         CollectionAssert.AreEqual(
-            (string[])["-I", paths.RouterScript, "avvia", "--casa", paths.Home, "--porta", "8123", "--ctx", "8192", "--cap=", "--profilo", "veloce"],
+            (string[])["-X", "utf8", "-I", paths.RouterScript, "avvia", "--casa", paths.Home, "--porta", "8123", "--ctx", "8192", "--cap=", "--profilo", "veloce"],
             model.StartArguments.ToArray());
         Assert.IsTrue(model.StartCommandReturns, "router.py avvia torna quando il modello è pronto");
-        CollectionAssert.AreEqual((string[])["-I", paths.RouterScript, "ferma", "--casa", paths.Home, "--porta", "8123"], model.StopArguments.ToArray());
+        CollectionAssert.AreEqual((string[])["-X", "utf8", "-I", paths.RouterScript, "ferma", "--casa", paths.Home, "--porta", "8123"], model.StopArguments.ToArray());
         Assert.AreEqual("medgemma-2-e4b", model.ModelId);
         Assert.AreEqual("medgemma-2-e4b", model.RecordsModelId);
 
