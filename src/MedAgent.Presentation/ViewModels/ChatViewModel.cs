@@ -9,6 +9,17 @@ using MedAgent.Presentation.Services;
 
 namespace MedAgent.Presentation.ViewModels;
 
+/// <summary>Una cosa da fare dell'elenco dell'agente.</summary>
+public sealed class TodoItemViewModel(string text, bool done)
+{
+    public string Text { get; } = text;
+
+    public bool Done { get; } = done;
+
+    /// <summary>Il nome che una tecnologia assistiva legge: dice anche se è fatta.</summary>
+    public string AccessibleName => Done ? $"Fatta: {Text}" : $"Da fare: {Text}";
+}
+
 /// <summary>La chat (FR-101, FR-108): messaggi in arrivo, conferme, Stop, contesto.</summary>
 public sealed partial class ChatViewModel : ObservableObject, IDisposable
 {
@@ -31,6 +42,16 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
     }
 
     public ObservableCollection<ChatItemViewModel> Items { get; } = [];
+
+    /// <summary>Le cose da fare che l'agente si è scritto per questa conversazione (FR-223).</summary>
+    public ObservableCollection<TodoItemViewModel> Todos { get; } = [];
+
+    [ObservableProperty]
+    public partial bool HasTodos { get; set; }
+
+    /// <summary>"2 di 5 fatte".</summary>
+    [ObservableProperty]
+    public partial string TodosSummary { get; set; } = "";
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SendCommand))]
@@ -233,6 +254,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
     {
         _conversation = null;
         Items.Clear();
+        ShowTodos([]);
         PendingApproval = null;
         CanRetry = false;
         IsEditingLast = false;
@@ -286,6 +308,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         PendingApproval = null;
         CanRetry = false;
         ShowUsage(conversation.Usage);
+        ShowTodos(conversation.GetTodos());
         OnPropertyChanged(nameof(IsEmpty));
     }
 
@@ -362,6 +385,9 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
                 }
 
                 break;
+            case TodoUpdated todos:
+                ShowTodos(todos.Items);
+                break;
             case ApprovalRequested approval:
                 PendingApproval = new ApprovalViewModel(approval.Request);
                 break;
@@ -378,6 +404,13 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
                 break;
             case TurnCompleted completed:
                 CanRetry = completed.Outcome == TurnOutcome.NoAnswer;
+
+                // Rifare o modificare un messaggio può togliere l'elenco che era stato scritto dopo.
+                if (_conversation is { } current)
+                {
+                    ShowTodos(current.GetTodos());
+                }
+
                 break;
         }
     }
@@ -388,6 +421,22 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         _reasoning = null;
         Items.Add(new ChatItemViewModel(ChatItemKind.Notice, message) { Severity = kind });
         OnPropertyChanged(nameof(IsEmpty));
+    }
+
+    private void ShowTodos(IReadOnlyList<MedAgent.Core.Tools.TodoItem> items)
+    {
+        if (!Todos.Select(t => (t.Text, t.Done)).SequenceEqual(items.Select(i => (i.Text, i.Done))))
+        {
+            Todos.Clear();
+            foreach (var item in items)
+            {
+                Todos.Add(new TodoItemViewModel(item.Text, item.Done));
+            }
+        }
+
+        HasTodos = Todos.Count > 0;
+        var done = Todos.Count(t => t.Done);
+        TodosSummary = Todos.Count == 0 ? "" : $"{done} di {Todos.Count} fatte";
     }
 
     private void ShowUsage(ContextUsage usage)

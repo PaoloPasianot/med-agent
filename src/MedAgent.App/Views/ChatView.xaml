@@ -150,10 +150,15 @@
             </Button>
         </Grid>
 
+        <Grid Grid.Row="1" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
         <ListView
             x:Name="MessageList"
             x:Uid="MessageList"
-            Grid.Row="1"
             IsItemClickEnabled="False"
             ItemTemplateSelector="{StaticResource ChatItemSelector}"
             ItemsSource="{x:Bind ViewModel.Items}"
@@ -161,7 +166,6 @@
 
         <!-- Cosa sa fare e che può sbagliare (linee guida persona-AI, G1 e G2) -->
         <StackPanel
-            Grid.Row="1"
             MaxWidth="520"
             HorizontalAlignment="Center"
             VerticalAlignment="Center"
@@ -175,6 +179,36 @@
                 HorizontalTextAlignment="Center"
                 TextWrapping="Wrap" />
         </StackPanel>
+
+            <!-- Le cose da fare che l'agente si è scritto (FR-223): si guardano, non si toccano -->
+            <Border
+                Grid.Column="1"
+                Width="280"
+                VerticalAlignment="Top"
+                Style="{StaticResource CardBorderStyle}"
+                Visibility="{x:Bind ViewModel.HasTodos, Mode=OneWay}">
+                <StackPanel Spacing="8">
+                    <TextBlock x:Uid="TodosHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="{x:Bind ViewModel.TodosSummary, Mode=OneWay}" />
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.Todos}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:TodoItemViewModel">
+                                <CheckBox
+                                    AutomationProperties.Name="{x:Bind AccessibleName}"
+                                    IsChecked="{x:Bind Done}"
+                                    IsHitTestVisible="False"
+                                    IsTabStop="False">
+                                    <TextBlock Text="{x:Bind Text}" TextWrapping="Wrap" />
+                                </CheckBox>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </Grid>
 
         <!-- La richiesta di conferma: sta nella conversazione, non in una finestra che si chiude per sbaglio -->
         <Border

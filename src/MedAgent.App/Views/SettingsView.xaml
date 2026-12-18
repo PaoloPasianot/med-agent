@@ -84,6 +84,42 @@
                 </StackPanel>
             </Border>
 
+            <!-- Cose da fare e skill -->
+            <TextBlock x:Uid="TodoHeader" Margin="0,12,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <Border Style="{StaticResource CardBorderStyle}">
+                <StackPanel Spacing="8">
+                    <ToggleSwitch x:Uid="TodoListSwitch" IsOn="{x:Bind ViewModel.TodoList, Mode=TwoWay}" />
+                    <TextBlock
+                        x:Uid="TodoNote"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <TextBlock x:Uid="SkillsHeader" Margin="0,12,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <Border Style="{StaticResource CardBorderStyle}">
+                <StackPanel Spacing="8">
+                    <TextBlock
+                        x:Uid="SkillsNote"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        TextWrapping="Wrap" />
+                    <TextBlock x:Uid="SkillsEmpty" Visibility="{x:Bind ViewModel.HasNoSkills, Mode=OneWay}" />
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.Skills}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <TextBlock Margin="0,0,0,4" Text="{x:Bind}" TextWrapping="Wrap" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        IsTextSelectionEnabled="True"
+                        Text="{x:Bind ViewModel.SkillsFolder}"
+                        TextWrapping="Wrap" />
+                    <Button x:Uid="OpenSkillsFolderButton" Command="{x:Bind ViewModel.OpenSkillsFolderCommand}" />
+                </StackPanel>
+            </Border>
+
             <!-- Estensioni -->
             <TextBlock x:Uid="ExtensionsHeader" Margin="0,12,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
             <Border Style="{StaticResource CardBorderStyle}">
@@ -141,7 +177,7 @@
             <TextBlock x:Uid="ModelHeader" Margin="0,12,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
             <Border Style="{StaticResource CardBorderStyle}">
                 <StackPanel Spacing="4">
-                    <TextBlock IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.ModelId}" />
+                    <TextBlock IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.ModelId, Mode=OneWay}" />
                     <TextBlock
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         IsTextSelectionEnabled="True"
@@ -151,6 +187,21 @@
                         <TextBlock x:Uid="ModelStoppedText" VerticalAlignment="Center" Visibility="{x:Bind Main.IsModelStopped, Mode=OneWay}" />
                         <Button x:Uid="StartModelSettingsButton" Command="{x:Bind Main.StartModelCommand}" />
                         <Button x:Uid="StopModelButton" Command="{x:Bind Main.StopModelCommand}" />
+                    </StackPanel>
+                    <!-- La scelta del modello (FR-212): compare solo se ce n'è più di uno installato -->
+                    <StackPanel Margin="0,12,0,0" Spacing="8" Visibility="{x:Bind Main.HasModelChoice, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <ComboBox
+                                x:Uid="ModelChoiceBox"
+                                MinWidth="280"
+                                ItemsSource="{x:Bind Main.Models}"
+                                SelectedItem="{x:Bind Main.SelectedModel, Mode=TwoWay}" />
+                            <Button x:Uid="SwitchModelButton" VerticalAlignment="Bottom" Command="{x:Bind Main.SwitchModelCommand}" />
+                        </StackPanel>
+                        <TextBlock
+                            x:Uid="ModelChoiceNote"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            TextWrapping="Wrap" />
                     </StackPanel>
                     <TextBlock x:Uid="PrivacyNote" Margin="0,8,0,0" TextWrapping="Wrap" />
                     <TextBlock

@@ -567,4 +567,40 @@
   <data name="DoneKeepButton.Content" xml:space="preserve">
     <value>Fatto: lascia il documento nella cartella</value>
   </data>
+  <data name="TodosHeader.Text" xml:space="preserve">
+    <value>Cose da fare</value>
+  </data>
+  <data name="TodoHeader.Text" xml:space="preserve">
+    <value>Cose da fare</value>
+  </data>
+  <data name="TodoListSwitch.Header" xml:space="preserve">
+    <value>L'agente tiene un elenco delle cose da fare</value>
+  </data>
+  <data name="TodoNote.Text" xml:space="preserve">
+    <value>Per un compito in più passi l'agente si scrive un elenco e lo aggiorna man mano; lo vedi accanto alla chat. Allunga un poco le istruzioni che il modello legge a ogni domanda. Vale dalla prossima conversazione.</value>
+  </data>
+  <data name="SkillsHeader.Text" xml:space="preserve">
+    <value>Skill</value>
+  </data>
+  <data name="SkillsNote.Text" xml:space="preserve">
+    <value>Una skill è un'istruzione pronta per un compito preciso: una cartella con dentro un file SKILL.md. Il modello ne vede l'elenco e carica quella che serve. Gli script di una skill non vengono eseguiti. Valgono dalla prossima conversazione.</value>
+  </data>
+  <data name="SkillsEmpty.Text" xml:space="preserve">
+    <value>Nessuna skill installata.</value>
+  </data>
+  <data name="OpenSkillsFolderButton.Content" xml:space="preserve">
+    <value>Apri la cartella delle skill</value>
+  </data>
+  <data name="ModelChoiceBox.Header" xml:space="preserve">
+    <value>Modello da usare</value>
+  </data>
+  <data name="SwitchModelButton.Content" xml:space="preserve">
+    <value>Usa questo modello</value>
+  </data>
+  <data name="SwitchModelButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Ferma il modello in uso e avvia quello scelto</value>
+  </data>
+  <data name="ModelChoiceNote.Text" xml:space="preserve">
+    <value>Cambiando modello quello in uso viene fermato e l'altro avviato: può volerci qualche minuto, e una risposta in corso si interrompe. La scelta vale anche per il comando medagent.</value>
+  </data>
 </root>

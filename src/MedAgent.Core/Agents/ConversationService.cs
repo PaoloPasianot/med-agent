@@ -31,6 +31,9 @@ public interface IConversation
     /// <summary>La conversazione com'è salvata, per mostrarla.</summary>
     IReadOnlyList<TranscriptItem> GetTranscript();
 
+    /// <summary>Le cose da fare com'è adesso l'elenco dell'agente (FR-223); vuoto se non ne tiene uno.</summary>
+    IReadOnlyList<Tools.TodoItem> GetTodos();
+
     /// <summary>Manda un messaggio del medico; gli eventi arrivano man mano.</summary>
     IAsyncEnumerable<AgentEvent> SendAsync(string text, CancellationToken cancellationToken = default);
 
@@ -75,6 +78,10 @@ public sealed class ConversationService : IConversation
     private readonly ConversationContext _context;
     private readonly AIAgent _agent;
     private readonly AgentSession _session;
+
+    // Gli elenchi di cose da fare che l'agente sta scrivendo: valgono quando lo strumento ha finito,
+    // anche se in mezzo c'è stata la conferma del medico.
+    private readonly Dictionary<string, string> _todoWrites = new(StringComparer.Ordinal);
     private SessionInfo _info;
     private ToolApprovalRequestContent? _pending;
     private bool _compactionNoticed;
@@ -101,6 +108,9 @@ public sealed class ConversationService : IConversation
 
     public IReadOnlyList<TranscriptItem> GetTranscript() =>
         _session.TryGetInMemoryChatHistory(out var history) && history is not null ? Transcript.Build(history) : [];
+
+    public IReadOnlyList<Tools.TodoItem> GetTodos() =>
+        _session.TryGetInMemoryChatHistory(out var history) && history is not null ? Transcript.Todos(history) : [];
 
     public IAsyncEnumerable<AgentEvent> SendAsync(string text, CancellationToken cancellationToken = default)
     {
@@ -279,6 +289,11 @@ public sealed class ConversationService : IConversation
                             case FunctionCallContent call:
                                 modelTime += Stopwatch.GetElapsedTime(modelStarted);
                                 modelStarted = Stopwatch.GetTimestamp();
+                                if (call.Name == Tools.TodoList.WriteTool)
+                                {
+                                    _todoWrites[call.CallId] = Transcript.Argument(call, Tools.TodoList.ContentArgument);
+                                }
+
                                 yield return new ToolStarted(call.CallId, call.Name, Texts.ToolDisplayName(call.Name), Transcript.DescribeArguments(call));
                                 break;
                             case FunctionResultContent result:
@@ -287,6 +302,11 @@ public sealed class ConversationService : IConversation
                                 modelStarted = Stopwatch.GetTimestamp();
                                 var output = Transcript.ResultText(result);
                                 yield return new ToolCompleted(result.CallId, output, Transcript.IsError(output));
+                                if (_todoWrites.Remove(result.CallId, out var todo) && !Transcript.IsError(output))
+                                {
+                                    yield return new TodoUpdated(Tools.TodoList.Parse(todo));
+                                }
+
                                 break;
                             case ToolApprovalRequestContent approval:
                                 request = approval;

@@ -57,6 +57,13 @@ public sealed class SettingsWriter
         Update(root => Section(root, "Tools")["DesktopControl"] = enabled);
     }
 
+    /// <summary>Accende o spegne l'elenco delle cose da fare (FR-223); vale dalla prossima conversazione.</summary>
+    public void SetTodoList(bool enabled)
+    {
+        _options.Tools.TodoList = enabled;
+        Update(root => Section(root, "Tools")["TodoList"] = enabled);
+    }
+
     /// <summary>Sostituisce l'elenco delle estensioni (FR-220); vale dalla prossima conversazione.</summary>
     public void SetExtensions(IEnumerable<ExtensionOptions> extensions)
     {

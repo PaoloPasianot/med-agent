@@ -8,6 +8,7 @@ using MedAgent.Core.Permissions;
 using MedAgent.Core.Recipes;
 using MedAgent.Core.Records;
 using MedAgent.Core.Sessions;
+using MedAgent.Core.Skills;
 using MedAgent.Core.Tools;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
@@ -48,6 +49,12 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ExtensionManager>();
         services.AddSingleton<AgentFactory>();
         services.AddSingleton<RecipeCatalog>();
+        // Le skill e le cose da fare: gruppi di strumenti che ci sono solo quando servono.
+        services.AddSingleton(provider => new SkillCatalog(
+            paths, options, provider.GetRequiredService<IChatClient>(), provider.GetRequiredService<ILoggerFactory>(), provider.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<IToolSource>(provider => provider.GetRequiredService<SkillCatalog>());
+        services.AddSingleton<IToolSource>(_ => new TodoToolSource(options.Tools));
+        services.AddSingleton(_ => new ModelCatalog(paths, options));
         services.AddSingleton<IConversationFactory, ConversationFactory>();
         services.AddSingleton(_ => new SettingsWriter(paths, options));
 

@@ -42,6 +42,30 @@ internal static class Transcript
         return items;
     }
 
+    /// <summary>
+    /// Le cose da fare come sono adesso (FR-223): l'ultimo elenco che l'agente ha scritto con successo.
+    /// Sta nei messaggi salvati, così una conversazione ripresa lo ritrova.
+    /// </summary>
+    public static IReadOnlyList<TodoItem> Todos(IEnumerable<ChatMessage> history)
+    {
+        IReadOnlyList<TodoItem> current = [];
+        var written = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var content in history.SelectMany(message => message.Contents))
+        {
+            switch (content)
+            {
+                case FunctionCallContent { Name: TodoList.WriteTool } call:
+                    written[call.CallId] = Argument(call, TodoList.ContentArgument);
+                    break;
+                case FunctionResultContent result when written.TryGetValue(result.CallId, out var text) && !IsError(ResultText(result)):
+                    current = TodoList.Parse(text);
+                    break;
+            }
+        }
+
+        return current;
+    }
+
     /// <summary>Gli argomenti di una chiamata come li legge il medico: il comando, il percorso; altrimenti il JSON.</summary>
     public static string DescribeArguments(FunctionCallContent call)
     {
@@ -50,7 +74,7 @@ internal static class Transcript
             return "";
         }
 
-        foreach (var key in (ReadOnlySpan<string>)["command", "path"])
+        foreach (var key in (ReadOnlySpan<string>)["command", "path", TodoList.ContentArgument])
         {
             if (arguments.ContainsKey(key))
             {

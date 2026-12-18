@@ -17,6 +17,9 @@ public sealed record ToolStarted(string CallId, string ToolName, string DisplayN
 /// <summary>Lo strumento ha finito.</summary>
 public sealed record ToolCompleted(string CallId, string Result, bool IsError) : AgentEvent;
 
+/// <summary>L'agente ha riscritto l'elenco delle cose da fare (FR-223).</summary>
+public sealed record TodoUpdated(IReadOnlyList<Tools.TodoItem> Items) : AgentEvent;
+
 /// <summary>Serve la conferma del medico: il turno riprende con <c>ResolveApprovalAsync</c> (FR-022).</summary>
 public sealed record ApprovalRequested(ApprovalRequest Request) : AgentEvent;
 

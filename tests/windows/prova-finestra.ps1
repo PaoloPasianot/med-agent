@@ -245,7 +245,7 @@ try {
     Wait-Name 'Nuova ricetta' | Out-Null
     Save-Shot '4-ricette'
     Open-Page { $_.Id -eq 'SettingsItem' -or $_.Name -in 'Impostazioni', 'Settings' } 'Impostazioni'
-    foreach ($name in 'Permessi', 'Scelte salvate', 'Strumenti', 'Leggi un documento', 'Esegui un comando', 'Il modello è spento.', 'Ferma', 'Controllo del desktop', 'Estensioni', 'Salva') { Wait-Name $name | Out-Null }
+    foreach ($name in 'Permessi', 'Scelte salvate', 'Strumenti', 'Leggi un documento', 'Esegui un comando', 'Il modello è spento.', 'Ferma', 'Controllo del desktop', 'Cose da fare', 'Skill', 'Nessuna skill installata.', 'Apri la cartella delle skill', 'Estensioni', 'Salva') { Wait-Name $name | Out-Null }
     Save-Shot '5-impostazioni'
     Open-Page { $_.Name -eq 'Chat' } 'Chat'
     Wait-Name 'prova della finestra' | Out-Null

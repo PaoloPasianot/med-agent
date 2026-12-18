@@ -83,9 +83,11 @@ public sealed class ViewModelTests
             Chat = new ChatViewModel(Get<IConversationFactory>(), Work, Dialogs, Clipboard);
             History = new HistoryViewModel(Get<ISessionStore>(), Dialogs, Get<IConversationFactory>());
             Recipes = new RecipesViewModel(Get<RecipeCatalog>(), Dialogs);
-            Settings = new SettingsViewModel(Options, Get<SettingsWriter>(), Get<PermissionStore>(), Paths, Get<MedAgent.Core.Extensions.ExtensionManager>());
+            Settings = new SettingsViewModel(
+                Options, Get<SettingsWriter>(), Get<PermissionStore>(), Paths, Get<MedAgent.Core.Extensions.ExtensionManager>(),
+                Get<MedAgent.Core.Skills.SkillCatalog>(), Launcher);
             Records = new RecordsViewModel(Get<MedAgent.Core.Records.RecordService>(), Dialogs, Clipboard, Launcher, Options);
-            Main = new MainViewModel(Get<IModelHost>(), Chat, History, Recipes, Settings, Records);
+            Main = new MainViewModel(Get<IModelHost>(), Chat, History, Recipes, Settings, Records, Get<ModelCatalog>());
         }
 
         public string Root { get; }
@@ -583,15 +585,151 @@ public sealed class ViewModelTests
                 throw StartFailure;
             }
 
+            Calls.Add("avvia " + (Model?.Invoke() ?? ""));
             Ready = true;
             return Task.CompletedTask;
         }
 
+        /// <summary>Quale modello è configurato nel momento in cui si avvia.</summary>
+        public Func<string>? Model { get; set; }
+
         public Task StopAsync(CancellationToken cancellationToken = default)
         {
             Ready = false;
+            Calls.Add("ferma");
             return Task.CompletedTask;
         }
+
+        /// <summary>Che cosa è stato chiesto al motore, in ordine.</summary>
+        public List<string> Calls { get; } = [];
+    }
+
+    [TestMethod]
+    [Description("FR-223: l'elenco delle cose da fare dell'agente compare accanto alla chat, si aggiorna, sparisce con una chat nuova e si ritrova riaprendo la conversazione.")]
+    public async Task Cose_da_fare_accanto_alla_chat()
+    {
+        await using var f = new Fixture();
+        f.Options.Tools.TodoList = true;
+        f.Engine
+            .ReplyToolCall("todo_write", System.Text.Json.JsonSerializer.Serialize(new { content = "- [ ] Leggere il referto\n- [ ] Scrivere la lettera" }))
+            .ReplyText("Comincio.")
+            .ReplyToolCall("todo_write", System.Text.Json.JsonSerializer.Serialize(new { content = "- [x] Leggere il referto\n- [ ] Scrivere la lettera" }))
+            .ReplyText("Letto.");
+        Assert.IsFalse(f.Chat.HasTodos);
+
+        f.Chat.InputText = "Leggi il referto e scrivi la lettera";
+        await f.Chat.SendCommand.ExecuteAsync(null);
+
+        Assert.IsTrue(f.Chat.HasTodos);
+        Assert.AreEqual("0 di 2 fatte", f.Chat.TodosSummary);
+        CollectionAssert.AreEqual((string[])["Da fare: Leggere il referto", "Da fare: Scrivere la lettera"], f.Chat.Todos.Select(t => t.AccessibleName).ToArray());
+        var card = f.Chat.Items.Single(i => i.Kind == ChatItemKind.Tool);
+        Assert.AreEqual("Aggiorna le cose da fare", card.Title);
+
+        f.Chat.InputText = "vai avanti";
+        await f.Chat.SendCommand.ExecuteAsync(null);
+        Assert.AreEqual("1 di 2 fatte", f.Chat.TodosSummary);
+        CollectionAssert.AreEqual((bool[])[true, false], f.Chat.Todos.Select(t => t.Done).ToArray());
+        Assert.AreEqual("Fatta: Leggere il referto", f.Chat.Todos[0].AccessibleName);
+
+        f.Chat.NewConversationCommand.Execute(null);
+        Assert.IsFalse(f.Chat.HasTodos);
+        Assert.IsEmpty(f.Chat.Todos);
+        Assert.AreEqual("", f.Chat.TodosSummary);
+
+        var saved = (await f.Get<ISessionStore>().SearchAsync("")).Single();
+        await f.Chat.LoadSessionAsync(saved.Id);
+        Assert.AreEqual("1 di 2 fatte", f.Chat.TodosSummary);
+        Assert.HasCount(2, f.Chat.Todos);
+    }
+
+    [TestMethod]
+    [Description("FR-222, FR-223: nelle impostazioni si accende l'elenco delle cose da fare, si vedono le skill installate e si apre la loro cartella.")]
+    public async Task Impostazioni_skill_e_cose_da_fare()
+    {
+        await using var f = new Fixture();
+        var time = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(new DateTimeOffset(2026, 12, 17, 9, 0, 0, TimeSpan.Zero));
+        using var catalog = new MedAgent.Core.Skills.SkillCatalog(f.Paths, f.Options, f.Get<IChatClient>(), timeProvider: time);
+        var settings = new SettingsViewModel(
+            f.Options, f.Get<SettingsWriter>(), f.Get<PermissionStore>(), f.Paths, f.Get<MedAgent.Core.Extensions.ExtensionManager>(), catalog, f.Launcher);
+        Assert.IsFalse(settings.TodoList, "spento di partenza");
+        Assert.IsTrue(settings.HasNoSkills);
+        Assert.AreEqual(Path.Combine(f.Paths.Home, "skills"), settings.SkillsFolder);
+
+        settings.TodoList = true;
+        Assert.IsTrue(f.Options.Tools.TodoList);
+        Assert.IsTrue(MedAgentConfiguration.Load(f.Paths).Tools.TodoList, "la scelta è salvata");
+
+        settings.OpenSkillsFolderCommand.Execute(null);
+        Assert.IsTrue(Directory.Exists(settings.SkillsFolder), "la cartella nasce quando serve");
+        CollectionAssert.AreEqual((string[])[settings.SkillsFolder], f.Launcher.Opened);
+
+        var skill = Directory.CreateDirectory(Path.Combine(settings.SkillsFolder, "referto-breve")).FullName;
+        File.WriteAllText(Path.Combine(skill, "SKILL.md"), "---\nname: referto-breve\ndescription: Scrive un referto breve.\n---\nTre righe.");
+        time.Advance(TimeSpan.FromSeconds(5));
+        settings.RefreshSkillsCommand.Execute(null);
+
+        Assert.IsTrue(settings.HasSkills);
+        CollectionAssert.AreEqual((string[])["referto-breve: Scrive un referto breve."], settings.Skills.ToArray());
+    }
+
+    [TestMethod]
+    [Description("FR-212: con più modelli installati se ne sceglie uno: il motore in uso viene fermato, la scelta scritta, l'altro avviato; se l'avvio fallisce il motivo è mostrato. Con un modello solo la scelta non compare.")]
+    public async Task Scelta_del_modello()
+    {
+        await using var f = new Fixture();
+        var host = new FakeModelHost { Ready = true, Model = () => f.Options.Model.ModelId };
+        var catalog = new ModelCatalog(f.Paths, f.Options, () => 32L * 1024 * 1024 * 1024);
+        var main = new MainViewModel(host, f.Chat, f.History, f.Recipes, f.Settings, f.Records, catalog);
+        Assert.IsFalse(main.HasModelChoice, "senza modelli installati non c'è niente da scegliere");
+
+        string Model(string id)
+        {
+            var directory = Directory.CreateDirectory(Path.Combine(f.Paths.ModelsDirectory, id)).FullName;
+            File.WriteAllText(Path.Combine(directory, "config.json"), "{}");
+            return directory;
+        }
+
+        var small = Model("medgemma-2-e4b");
+        File.WriteAllText(f.Paths.EngineConfigJson, System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string>
+        {
+            ["modello_id"] = "medgemma-2-e4b", ["dir_modello"] = small, ["porta"] = "8000", ["ctx"] = "8192", ["cap"] = "", ["py"] = "python",
+        }));
+        f.Options.Model.ModelId = "medgemma-2-e4b";
+        main.RefreshModelsCommand.Execute(null);
+        Assert.IsFalse(main.HasModelChoice, "con un modello solo la scelta non compare");
+        Assert.AreEqual("medgemma-2-e4b", main.CurrentModel);
+
+        var large = Model("medgemma-2-26b");
+        main.CurrentPage = AppPage.Settings;      // aprire le impostazioni rilegge la cartella dei modelli
+        Assert.IsTrue(main.HasModelChoice);
+        CollectionAssert.AreEqual((string[])["medgemma-2-26b", "medgemma-2-e4b"], main.Models.ToArray());
+        Assert.AreEqual("medgemma-2-e4b", main.SelectedModel);
+        Assert.IsFalse(main.SwitchModelCommand.CanExecute(null), "è già quello in uso");
+
+        main.SelectedModel = "medgemma-2-26b";
+        Assert.IsTrue(main.SwitchModelCommand.CanExecute(null));
+        await main.SwitchModelCommand.ExecuteAsync(null);
+
+        CollectionAssert.AreEqual((string[])["ferma", "avvia medgemma-2-26b"], host.Calls, "prima si ferma quello in uso, poi si avvia l'altro");
+        Assert.AreEqual("medgemma-2-26b", main.CurrentModel);
+        Assert.AreEqual("medgemma-2-26b", f.Options.Model.ModelId);
+        Assert.AreEqual("medgemma-2-26b", f.Settings.ModelId);
+        Assert.IsTrue(main.IsModelReady);
+        Assert.IsFalse(main.IsModelStarting);
+        Assert.AreEqual("", main.ModelError);
+        StringAssert.Contains(File.ReadAllText(f.Paths.EngineConfigJson), large.Replace("\\", "\\\\", StringComparison.Ordinal));
+        StringAssert.EndsWith(string.Join(' ', f.Options.Model.StartArguments), "--model-id medgemma-2-26b --cap 128");
+        Assert.IsFalse(main.SwitchModelCommand.CanExecute(null));
+
+        host.StartFailure = new TimeoutException("Il motore non ha risposto in tempo.");
+        main.SelectedModel = "medgemma-2-e4b";
+        await main.SwitchModelCommand.ExecuteAsync(null);
+        Assert.AreEqual("Il motore non ha risposto in tempo.", main.ModelError);
+        Assert.IsFalse(main.IsModelReady);
+        Assert.IsFalse(main.IsModelStarting);
+        Assert.AreEqual("medgemma-2-e4b", main.CurrentModel, "la scelta è fatta: si può riprovare con Avvia");
+        Assert.IsTrue(main.StartModelCommand.CanExecute(null));
     }
 
     [TestMethod]
@@ -600,7 +738,7 @@ public sealed class ViewModelTests
     {
         await using var f = new Fixture();
         var host = new FakeModelHost();
-        var main = new MainViewModel(host, f.Chat, f.History, f.Recipes, f.Settings, f.Records);
+        var main = new MainViewModel(host, f.Chat, f.History, f.Recipes, f.Settings, f.Records, f.Get<ModelCatalog>());
         Assert.IsFalse(main.ShowModelStopped, "prima del primo controllo niente avviso");
 
         await main.RefreshModelStatusCommand.ExecuteAsync(null);
@@ -628,6 +766,6 @@ public sealed class ViewModelTests
         Assert.IsTrue(main.StartModelCommand.CanExecute(null));
 
         host.CanStart = false;
-        Assert.IsFalse(new MainViewModel(host, f.Chat, f.History, f.Recipes, f.Settings, f.Records).StartModelCommand.CanExecute(null));
+        Assert.IsFalse(new MainViewModel(host, f.Chat, f.History, f.Recipes, f.Settings, f.Records, f.Get<ModelCatalog>()).StartModelCommand.CanExecute(null));
     }
 }

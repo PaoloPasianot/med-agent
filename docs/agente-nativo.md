@@ -29,7 +29,7 @@ Come ci si è arrivati, nell'ordine dello sviluppo guidato dalle specifiche:
 | `src/MedAgent.Presentation` | I ViewModel dell'applicazione | Windows, Linux, macOS |
 | `src/MedAgent.App` | L'applicazione WinUI 3 | Windows 10 (19041) e successivi |
 | `src/MedAgent.Desktop` | Controllo del desktop e tastiera della scrittura guidata | Windows |
-| `tests/MedAgent.Core.Tests`, `tests/MedAgent.Presentation.Tests` | 162 prove, con un motore finto che parla come quello vero | ovunque |
+| `tests/MedAgent.Core.Tests`, `tests/MedAgent.Presentation.Tests` | 178 prove, con un motore finto che parla come quello vero | ovunque |
 | `tests/MedAgent.Desktop.Tests` | 4 prove su una finestra vera | Windows |
 | `tests/MedAgent.App.TypeCheck` | Il controllo dell'applicazione WinUI dove il compilatore XAML non c'è | Linux, macOS |
 
@@ -139,6 +139,38 @@ premuto con il cursore in un'altra finestra scrive lì il valore; *Fatto* cancel
 documento. **Non è stato provato con MedGemma che trascrive, né scrivendo in Millewin; la scheda è
 stata usata da uno script, non ancora guardata da una persona.**
 
+## Skill, cose da fare, scelta del modello
+
+**Skill.** Una skill è un'istruzione pronta per un compito preciso: una cartella, dentro `skills`
+nella cartella di MedAgent, con un file `SKILL.md` che comincia così:
+
+```
+---
+name: referto-breve
+description: Scrive un referto breve in tre righe.
+---
+Il testo delle istruzioni…
+```
+
+Il nome è in minuscolo con i trattini ed è uguale a quello della cartella; la descrizione sta su una
+riga. Il modello vede solo l'elenco (nome e descrizione) e carica il testo quando la richiesta
+corrisponde; una skill può avere altri file accanto, che il modello legge quando la skill li cita.
+**Gli script di una skill non vengono eseguiti.** Senza skill non cambia niente: né strumenti in
+più né righe nel prompt. *Impostazioni*, *Skill* le elenca e apre la cartella.
+
+**Cose da fare.** Accesa in *Impostazioni*, per un compito in più passi l'agente si scrive un
+elenco e lo aggiorna; compare accanto alla chat e resta con la conversazione. È spenta di partenza
+perché allunga le istruzioni che il modello legge a ogni domanda.
+
+**Scelta del modello.** Se sono installati più modelli (per esempio E4B e 26B), in *Impostazioni*,
+*Modello* compare l'elenco: *Usa questo modello* ferma quello in uso e avvia l'altro. La scelta è
+scritta in `medagent.json`, quindi vale anche per il comando `medagent`.
+
+Come sono stati provati: con il motore finto e cartelle di prova, e dodici comportamenti rotti
+apposta, tutti scoperti. **Con MedGemma vero no**: non sappiamo se il modello carica da sé la skill
+giusta né se tiene aggiornato l'elenco, e il passaggio vero da un modello all'altro non è stato
+fatto su un PC.
+
 ## L'aspetto: il design system di Microsoft
 
 L'applicazione usa **Fluent 2**, il design system di Windows 11 e delle applicazioni Microsoft 365
@@ -230,7 +262,7 @@ un sì scritto. Un comando non si può autorizzare una volta per tutte.
 | ViewModel | 8 prove con i servizi veri | tutte riuscite |
 | Applicazione WinUI: codice C# | Compilato su Linux contro gli assembly veri di Windows App SDK 2.7.2, con gli analizzatori | compila |
 | Applicazione WinUI: viste XAML | Oltre 700 controlli generati dalle viste e verificati dal compilatore C#: ogni elemento, proprietà, evento, percorso `x:Bind`, `x:Uid` con la sua risorsa, nome per le tecnologie assistive, regole di Fluent Design | tutti riusciti; nove errori messi apposta sono stati trovati |
-| Su Windows (`windows-latest`, nel flusso di lavoro) | L'applicazione compilata dal compilatore XAML; le 162 prove, che lì usano `cmd /C` e la cifratura DPAPI | compila; prove riuscite |
+| Su Windows (`windows-latest`, nel flusso di lavoro) | L'applicazione compilata dal compilatore XAML; le 178 prove, che lì usano `cmd /C` e la cifratura DPAPI | compila; prove riuscite |
 | La finestra, su Windows | `tests/windows/prova-finestra.ps1` la apre e la usa attraverso l'accessibilità di Windows, come un lettore di schermo: controlli e testi all'avvio, un messaggio a modello spento, le cinque pagine, un documento salvato nella cartella di arrivo che compare in coda | tutto trovato; ogni controllo ha un nome; a modello spento compare l'avviso e l'applicazione resta aperta |
 | Schede: controllo sul testo e scrittura guidata | Confronto con la versione Python su casi generati da `pacchetto/scheda.py` e `pacchetto/tastiera.py`: 28 documenti (177 esami), 8 trascrizioni a pezzi, 65 passi di scrittura | stessi risultati |
 | Schede: le prove stesse | Quindici comportamenti rotti apposta (scrivere senza conferma del paziente o in un altro programma, schede in chiaro sul disco, documento cancellato senza chiederlo, risposta troncata taciuta…) | ogni volta almeno una prova è fallita |

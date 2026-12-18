@@ -5,7 +5,9 @@ using MedAgent.Core.Configuration;
 using MedAgent.Core.Diagnostics;
 using MedAgent.Core.Extensions;
 using MedAgent.Core.Permissions;
+using MedAgent.Core.Skills;
 using MedAgent.Core.Tools;
+using MedAgent.Presentation.Services;
 
 namespace MedAgent.Presentation.ViewModels;
 
@@ -117,11 +119,23 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly SettingsWriter _writer;
     private readonly PermissionStore _permissions;
     private readonly ExtensionManager _extensionManager;
+    private readonly SkillCatalog _skills;
+    private readonly ILauncherService _launcher;
 
     public SettingsViewModel(
-        MedAgentOptions options, SettingsWriter writer, PermissionStore permissions, AppPaths paths, ExtensionManager extensionManager)
+        MedAgentOptions options,
+        SettingsWriter writer,
+        PermissionStore permissions,
+        AppPaths paths,
+        ExtensionManager extensionManager,
+        SkillCatalog skills,
+        ILauncherService launcher)
     {
         _extensionManager = extensionManager;
+        _skills = skills;
+        _launcher = launcher;
+        TodoList = options.Tools.TodoList;
+        RefreshSkills();
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(paths);
         _options = options;
@@ -162,13 +176,56 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool DesktopControl { get; set; }
 
+    /// <summary>L'agente tiene un elenco di cose da fare, visibile accanto alla chat (FR-223).</summary>
+    [ObservableProperty]
+    public partial bool TodoList { get; set; }
+
+    /// <summary>Le skill trovate nella cartella, "nome: descrizione" (FR-222).</summary>
+    public ObservableCollection<string> Skills { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNoSkills))]
+    public partial bool HasSkills { get; set; }
+
+    public bool HasNoSkills => !HasSkills;
+
+    /// <summary>Dove si mettono le skill.</summary>
+    public string SkillsFolder => _skills.Directory;
+
+    /// <summary>Rilegge la cartella delle skill; la finestra lo chiama quando si aprono le impostazioni.</summary>
+    [RelayCommand]
+    private void RefreshSkills()
+    {
+        var found = _skills.List().Select(skill => $"{skill.Name}: {skill.Description}").ToList();
+        if (!found.SequenceEqual(Skills))
+        {
+            Skills.Clear();
+            foreach (var skill in found)
+            {
+                Skills.Add(skill);
+            }
+        }
+
+        HasSkills = Skills.Count > 0;
+    }
+
+    /// <summary>Apre la cartella delle skill, creandola se non c'è ancora.</summary>
+    [RelayCommand]
+    private void OpenSkillsFolder()
+    {
+        Directory.CreateDirectory(_skills.Directory);
+        _launcher.Open(_skills.Directory);
+    }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasNoRules))]
     public partial bool HasRules { get; set; }
 
     public bool HasNoRules => !HasRules;
 
-    public string ModelId { get; }
+    /// <summary>Il modello in uso; cambia quando il medico ne sceglie un altro (FR-212).</summary>
+    [ObservableProperty]
+    public partial string ModelId { get; set; }
 
     public string ModelEndpoint { get; }
 
@@ -256,6 +313,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         {
             _permissions.Forget(rule.ToolName);
             RefreshRules();
+        }
+    }
+
+    partial void OnTodoListChanged(bool value)
+    {
+        if (_options.Tools.TodoList != value)
+        {
+            _writer.SetTodoList(value);
         }
     }
 

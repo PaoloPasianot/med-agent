@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MedAgent.Core.Models;
@@ -18,10 +19,19 @@ public enum AppPage
 public sealed partial class MainViewModel : ObservableObject
 {
     private readonly IModelHost _model;
+    private readonly ModelCatalog _models;
 
     public MainViewModel(
-        IModelHost model, ChatViewModel chat, HistoryViewModel history, RecipesViewModel recipes, SettingsViewModel settings, RecordsViewModel records)
+        IModelHost model,
+        ChatViewModel chat,
+        HistoryViewModel history,
+        RecipesViewModel recipes,
+        SettingsViewModel settings,
+        RecordsViewModel records,
+        ModelCatalog models)
     {
+        _models = models;
+        RefreshModels();
         ArgumentNullException.ThrowIfNull(chat);
         ArgumentNullException.ThrowIfNull(history);
         ArgumentNullException.ThrowIfNull(recipes);
@@ -70,7 +80,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowModelStopped))]
-    [NotifyCanExecuteChangedFor(nameof(StartModelCommand), nameof(StopModelCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StartModelCommand), nameof(StopModelCommand), nameof(SwitchModelCommand))]
     public partial bool IsModelStarting { get; set; }
 
     [ObservableProperty]
@@ -85,6 +95,82 @@ public sealed partial class MainViewModel : ObservableObject
     public bool IsModelStopped => !IsModelReady;
 
     public bool CanStartModel => _model.CanStart;
+
+    /// <summary>I modelli installati (FR-212).</summary>
+    public ObservableCollection<string> Models { get; } = [];
+
+    /// <summary>Il modello scelto nell'elenco; diventa quello in uso con <see cref="SwitchModelCommand"/>.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SwitchModelCommand))]
+    public partial string? SelectedModel { get; set; }
+
+    /// <summary>Il modello in uso.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SwitchModelCommand))]
+    public partial string CurrentModel { get; set; } = "";
+
+    /// <summary>C'è più di un modello installato e la scelta si può cambiare da qui.</summary>
+    [ObservableProperty]
+    public partial bool HasModelChoice { get; set; }
+
+    /// <summary>Rilegge la cartella dei modelli; la finestra lo chiama quando si aprono le impostazioni.</summary>
+    [RelayCommand]
+    private void RefreshModels()
+    {
+        var installed = _models.List();
+        var ids = installed.Select(model => model.Id).ToList();
+        if (!ids.SequenceEqual(Models))
+        {
+            Models.Clear();
+            foreach (var id in ids)
+            {
+                Models.Add(id);
+            }
+        }
+
+        CurrentModel = installed.FirstOrDefault(model => model.IsCurrent)?.Id ?? "";
+        HasModelChoice = Models.Count > 1 && _models.CanSelect;
+        if (SelectedModel is null || !Models.Contains(SelectedModel))
+        {
+            SelectedModel = CurrentModel.Length > 0 ? CurrentModel : null;
+        }
+    }
+
+    /// <summary>Ferma il modello in uso, sceglie l'altro e lo avvia (FR-212).</summary>
+    [RelayCommand(CanExecute = nameof(CanSwitchModel))]
+    private async Task SwitchModelAsync()
+    {
+        if (SelectedModel is not { } chosen)
+        {
+            return;
+        }
+
+        Chat.StopCommand.Execute(null);
+        IsModelStarting = true;
+        ModelError = "";
+        try
+        {
+            await Task.Run(() => _model.StopAsync());
+            _models.Select(chosen);
+            CurrentModel = chosen;
+            Settings.ModelId = chosen;
+            await Task.Run(() => _model.StartAsync());
+            IsModelReady = true;
+        }
+        catch (Exception e) when (e is InvalidOperationException or TimeoutException or IOException or UnauthorizedAccessException)
+        {
+            ModelError = e.Message;
+            IsModelReady = await Task.Run(() => _model.IsReadyAsync());
+        }
+        finally
+        {
+            IsModelStarting = false;
+            RefreshModels();
+        }
+    }
+
+    private bool CanSwitchModel() =>
+        !IsModelStarting && SelectedModel is { Length: > 0 } chosen && !string.Equals(chosen, CurrentModel, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Controlla se il modello risponde; la finestra lo chiama all'apertura e poi ogni pochi secondi.</summary>
     [RelayCommand]
@@ -144,6 +230,8 @@ public sealed partial class MainViewModel : ObservableObject
                 break;
             case AppPage.Settings:
                 Settings.RefreshRulesCommand.Execute(null);
+                Settings.RefreshSkillsCommand.Execute(null);
+                RefreshModels();
                 break;
         }
     }

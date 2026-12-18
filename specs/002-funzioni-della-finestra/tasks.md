@@ -27,8 +27,13 @@
   C: `Misura_i_token_scritti`. P: `Stato_del_modello`, `Chat_con_uno_strumento`.
   *Il tempo comprende la lettura del prompt, quindi la velocità mostrata è più bassa di quella di
   sola scrittura. L'arresto del motore vero non è provato.*
-- [ ] **T36** Scelta del modello. FR-212.
-  *Non cominciato: va prima letto come l'installazione distingue E4B e 26B (contesto, esperti in RAM).*
+- [~] **T36** Scelta del modello. FR-212.
+  `Core/Models/ModelCatalog.cs`, `Presentation/ViewModels/MainViewModel.cs` (`SwitchModelCommand`).
+  C: `Elenca_i_modelli_pronti`, `Scegliere_un_modello_riscrive_il_file_dell_installazione`,
+  `Esperti_in_RAM_come_l_installazione`, `Rifiuta_quel_che_non_si_puo_scegliere`. P: `Scelta_del_modello`.
+  *Provata con un motore finto e cartelle di prova: il passaggio vero tra E4B e 26B, con i suoi
+  minuti di avvio, non è stato provato su un PC. La scelta nelle impostazioni compila ma nessuno
+  l'ha vista (compare solo con due modelli installati).*
 
 ## Blocco C. Estensioni, desktop, skill
 
@@ -48,7 +53,17 @@
   `Vede_e_usa_una_finestra`, `Preme_i_tasti_in_una_finestra` (clic vero del mouse, tasti, testo
   con accenti), su una finestra di prova.
   ***Non provato**: MedGemma che sceglie i passi, e i programmi veri (Millewin, un browser).*
-- [ ] **T39** Skill e cose da fare. FR-222, FR-223. *Non cominciato.*
+- [~] **T39** Skill e cose da fare. FR-222, FR-223.
+  `Core/Skills/SkillCatalog.cs`, `Core/Tools/TodoList.cs`, `Core/Agents/ConversationService.cs`
+  (`TodoUpdated`, `GetTodos`), `Presentation/ViewModels/ChatViewModel.cs` (`Todos`), `SettingsViewModel.cs`.
+  C: `Senza_skill_niente_strumenti_e_niente_prompt`, `Elencate_e_caricate_a_richiesta`,
+  `Con_Chiedi_sempre_anche_una_skill_chiede_conferma`, `Una_skill_nuova_vale_dalla_conversazione_successiva`,
+  `Legge_l_elenco_scritto_dal_modello`, `Spento_di_partenza`,
+  `L_elenco_arriva_alla_finestra_e_resta_nella_conversazione`, `Un_elenco_rifiutato_non_cambia_niente`,
+  `L_interruttore_si_salva`. P: `Cose_da_fare_accanto_alla_chat`, `Impostazioni_skill_e_cose_da_fare`.
+  *Con MedGemma vero non sono state provate: non sappiamo se il modello sceglie da sé di caricare una
+  skill, né se tiene aggiornato l'elenco. La descrizione di una skill va scritta su una riga (o con
+  `>`): quella su più righe semplici il lettore di Agent Framework la tronca alla prima.*
 
 ## Blocco D. Le ricette
 

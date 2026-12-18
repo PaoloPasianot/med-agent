@@ -110,6 +110,12 @@ public sealed class ToolOptions
     /// </summary>
     public bool DesktopControl { get; set; } = true;
 
+    /// <summary>
+    /// Le cose da fare (FR-223): l'agente tiene un elenco che il medico vede accanto alla chat.
+    /// Spento di partenza, perché allunga il prompt.
+    /// </summary>
+    public bool TodoList { get; set; }
+
     /// <summary>Il comando che legge un documento; vuoto: <c>strumenti/leggi</c> nella cartella di MedAgent.</summary>
     public string? DocumentReaderCommand { get; set; }
 }

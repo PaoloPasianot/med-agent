@@ -52,6 +52,12 @@ sono la strada per pilotare il desktop; E per ultimo perché è il più grande: 
 - **FR-211** Dopo ogni risposta la chat mostra token scritti e token al secondo.
 - **FR-212** Se nella cartella dei modelli ce n'è più di uno, si sceglie quale usare; il cambio
   ferma il modello in uso e avvia l'altro.
+  - Sono modelli le cartelle di `modelli` che contengono un modello pronto (`config.json`).
+  - La scelta si scrive in `medagent.json`, il file dell'installazione, così vale anche per il
+    comando `medagent`; il resto del file non si tocca.
+  - Gli esperti del 26B tenuti in RAM si scelgono come fa l'installazione, dalla memoria del PC;
+    un valore messo a mano si ritrova tornando su quel modello.
+  - Dove `medagent.json` non c'è (Linux, macOS) la scelta non compare.
 
 ## 4. Blocco C: estensioni, desktop, skill
 
@@ -66,8 +72,20 @@ sono la strada per pilotare il desktop; E per ultimo perché è il più grande: 
   accenderlo.
 - **FR-222** Skill: le cartelle con un `SKILL.md` dentro la cartella `skills` di MedAgent sono
   elencate al modello e caricate a richiesta. Spente se la cartella è vuota.
+  - Al modello va l'elenco, nome e descrizione; il testo lo carica con `load_skill`, un file della
+    skill con `read_skill_resource`. Senza skill non c'è niente: né strumenti né righe nel prompt.
+  - Le cartelle le legge e le controlla Agent Framework (il formato è quello di agentskills.io:
+    una skill scritta male non compare). Gli strumenti sono nostri e di sola lettura, così passano
+    dai permessi di MedAgent.
+  - **Gli script di una skill non si eseguono** e lo strumento per eseguirli non viene offerto al
+    modello: se serve un comando, c'è lo strumento dei comandi, che chiede conferma (principio II).
+  - Una skill aggiunta vale dalla conversazione successiva. Le impostazioni le elencano.
 - **FR-223** Cose da fare: l'agente tiene un elenco che il medico vede accanto alla chat. Si accende
   dalle impostazioni.
+  - Spento di partenza, perché allunga il prompt (principio VI).
+  - L'agente riscrive tutto l'elenco a ogni passo (`todo_write`); è di sola lettura e non chiede
+    conferma, ma se il medico vuole confermare tutto e rifiuta, l'elenco non cambia.
+  - L'elenco è l'ultimo scritto nella conversazione: si ritrova riaprendola.
 
 **Su FR-221, da sapere prima.** `docs/flusso-medico.md` §3 aveva scartato proprio questo, con i
 numeri: il modello locale scrive 7 token al secondo e ragiona 300-500 token prima di ogni azione,

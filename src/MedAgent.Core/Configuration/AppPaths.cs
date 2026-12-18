@@ -33,6 +33,12 @@ public sealed class AppPaths
 
     public string ToolsDirectory => Path.Combine(Home, "strumenti");
 
+    /// <summary>Le skill: una cartella con un <c>SKILL.md</c> per ciascuna (FR-222).</summary>
+    public string SkillsDirectory => Path.Combine(Home, "skills");
+
+    /// <summary>I modelli installati, una cartella per ciascuno (FR-212).</summary>
+    public string ModelsDirectory => Path.Combine(Home, "modelli");
+
     /// <summary>I testi dei compiti per il modello (la trascrizione di un documento).</summary>
     public string TasksDirectory => Path.Combine(Home, "compiti");
 

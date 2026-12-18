@@ -51,6 +51,9 @@ public static class Texts
         "list_directory" => "Elenca una cartella",
         "write_file" => "Scrivi un file",
         "shell" => "Esegui un comando",
+        "load_skill" => "Carica una skill",
+        "read_skill_resource" => "Leggi un file di una skill",
+        "todo_write" => "Aggiorna le cose da fare",
         _ => toolName,
     };
 }
