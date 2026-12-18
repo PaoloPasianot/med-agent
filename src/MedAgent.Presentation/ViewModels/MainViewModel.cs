@@ -80,7 +80,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowModelStopped))]
-    [NotifyCanExecuteChangedFor(nameof(StartModelCommand), nameof(StopModelCommand), nameof(SwitchModelCommand))]
+    [NotifyCanExecuteChangedFor(nameof(StartModelCommand), nameof(StopModelCommand))]
     public partial bool IsModelStarting { get; set; }
 
     [ObservableProperty]
@@ -96,29 +96,29 @@ public sealed partial class MainViewModel : ObservableObject
 
     public bool CanStartModel => _model.CanStart;
 
-    /// <summary>I modelli installati (FR-212).</summary>
+    /// <summary>I modelli tra cui la chat può scegliere: «veloce», «clinico» (FR-212).</summary>
     public ObservableCollection<string> Models { get; } = [];
 
-    /// <summary>Il modello scelto nell'elenco; diventa quello in uso con <see cref="SwitchModelCommand"/>.</summary>
+    /// <summary>Il modello scelto nell'elenco; diventa quello della chat con <see cref="SwitchModelCommand"/>.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SwitchModelCommand))]
     public partial string? SelectedModel { get; set; }
 
-    /// <summary>Il modello in uso.</summary>
+    /// <summary>Il modello che la chat usa adesso.</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SwitchModelCommand))]
     public partial string CurrentModel { get; set; } = "";
 
-    /// <summary>C'è più di un modello installato e la scelta si può cambiare da qui.</summary>
+    /// <summary>C'è più di un modello tra cui scegliere.</summary>
     [ObservableProperty]
     public partial bool HasModelChoice { get; set; }
 
-    /// <summary>Rilegge la cartella dei modelli; la finestra lo chiama quando si aprono le impostazioni.</summary>
+    /// <summary>Rilegge quali modelli ci sono; la finestra lo chiama quando si aprono le impostazioni.</summary>
     [RelayCommand]
     private void RefreshModels()
     {
-        var installed = _models.List();
-        var ids = installed.Select(model => model.Id).ToList();
+        var choices = _models.List();
+        var ids = choices.Select(choice => choice.Id).ToList();
         if (!ids.SequenceEqual(Models))
         {
             Models.Clear();
@@ -128,49 +128,42 @@ public sealed partial class MainViewModel : ObservableObject
             }
         }
 
-        CurrentModel = installed.FirstOrDefault(model => model.IsCurrent)?.Id ?? "";
-        HasModelChoice = Models.Count > 1 && _models.CanSelect;
+        CurrentModel = choices.FirstOrDefault(choice => choice.IsCurrent)?.Id ?? "";
+        HasModelChoice = Models.Count > 1;
         if (SelectedModel is null || !Models.Contains(SelectedModel))
         {
             SelectedModel = CurrentModel.Length > 0 ? CurrentModel : null;
         }
     }
 
-    /// <summary>Ferma il modello in uso, sceglie l'altro e lo avvia (FR-212).</summary>
+    /// <summary>
+    /// Da adesso la chat usa il modello scelto (FR-212). Non si ferma e non si riavvia niente: il
+    /// router accende il modello alla prima domanda, che per questo può farsi aspettare.
+    /// </summary>
     [RelayCommand(CanExecute = nameof(CanSwitchModel))]
-    private async Task SwitchModelAsync()
+    private void SwitchModel()
     {
         if (SelectedModel is not { } chosen)
         {
             return;
         }
 
-        Chat.StopCommand.Execute(null);
-        IsModelStarting = true;
-        ModelError = "";
         try
         {
-            await Task.Run(() => _model.StopAsync());
             _models.Select(chosen);
-            CurrentModel = chosen;
             Settings.ModelId = chosen;
-            await Task.Run(() => _model.StartAsync());
-            IsModelReady = true;
+            ModelError = "";
         }
-        catch (Exception e) when (e is InvalidOperationException or TimeoutException or IOException or UnauthorizedAccessException)
+        catch (InvalidOperationException e)
         {
             ModelError = e.Message;
-            IsModelReady = await Task.Run(() => _model.IsReadyAsync());
         }
-        finally
-        {
-            IsModelStarting = false;
-            RefreshModels();
-        }
+
+        RefreshModels();
     }
 
     private bool CanSwitchModel() =>
-        !IsModelStarting && SelectedModel is { Length: > 0 } chosen && !string.Equals(chosen, CurrentModel, StringComparison.OrdinalIgnoreCase);
+        SelectedModel is { Length: > 0 } chosen && !string.Equals(chosen, CurrentModel, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Controlla se il modello risponde; la finestra lo chiama all'apertura e poi ogni pochi secondi.</summary>
     [RelayCommand]

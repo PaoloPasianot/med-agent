@@ -56,6 +56,23 @@ public sealed class ModelOptions
     public IList<string> StartArguments { get; set; } = [];
 #pragma warning restore CA2227
 
+    /// <summary>
+    /// Vero: il comando di avvio torna quando il modello è pronto (il router del pacchetto). Falso:
+    /// resta acceso finché il modello gira (il motore lanciato direttamente).
+    /// </summary>
+    public bool StartCommandReturns { get; set; }
+
+    /// <summary>Gli argomenti con cui lo stesso programma spegne i modelli. Vuoto: si spegne come fa <c>coli stop</c>.</summary>
+#pragma warning disable CA2227
+    public IList<string> StopArguments { get; set; } = [];
+#pragma warning restore CA2227
+
+    /// <summary>
+    /// Il modello delle schede (FR-240): sempre quello veloce, anche quando il medico ha scelto il
+    /// clinico per la chat. Vuoto: lo stesso della chat.
+    /// </summary>
+    public string? RecordsModelId { get; set; }
+
     /// <summary>Quanto aspettare che il motore sia pronto dopo l'avvio.</summary>
     public int StartTimeoutSeconds { get; set; } = 600;
 

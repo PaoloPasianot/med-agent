@@ -592,15 +592,15 @@
     <value>Apri la cartella delle skill</value>
   </data>
   <data name="ModelChoiceBox.Header" xml:space="preserve">
-    <value>Modello da usare</value>
+    <value>Modello della chat</value>
   </data>
   <data name="SwitchModelButton.Content" xml:space="preserve">
     <value>Usa questo modello</value>
   </data>
   <data name="SwitchModelButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>Ferma il modello in uso e avvia quello scelto</value>
+    <value>Dalla prossima domanda la chat usa il modello scelto</value>
   </data>
   <data name="ModelChoiceNote.Text" xml:space="preserve">
-    <value>Cambiando modello quello in uso viene fermato e l'altro avviato: può volerci qualche minuto, e una risposta in corso si interrompe. La scelta vale anche per il comando medagent.</value>
+    <value>«veloce» (MedGemma 2 E4B) è per le domande di tutti i giorni; «clinico» (MedGemma 2 26B) è più accurato e molto più lento. Il cambio non ferma niente e vale dalla prossima domanda, finché MedAgent resta aperto; dopo il cambio la prima risposta può farsi aspettare qualche minuto, mentre il modello viene caricato. Le schede usano sempre il veloce.</value>
   </data>
 </root>

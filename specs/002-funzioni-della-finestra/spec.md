@@ -50,14 +50,19 @@ sono la strada per pilotare il desktop; E per ultimo perché è il più grande: 
 
 - **FR-210** Dalle impostazioni si avvia e si ferma il modello, e si vede se è acceso.
 - **FR-211** Dopo ogni risposta la chat mostra token scritti e token al secondo.
-- **FR-212** Se nella cartella dei modelli ce n'è più di uno, si sceglie quale usare; il cambio
-  ferma il modello in uso e avvia l'altro.
-  - Sono modelli le cartelle di `modelli` che contengono un modello pronto (`config.json`).
-  - La scelta si scrive in `medagent.json`, il file dell'installazione, così vale anche per il
-    comando `medagent`; il resto del file non si tocca.
-  - Gli esperti del 26B tenuti in RAM si scelgono come fa l'installazione, dalla memoria del PC;
-    un valore messo a mano si ritrova tornando su quel modello.
-  - Dove `medagent.json` non c'è (Linux, macOS) la scelta non compare.
+- **FR-212** Se è installato più di un modello, il medico sceglie quale usa la chat.
+  - I modelli passano dal router del pacchetto (`strumenti/router.py`), che li tiene dietro un
+    indirizzo solo: «veloce» (MedGemma 2 E4B) e, se è installato, «clinico» (MedGemma 2 26B-A4B).
+    La chat sceglie tra questi due profili.
+  - Scegliere non ferma e non riavvia niente e non tocca il file dell'installazione: dalla domanda
+    successiva la chat chiede l'altro profilo e il router accende il modello che serve. Come per
+    `medagent clinico`, la scelta vale finché MedAgent resta aperto.
+  - Le schede le trascrive sempre il modello veloce.
+  - *Avvia* e *Ferma* (FR-210) passano dal router, come `medagent avvia` e `medagent ferma`: così
+    l'applicazione e il comando non si contendono la porta. Se il modello non parte, il motivo dato
+    dal router arriva al medico.
+  - Con un pacchetto di prima del router (manca `router.py`) tutto resta com'era: il motore
+    lanciato direttamente, un modello solo, nessuna scelta.
 
 ## 4. Blocco C: estensioni, desktop, skill
 

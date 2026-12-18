@@ -27,13 +27,18 @@
   C: `Misura_i_token_scritti`. P: `Stato_del_modello`, `Chat_con_uno_strumento`.
   *Il tempo comprende la lettura del prompt, quindi la velocità mostrata è più bassa di quella di
   sola scrittura. L'arresto del motore vero non è provato.*
-- [~] **T36** Scelta del modello. FR-212.
-  `Core/Models/ModelCatalog.cs`, `Presentation/ViewModels/MainViewModel.cs` (`SwitchModelCommand`).
-  C: `Elenca_i_modelli_pronti`, `Scegliere_un_modello_riscrive_il_file_dell_installazione`,
-  `Esperti_in_RAM_come_l_installazione`, `Rifiuta_quel_che_non_si_puo_scegliere`. P: `Scelta_del_modello`.
-  *Provata con un motore finto e cartelle di prova: il passaggio vero tra E4B e 26B, con i suoi
-  minuti di avvio, non è stato provato su un PC. La scelta nelle impostazioni compila ma nessuno
-  l'ha vista (compare solo con due modelli installati).*
+- [~] **T36** Scelta del modello, attraverso il router. FR-212.
+  `Core/Models/ModelCatalog.cs` (profili), `Core/Models/ModelHost.cs` (avvio e spegnimento dal router),
+  `Core/Configuration/EngineConfigReader.cs`, `Presentation/ViewModels/MainViewModel.cs` (`SwitchModelCommand`).
+  C: `Veloce_sempre_clinico_se_installato`, `Senza_router_niente_da_scegliere`,
+  `I_profili_sono_quelli_del_router`, `Con_il_router_i_modelli_passano_da_lui`,
+  `Le_schede_usano_sempre_il_modello_veloce`; e con il router vero del pacchetto e il suo motore finto:
+  `Avvia_usa_e_spegne_i_modelli_attraverso_il_router`, `Se_il_modello_non_parte_il_motivo_arriva_al_medico`.
+  P: `Scelta_del_modello`.
+  *La prima versione riscriveva `medagent.json` e riavviava il motore: è stata rifatta quando nel
+  ramo predefinito è arrivato il router. Provata con il router vero e motori finti: con i modelli
+  veri, e con i loro minuti di caricamento, no. La scelta nelle impostazioni compila ma nessuno
+  l'ha vista (compare solo con il 26B installato).*
 
 ## Blocco C. Estensioni, desktop, skill
 

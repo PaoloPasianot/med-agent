@@ -39,9 +39,12 @@ public sealed class RecordExtractor : IRecordExtractor
     private readonly IDocumentReader _reader;
     private readonly AppPaths _paths;
     private readonly TimeProvider _time;
+    private readonly Func<string?>? _recordsModel;
 
-    public RecordExtractor(IChatClient client, IDocumentReader reader, AppPaths paths, TimeProvider? timeProvider = null)
+    public RecordExtractor(
+        IChatClient client, IDocumentReader reader, AppPaths paths, TimeProvider? timeProvider = null, Func<string?>? recordsModel = null)
     {
+        _recordsModel = recordsModel;
         _client = client;
         _reader = reader;
         _paths = paths;
@@ -64,7 +67,13 @@ public sealed class RecordExtractor : IRecordExtractor
             }
 
             messages.Add(new ChatMessage(ChatRole.User, task.Replace(Placeholder, piece, StringComparison.Ordinal)));
-            var options = new ChatOptions { MaxOutputTokens = MaxOutputTokens, Temperature = 0f };
+            // Le schede le trascrive sempre il modello veloce, anche se per la chat il medico ha scelto il clinico.
+            var options = new ChatOptions
+            {
+                MaxOutputTokens = MaxOutputTokens,
+                Temperature = 0f,
+                ModelId = string.IsNullOrWhiteSpace(_recordsModel?.Invoke()) ? null : _recordsModel!.Invoke(),
+            };
             var response = new StringBuilder();
             ChatFinishReason? finish = null;
             await foreach (var update in _client.GetStreamingResponseAsync(messages, options, token))

@@ -1,140 +1,67 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using MedAgent.Core.Configuration;
-using Microsoft.Extensions.Configuration;
 
 namespace MedAgent.Core.Models;
 
-/// <summary>Un modello installato nella cartella dei modelli.</summary>
-public sealed record InstalledModel(string Id, string Directory, bool IsCurrent);
+/// <summary>Un modello che la chat può usare.</summary>
+/// <param name="Id">Il nome con cui lo si chiede al router: il profilo.</param>
+/// <param name="Model">Il modello che fa quel profilo.</param>
+/// <param name="IsCurrent">È quello che la chat usa adesso.</param>
+public sealed record ModelChoice(string Id, string Model, bool IsCurrent);
 
 /// <summary>
-/// I modelli installati e quale si usa (FR-212). L'installazione mette ogni modello in una cartella
-/// di <c>modelli</c> che porta il suo nome, e scrive in <c>medagent.json</c> quale usare: è lo stesso
-/// file che legge il comando <c>medagent</c>, così la scelta vale per tutto il pacchetto.
+/// Il modello della chat (FR-212). Con il router del pacchetto i modelli stanno dietro un indirizzo
+/// solo e si chiedono per profilo: «veloce» (MedGemma 2 E4B) per la chat di tutti i giorni,
+/// «clinico» (MedGemma 2 26B-A4B, se è installato) per le domande cliniche. Scegliere non riavvia
+/// niente: dalla domanda successiva la chat chiede l'altro profilo, e il router accende il modello
+/// che serve. Come per <c>medagent clinico</c>, la scelta vale finché MedAgent resta aperto.
+/// Senza router (un pacchetto più vecchio) c'è un modello solo e niente da scegliere.
 /// </summary>
 public sealed class ModelCatalog
 {
-    private const string RememberedCaps = "cap_ricordati";
+    public const string Fast = "veloce";
+    public const string Clinical = "clinico";
+
+    // Gli stessi di CATALOGO in pacchetto/router.py.
+    internal const string FastModel = "medgemma-2-e4b";
+    internal const string ClinicalModel = "medgemma-2-26b";
 
     private readonly AppPaths _paths;
     private readonly MedAgentOptions _options;
-    private readonly Func<long> _memoryBytes;
 
-    public ModelCatalog(AppPaths paths, MedAgentOptions options, Func<long>? memoryBytes = null)
+    public ModelCatalog(AppPaths paths, MedAgentOptions options)
     {
         _paths = paths;
         _options = options;
-        _memoryBytes = memoryBytes ?? (() => GC.GetGCMemoryInfo().TotalAvailableMemoryBytes);
     }
 
-    /// <summary>La scelta si può cambiare solo dove c'è il file scritto dall'installazione per Windows.</summary>
-    public bool CanSelect => File.Exists(_paths.EngineConfigJson);
+    /// <summary>I modelli passano dal router del pacchetto.</summary>
+    public bool UsesRouter => File.Exists(_paths.RouterScript);
 
-    /// <summary>Le cartelle di <c>modelli</c> che contengono un modello pronto, in ordine di nome.</summary>
-    public IReadOnlyList<InstalledModel> List()
+    /// <summary>I profili che la chat può chiedere: il veloce sempre, il clinico se il suo modello è installato.</summary>
+    public IReadOnlyList<ModelChoice> List()
     {
-        if (!Directory.Exists(_paths.ModelsDirectory))
+        if (!UsesRouter)
         {
             return [];
         }
 
-        try
+        var clinical = string.Equals(_options.Model.ModelId, Clinical, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(_options.Model.ModelId, ClinicalModel, StringComparison.OrdinalIgnoreCase);
+        var choices = new List<ModelChoice> { new(Fast, FastModel, !clinical) };
+        if (File.Exists(Path.Combine(_paths.ModelsDirectory, ClinicalModel, "config.json")))
         {
-            return [.. Directory.EnumerateDirectories(_paths.ModelsDirectory)
-                .Where(directory => File.Exists(Path.Combine(directory, "config.json")))
-                .Select(directory => (Id: Path.GetFileName(directory), Directory: directory))
-                .OrderBy(model => model.Id, StringComparer.OrdinalIgnoreCase)
-                .Select(model => new InstalledModel(
-                    model.Id, model.Directory, string.Equals(model.Id, _options.Model.ModelId, StringComparison.OrdinalIgnoreCase)))];
+            choices.Add(new ModelChoice(Clinical, ClinicalModel, clinical));
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return [];
-        }
+
+        return choices;
     }
 
-    /// <summary>
-    /// Fa del modello indicato quello in uso: lo scrive in <c>medagent.json</c> e aggiorna il comando
-    /// di avvio. Il motore va fermato prima e riavviato dopo: lo fa chi chiama.
-    /// </summary>
+    /// <summary>Da adesso la chat chiede questo profilo. Le schede restano sul veloce.</summary>
     public void Select(string id)
     {
-        var model = List().FirstOrDefault(m => string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase))
-            ?? throw new InvalidOperationException($"Il modello {id} non è nella cartella dei modelli.");
-        if (!CanSelect)
-        {
-            throw new InvalidOperationException("Manca medagent.json: il modello si sceglie rilanciando l'installazione.");
-        }
-
-        JsonObject root;
-        try
-        {
-            root = JsonNode.Parse(File.ReadAllText(_paths.EngineConfigJson)) as JsonObject
-                ?? throw new InvalidOperationException("medagent.json non è leggibile: rilancia l'installazione.");
-        }
-        catch (JsonException e)
-        {
-            throw new InvalidOperationException("medagent.json non è leggibile: rilancia l'installazione.", e);
-        }
-
-        // Quanti esperti tenere in RAM dipende dal modello: quello del modello che si lascia si ricorda,
-        // così tornandoci si ritrova la scelta fatta dall'installazione (o a mano).
-        if (root[RememberedCaps] is not JsonObject remembered)
-        {
-            root[RememberedCaps] = remembered = [];
-        }
-
-        var previous = Text(root["modello_id"]);
-        if (previous.Length > 0)
-        {
-            remembered[previous] = Text(root["cap"]);
-        }
-
-        root["modello_id"] = model.Id;
-        root["dir_modello"] = model.Directory;
-        root["cap"] = remembered[model.Id] is { } known ? Text(known) : DefaultCap(model.Id);
-
-        var temporary = _paths.EngineConfigJson + ".nuovo";
-        File.WriteAllText(temporary, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-        File.Move(temporary, _paths.EngineConfigJson, overwrite: true);
-        Apply();
-    }
-
-    /// <summary>
-    /// Gli esperti per strato da tenere in RAM, come li sceglie l'installazione: solo il modello 26B
-    /// li ha, e sono tanti quanti ne regge la memoria del PC.
-    /// </summary>
-    internal string DefaultCap(string modelId)
-    {
-        if (!modelId.Contains("26b", StringComparison.OrdinalIgnoreCase))
-        {
-            return "";
-        }
-
-        var gigabytes = _memoryBytes() / (1024d * 1024 * 1024);
-        return gigabytes >= 30 ? "128" : gigabytes >= 22 ? "64" : gigabytes >= 14 ? "32" : "16";
-    }
-
-    private static string Text(JsonNode? node) => node switch
-    {
-        null => "",
-        JsonValue value when value.TryGetValue<string>(out var text) => text,
-        _ => node.ToJsonString(),
-    };
-
-    /// <summary>Rilegge il file dell'installazione e porta nelle opzioni in uso il modello e il suo comando di avvio.</summary>
-    private void Apply()
-    {
-        var fresh = new MedAgentOptions();
-        new ConfigurationBuilder().AddInMemoryCollection(EngineConfigReader.Read(_paths)).Build().Bind(fresh);
-        var (current, read) = (_options.Model, fresh.Model);
-        current.ModelId = read.ModelId;
-        current.StartCommand = read.StartCommand ?? current.StartCommand;
-        current.StartArguments.Clear();
-        foreach (var argument in read.StartArguments)
-        {
-            current.StartArguments.Add(argument);
-        }
+        var choice = List().FirstOrDefault(c => string.Equals(c.Id, id, StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidOperationException(
+                UsesRouter ? $"Il modello {id} non è installato." : "Con questa installazione c'è un modello solo.");
+        _options.Model.ModelId = choice.Id;
     }
 }

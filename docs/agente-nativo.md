@@ -29,7 +29,7 @@ Come ci si è arrivati, nell'ordine dello sviluppo guidato dalle specifiche:
 | `src/MedAgent.Presentation` | I ViewModel dell'applicazione | Windows, Linux, macOS |
 | `src/MedAgent.App` | L'applicazione WinUI 3 | Windows 10 (19041) e successivi |
 | `src/MedAgent.Desktop` | Controllo del desktop e tastiera della scrittura guidata | Windows |
-| `tests/MedAgent.Core.Tests`, `tests/MedAgent.Presentation.Tests` | 178 prove, con un motore finto che parla come quello vero | ovunque |
+| `tests/MedAgent.Core.Tests`, `tests/MedAgent.Presentation.Tests` | 181 prove, con un motore finto che parla come quello vero | ovunque |
 | `tests/MedAgent.Desktop.Tests` | 4 prove su una finestra vera | Windows |
 | `tests/MedAgent.App.TypeCheck` | Il controllo dell'applicazione WinUI dove il compilatore XAML non c'è | Linux, macOS |
 
@@ -162,14 +162,21 @@ più né righe nel prompt. *Impostazioni*, *Skill* le elenca e apre la cartella.
 elenco e lo aggiorna; compare accanto alla chat e resta con la conversazione. È spenta di partenza
 perché allunga le istruzioni che il modello legge a ogni domanda.
 
-**Scelta del modello.** Se sono installati più modelli (per esempio E4B e 26B), in *Impostazioni*,
-*Modello* compare l'elenco: *Usa questo modello* ferma quello in uso e avvia l'altro. La scelta è
-scritta in `medagent.json`, quindi vale anche per il comando `medagent`.
+**Scelta del modello.** I modelli passano dal router del pacchetto: «veloce» (MedGemma 2 E4B) per
+la chat di tutti i giorni e le schede, «clinico» (MedGemma 2 26B) per le domande cliniche. Se il
+26B è installato, in *Impostazioni*, *Modello* compare la scelta del modello della chat: *Usa questo
+modello* non ferma niente, dalla domanda successiva la chat chiede l'altro e il router lo accende
+(la prima risposta può farsi aspettare qualche minuto). Vale finché MedAgent resta aperto, come
+`medagent clinico`; le schede usano sempre il veloce. *Avvia* e *Ferma* accendono e spengono i
+modelli attraverso il router, come `medagent avvia` e `medagent ferma`. Con un pacchetto di prima
+del router tutto resta com'era: un modello solo, lanciato direttamente.
 
-Come sono stati provati: con il motore finto e cartelle di prova, e dodici comportamenti rotti
-apposta, tutti scoperti. **Con MedGemma vero no**: non sappiamo se il modello carica da sé la skill
-giusta né se tiene aggiornato l'elenco, e il passaggio vero da un modello all'altro non è stato
-fatto su un PC.
+Come sono stati provati: skill e cose da fare con il motore finto e cartelle di prova; avvio,
+scelta del modello e spegnimento con il router vero del pacchetto e, al posto dei modelli, il
+motore finto che il pacchetto usa nelle sue prove; diciannove comportamenti rotti apposta, tutti
+scoperti. **Con MedGemma vero no**: non sappiamo se il modello carica da sé la skill giusta né se
+tiene aggiornato l'elenco, e il passaggio vero dal veloce al clinico, con i suoi minuti di
+caricamento, non è stato fatto su un PC.
 
 ## L'aspetto: il design system di Microsoft
 
@@ -262,7 +269,7 @@ un sì scritto. Un comando non si può autorizzare una volta per tutte.
 | ViewModel | 8 prove con i servizi veri | tutte riuscite |
 | Applicazione WinUI: codice C# | Compilato su Linux contro gli assembly veri di Windows App SDK 2.7.2, con gli analizzatori | compila |
 | Applicazione WinUI: viste XAML | Oltre 700 controlli generati dalle viste e verificati dal compilatore C#: ogni elemento, proprietà, evento, percorso `x:Bind`, `x:Uid` con la sua risorsa, nome per le tecnologie assistive, regole di Fluent Design | tutti riusciti; nove errori messi apposta sono stati trovati |
-| Su Windows (`windows-latest`, nel flusso di lavoro) | L'applicazione compilata dal compilatore XAML; le 178 prove, che lì usano `cmd /C` e la cifratura DPAPI | compila; prove riuscite |
+| Su Windows (`windows-latest`, nel flusso di lavoro) | L'applicazione compilata dal compilatore XAML; le 181 prove, che lì usano `cmd /C` e la cifratura DPAPI | compila; prove riuscite |
 | La finestra, su Windows | `tests/windows/prova-finestra.ps1` la apre e la usa attraverso l'accessibilità di Windows, come un lettore di schermo: controlli e testi all'avvio, un messaggio a modello spento, le cinque pagine, un documento salvato nella cartella di arrivo che compare in coda | tutto trovato; ogni controllo ha un nome; a modello spento compare l'avviso e l'applicazione resta aperta |
 | Schede: controllo sul testo e scrittura guidata | Confronto con la versione Python su casi generati da `pacchetto/scheda.py` e `pacchetto/tastiera.py`: 28 documenti (177 esami), 8 trascrizioni a pezzi, 65 passi di scrittura | stessi risultati |
 | Schede: le prove stesse | Quindici comportamenti rotti apposta (scrivere senza conferma del paziente o in un altro programma, schede in chiaro sul disco, documento cancellato senza chiederlo, risposta troncata taciuta…) | ogni volta almeno una prova è fallita |

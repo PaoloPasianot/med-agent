@@ -72,31 +72,56 @@ public static class EngineConfigReader
         Copy("ctx", "Model:ContextTokens");
         Copy("modello_id", "Model:ModelId");
 
-        // Il comando che avvia il motore, come lo compone lo script medagent.
-        if (values.TryGetValue("py", out var python) && values.TryGetValue("dir_modello", out var modelDirectory)
-            && python.Length > 0 && modelDirectory.Length > 0)
+        Copy("modello_id", "Model:RecordsModelId");
+        if (!values.TryGetValue("py", out var python) || python.Length == 0)
         {
-            var arguments = new List<string>
-            {
+            return result;
+        }
+
+        var port = values.GetValueOrDefault("porta", "8000");
+        var context = values.GetValueOrDefault("ctx", "8192");
+        var cap = values.GetValueOrDefault("cap", "");
+        List<string> arguments;
+        if (File.Exists(paths.RouterScript))
+        {
+            // Il pacchetto con il router: i modelli si accendono e si spengono come fa lo script medagent,
+            // così l'applicazione e il comando medagent non si contendono la porta.
+            arguments = ["-I", paths.RouterScript, "avvia", "--casa", paths.Home, "--porta", port, "--ctx", context, "--cap=" + cap, "--profilo", "veloce"];
+            result["Model:StartCommandReturns"] = "true";
+            Set("Model:StopArguments", ["-I", paths.RouterScript, "ferma", "--casa", paths.Home, "--porta", port]);
+        }
+        else if (values.TryGetValue("dir_modello", out var modelDirectory) && modelDirectory.Length > 0)
+        {
+            // Il pacchetto di prima del router: il motore lanciato direttamente.
+            arguments =
+            [
                 Path.Combine(paths.Home, "colibri", "c", "coli"), "serve",
                 "--model", modelDirectory,
-                "--ctx", values.GetValueOrDefault("ctx", "8192"),
-                "--port", values.GetValueOrDefault("porta", "8000"),
+                "--ctx", context,
+                "--port", port,
                 "--model-id", values.GetValueOrDefault("modello_id", "medgemma"),
-            };
-            if (values.TryGetValue("cap", out var cap) && cap.Length > 0)
+            ];
+            if (cap.Length > 0)
             {
                 arguments.Add("--cap");
                 arguments.Add(cap);
             }
-
-            result["Model:StartCommand"] = python;
-            for (var i = 0; i < arguments.Count; i++)
-            {
-                result[string.Create(CultureInfo.InvariantCulture, $"Model:StartArguments:{i}")] = arguments[i];
-            }
+        }
+        else
+        {
+            return result;
         }
 
+        result["Model:StartCommand"] = python;
+        Set("Model:StartArguments", arguments);
         return result;
+
+        void Set(string key, List<string> list)
+        {
+            for (var i = 0; i < list.Count; i++)
+            {
+                result[string.Create(CultureInfo.InvariantCulture, $"{key}:{i}")] = list[i];
+            }
+        }
     }
 }

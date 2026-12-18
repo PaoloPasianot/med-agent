@@ -61,7 +61,8 @@ public static class ServiceCollectionExtensions
         // Le schede dei documenti: estrazione, coda della cartella di arrivo, scrittura guidata.
         // La tastiera è dell'applicazione (c'è solo su Windows): senza, restano i pulsanti Copia.
         services.AddSingleton<IRecordExtractor>(provider => new RecordExtractor(
-            provider.GetRequiredService<IChatClient>(), provider.GetRequiredService<IDocumentReader>(), paths, provider.GetRequiredService<TimeProvider>()));
+            provider.GetRequiredService<IChatClient>(), provider.GetRequiredService<IDocumentReader>(), paths, provider.GetRequiredService<TimeProvider>(),
+            () => options.Model.RecordsModelId));
         services.AddSingleton(provider => new WriteLog(paths, provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton(provider => new RecordWorklist(
             paths,

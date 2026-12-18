@@ -100,6 +100,24 @@ public sealed class RecordExtractionTests
     }
 
     [TestMethod]
+    [Description("FR-240, FR-212: le schede le trascrive sempre il modello veloce, anche quando per la chat il medico ha scelto il clinico.")]
+    public async Task Le_schede_usano_sempre_il_modello_veloce()
+    {
+        await using var home = new TestHome(options =>
+        {
+            options.Model.ModelId = "clinico";
+            options.Model.RecordsModelId = "medgemma-2-e4b";
+        });
+        home.Engine.ReplyText(Answer).ReplyText("Ciao.");
+
+        await home.Services.GetRequiredService<IRecordExtractor>().ExtractAsync(home.WriteFile("esami.txt", Report));
+        await (await home.NewConversationAsync()).SendAsync("ciao").CollectAsync();
+
+        Assert.AreEqual("medgemma-2-e4b", home.Engine.Requests[0].GetProperty("model").GetString());
+        Assert.AreEqual("clinico", home.Engine.Requests[1].GetProperty("model").GetString());
+    }
+
+    [TestMethod]
     [Description("FR-240: se la risposta resta a metà anche dopo le divisioni, la scheda lo dice negli avvisi.")]
     public async Task Una_risposta_troncata_e_segnalata()
     {

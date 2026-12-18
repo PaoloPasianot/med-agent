@@ -249,36 +249,30 @@ public sealed class TodoTests
     }
 }
 
-/// <summary>La scelta del modello (FR-212): quali sono installati e quale si usa.</summary>
+/// <summary>La scelta del modello della chat (FR-212): i profili del router, veloce e clinico.</summary>
 [TestClass]
 public sealed class ModelCatalogTests
 {
-    private const long Gigabyte = 1024L * 1024 * 1024;
-
     private sealed class Installation : IDisposable
     {
         private readonly string _root = Directory.CreateTempSubdirectory("medagent-modelli-").FullName;
 
-        public Installation(bool withConfig = true)
+        public Installation(bool withRouter = true)
         {
             Paths = new AppPaths(Path.Combine(_root, "casa"));
-            Directory.CreateDirectory(Paths.ModelsDirectory);
-            foreach (var id in (string[])["medgemma-2-e4b", "medgemma-2-26b"])
+            AddModel("medgemma-2-e4b");
+            Directory.CreateDirectory(Path.Combine(Paths.ModelsDirectory, "medgemma-2-26b"));   // scaricato a metà: manca config.json
+            if (withRouter)
             {
-                File.WriteAllText(Path.Combine(Directory.CreateDirectory(ModelDirectory(id)).FullName, "config.json"), "{}");
+                Directory.CreateDirectory(Paths.ToolsDirectory);
+                File.WriteAllText(Paths.RouterScript, "# il router del pacchetto");
             }
 
-            Directory.CreateDirectory(Path.Combine(Paths.ModelsDirectory, "scaricato-a-meta"));
-            File.WriteAllText(Path.Combine(Paths.ModelsDirectory, "medgemma-2-E4B-it-UD-Q4_K_XL.gguf"), "x");
-            if (withConfig)
+            File.WriteAllText(Paths.EngineConfigJson, new JsonObject
             {
-                File.WriteAllText(Paths.EngineConfigJson, new JsonObject
-                {
-                    ["modello_id"] = "medgemma-2-e4b", ["dir_modello"] = ModelDirectory("medgemma-2-e4b"), ["porta"] = "8011", ["ctx"] = "8192",
-                    ["cap"] = "", ["py"] = Path.Combine(_root, "python", "python.exe"),
-                }.ToJsonString());
-            }
-
+                ["modello_id"] = "medgemma-2-e4b", ["dir_modello"] = Path.Combine(Paths.ModelsDirectory, "medgemma-2-e4b"), ["porta"] = "8011",
+                ["ctx"] = "8192", ["cap"] = "", ["py"] = "python",
+            }.ToJsonString());
             Options = MedAgentConfiguration.Load(Paths);
         }
 
@@ -286,100 +280,71 @@ public sealed class ModelCatalogTests
 
         public MedAgentOptions Options { get; }
 
-        public string ModelDirectory(string id) => Path.Combine(Paths.ModelsDirectory, id);
-
-        public JsonObject Config() => JsonNode.Parse(File.ReadAllText(Paths.EngineConfigJson))!.AsObject();
+        public void AddModel(string id) =>
+            File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(Paths.ModelsDirectory, id)).FullName, "config.json"), "{}");
 
         public void Dispose() => Directory.Delete(_root, recursive: true);
     }
 
     [TestMethod]
-    [Description("FR-212: sono modelli le cartelle di modelli/ che contengono un modello pronto; quello in uso è segnato.")]
-    public void Elenca_i_modelli_pronti()
+    [Description("FR-212: con il router la chat sceglie tra «veloce» e, se il suo modello è installato, «clinico». Scegliere cambia solo il modello che la chat chiede: non tocca il file dell'installazione e non riavvia niente.")]
+    public void Veloce_sempre_clinico_se_installato()
     {
         using var installation = new Installation();
         var catalog = new ModelCatalog(installation.Paths, installation.Options);
+        var file = File.ReadAllText(installation.Paths.EngineConfigJson);
+        Assert.IsTrue(catalog.UsesRouter);
 
+        CollectionAssert.AreEqual((string[])["veloce|medgemma-2-e4b|True"], catalog.List().Select(c => $"{c.Id}|{c.Model}|{c.IsCurrent}").ToArray());
+        StringAssert.Contains(Assert.ThrowsExactly<InvalidOperationException>(() => catalog.Select("clinico")).Message, "non è installato");
+
+        installation.AddModel("medgemma-2-26b");
         CollectionAssert.AreEqual(
-            (string[])["medgemma-2-26b|False", "medgemma-2-e4b|True"],
-            catalog.List().Select(m => $"{m.Id}|{m.IsCurrent}").ToArray());
-        Assert.AreEqual(installation.ModelDirectory("medgemma-2-26b"), catalog.List()[0].Directory);
-        Assert.IsTrue(catalog.CanSelect);
-        Assert.IsEmpty(new ModelCatalog(new AppPaths(Path.Combine(installation.Paths.Home, "non-esiste")), new MedAgentOptions()).List());
+            (string[])["veloce|medgemma-2-e4b|True", "clinico|medgemma-2-26b|False"],
+            catalog.List().Select(c => $"{c.Id}|{c.Model}|{c.IsCurrent}").ToArray());
+
+        catalog.Select("CLINICO");
+        Assert.AreEqual("clinico", installation.Options.Model.ModelId);
+        Assert.AreEqual("medgemma-2-e4b", installation.Options.Model.RecordsModelId, "le schede restano sul veloce");
+        CollectionAssert.AreEqual((bool[])[false, true], catalog.List().Select(c => c.IsCurrent).ToArray());
+
+        catalog.Select("veloce");
+        Assert.AreEqual("veloce", installation.Options.Model.ModelId);
+        CollectionAssert.AreEqual((bool[])[true, false], catalog.List().Select(c => c.IsCurrent).ToArray());
+        Assert.ThrowsExactly<InvalidOperationException>(() => catalog.Select("un-altro"));
+        Assert.AreEqual(file, File.ReadAllText(installation.Paths.EngineConfigJson), "il file dell'installazione non si tocca");
     }
 
     [TestMethod]
-    [Description("FR-212: scegliere un modello lo scrive nel file dell'installazione, senza toccare il resto, e cambia subito il comando di avvio; gli esperti in RAM seguono il modello e la memoria del PC, e una scelta fatta a mano si ritrova tornando indietro.")]
-    public void Scegliere_un_modello_riscrive_il_file_dell_installazione()
+    [Description("FR-212: con un pacchetto di prima del router c'è un modello solo: niente da scegliere, anche se la cartella del 26B c'è.")]
+    public void Senza_router_niente_da_scegliere()
     {
-        using var installation = new Installation();
-        var options = installation.Options;
-        var catalog = new ModelCatalog(installation.Paths, options, () => 16 * Gigabyte);
-        var python = options.Model.StartCommand;
-        Assert.AreEqual("medgemma-2-e4b", options.Model.ModelId);
-        Assert.IsFalse(options.Model.StartArguments.Contains("--cap"));
+        using var installation = new Installation(withRouter: false);
+        installation.AddModel("medgemma-2-26b");
+        var catalog = new ModelCatalog(installation.Paths, installation.Options);
 
-        catalog.Select("MEDGEMMA-2-26B");
-
-        var config = installation.Config();
-        Assert.AreEqual("medgemma-2-26b", (string)config["modello_id"]!);
-        Assert.AreEqual(installation.ModelDirectory("medgemma-2-26b"), (string)config["dir_modello"]!);
-        Assert.AreEqual("32", (string)config["cap"]!, "con 16 GB di RAM: 32 esperti per strato");
-        Assert.AreEqual("8011", (string)config["porta"]!);
-        Assert.AreEqual("8192", (string)config["ctx"]!);
-        Assert.AreEqual(python, (string)config["py"]!);
-        Assert.AreEqual("medgemma-2-26b", options.Model.ModelId, "vale subito, senza riaprire MedAgent");
-        Assert.AreEqual(python, options.Model.StartCommand);
-        var arguments = string.Join(' ', options.Model.StartArguments.Skip(1));
-        Assert.AreEqual($"serve --model {installation.ModelDirectory("medgemma-2-26b")} --ctx 8192 --port 8011 --model-id medgemma-2-26b --cap 32", arguments);
-        Assert.AreEqual(8011, options.Model.Port);
-        CollectionAssert.AreEqual(options.Model.StartArguments.ToArray(), MedAgentConfiguration.Load(installation.Paths).Model.StartArguments.ToArray(), "riaprendo MedAgent è lo stesso");
-        Assert.IsTrue(catalog.List().Single(m => m.IsCurrent).Id == "medgemma-2-26b");
-
-        // Una scelta fatta a mano per il 26B (per esempio con MEDAGENT_CAP) non si perde cambiando modello.
-        config["cap"] = "64";
-        File.WriteAllText(installation.Paths.EngineConfigJson, config.ToJsonString());
-        catalog.Select("medgemma-2-e4b");
-        Assert.AreEqual("", (string)installation.Config()["cap"]!);
-        Assert.IsFalse(options.Model.StartArguments.Contains("--cap"), "l'E4B non ha esperti da tenere in RAM");
-        Assert.AreEqual("medgemma-2-e4b", options.Model.ModelId);
-        catalog.Select("medgemma-2-26b");
-        Assert.AreEqual("64", (string)installation.Config()["cap"]!);
-        StringAssert.EndsWith(string.Join(' ', options.Model.StartArguments), "--cap 64");
+        Assert.IsFalse(catalog.UsesRouter);
+        Assert.IsEmpty(catalog.List());
+        StringAssert.Contains(Assert.ThrowsExactly<InvalidOperationException>(() => catalog.Select("clinico")).Message, "un modello solo");
+        Assert.AreEqual("medgemma-2-e4b", installation.Options.Model.ModelId);
     }
 
     [TestMethod]
-    [Description("FR-212: gli esperti del 26B tenuti in RAM sono quelli che sceglie l'installazione: 128 con 32 GB, 64 con 24, 32 con 16, 16 sotto.")]
-    public void Esperti_in_RAM_come_l_installazione()
+    [Description("FR-212: i profili e i modelli sono quelli che conosce il router del pacchetto.")]
+    public void I_profili_sono_quelli_del_router()
     {
-        using var installation = new Installation();
-        foreach (var (gigabytes, expected) in ((int, string)[])[(64, "128"), (32, "128"), (30, "128"), (24, "64"), (22, "64"), (16, "32"), (14, "32"), (8, "16")])
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "pacchetto", "router.py")))
         {
-            Assert.AreEqual(expected, new ModelCatalog(installation.Paths, installation.Options, () => gigabytes * Gigabyte).DefaultCap("medgemma-2-26b"), $"{gigabytes} GB");
+            directory = directory.Parent;
         }
 
-        Assert.AreEqual("", new ModelCatalog(installation.Paths, installation.Options, () => 64 * Gigabyte).DefaultCap("medgemma-2-e4b"));
-    }
+        Assert.IsNotNull(directory, "pacchetto/router.py non si trova");
+        var router = File.ReadAllText(Path.Combine(directory.FullName, "pacchetto", "router.py"));
+        var known = System.Text.RegularExpressions.Regex.Matches(router, """\{"id": "(?<id>[^"]+)", "profilo": "(?<profile>[^"]+)",""")
+            .Select(m => $"{m.Groups["profile"].Value}={m.Groups["id"].Value}").ToArray();
 
-    [TestMethod]
-    [Description("FR-212: un modello che non c'è, o un'installazione senza il suo file, si rifiutano con il motivo e niente cambia.")]
-    public void Rifiuta_quel_che_non_si_puo_scegliere()
-    {
-        using var installation = new Installation();
-        var catalog = new ModelCatalog(installation.Paths, installation.Options);
-        var before = File.ReadAllText(installation.Paths.EngineConfigJson);
-
-        StringAssert.Contains(Assert.ThrowsExactly<InvalidOperationException>(() => catalog.Select("scaricato-a-meta")).Message, "non è nella cartella dei modelli");
-        Assert.AreEqual(before, File.ReadAllText(installation.Paths.EngineConfigJson));
-
-        File.WriteAllText(installation.Paths.EngineConfigJson, "{ rotto");
-        StringAssert.Contains(Assert.ThrowsExactly<InvalidOperationException>(() => catalog.Select("medgemma-2-26b")).Message, "non è leggibile");
-        Assert.AreEqual("medgemma-2-e4b", installation.Options.Model.ModelId);
-
-        using var bare = new Installation(withConfig: false);
-        var without = new ModelCatalog(bare.Paths, bare.Options);
-        Assert.IsFalse(without.CanSelect);
-        Assert.HasCount(2, without.List());
-        StringAssert.Contains(Assert.ThrowsExactly<InvalidOperationException>(() => without.Select("medgemma-2-26b")).Message, "Manca medagent.json");
+        CollectionAssert.AreEqual(
+            (string[])[$"{ModelCatalog.Fast}={ModelCatalog.FastModel}", $"{ModelCatalog.Clinical}={ModelCatalog.ClinicalModel}"], known, string.Join(", ", known));
     }
 }

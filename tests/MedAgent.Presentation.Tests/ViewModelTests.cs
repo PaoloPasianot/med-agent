@@ -674,62 +674,51 @@ public sealed class ViewModelTests
     }
 
     [TestMethod]
-    [Description("FR-212: con più modelli installati se ne sceglie uno: il motore in uso viene fermato, la scelta scritta, l'altro avviato; se l'avvio fallisce il motivo è mostrato. Con un modello solo la scelta non compare.")]
+    [Description("FR-212: con il router e il modello clinico installato la chat può scegliere tra veloce e clinico; il cambio non ferma e non riavvia niente e vale dalla domanda successiva. Con il solo veloce la scelta non compare.")]
     public async Task Scelta_del_modello()
     {
         await using var f = new Fixture();
-        var host = new FakeModelHost { Ready = true, Model = () => f.Options.Model.ModelId };
-        var catalog = new ModelCatalog(f.Paths, f.Options, () => 32L * 1024 * 1024 * 1024);
+        var host = new FakeModelHost { Ready = true };
+        var catalog = new ModelCatalog(f.Paths, f.Options);
         var main = new MainViewModel(host, f.Chat, f.History, f.Recipes, f.Settings, f.Records, catalog);
-        Assert.IsFalse(main.HasModelChoice, "senza modelli installati non c'è niente da scegliere");
+        Assert.IsFalse(main.HasModelChoice, "senza router non c'è niente da scegliere");
 
-        string Model(string id)
-        {
-            var directory = Directory.CreateDirectory(Path.Combine(f.Paths.ModelsDirectory, id)).FullName;
-            File.WriteAllText(Path.Combine(directory, "config.json"), "{}");
-            return directory;
-        }
+        void Model(string id) =>
+            File.WriteAllText(Path.Combine(Directory.CreateDirectory(Path.Combine(f.Paths.ModelsDirectory, id)).FullName, "config.json"), "{}");
 
-        var small = Model("medgemma-2-e4b");
-        File.WriteAllText(f.Paths.EngineConfigJson, System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, string>
-        {
-            ["modello_id"] = "medgemma-2-e4b", ["dir_modello"] = small, ["porta"] = "8000", ["ctx"] = "8192", ["cap"] = "", ["py"] = "python",
-        }));
-        f.Options.Model.ModelId = "medgemma-2-e4b";
+        Directory.CreateDirectory(f.Paths.ToolsDirectory);
+        File.WriteAllText(f.Paths.RouterScript, "# router");
+        Model("medgemma-2-e4b");
         main.RefreshModelsCommand.Execute(null);
-        Assert.IsFalse(main.HasModelChoice, "con un modello solo la scelta non compare");
-        Assert.AreEqual("medgemma-2-e4b", main.CurrentModel);
+        Assert.IsFalse(main.HasModelChoice, "con il solo modello veloce la scelta non compare");
+        Assert.AreEqual("veloce", main.CurrentModel);
 
-        var large = Model("medgemma-2-26b");
-        main.CurrentPage = AppPage.Settings;      // aprire le impostazioni rilegge la cartella dei modelli
+        Model("medgemma-2-26b");
+        main.CurrentPage = AppPage.Settings;      // aprire le impostazioni rilegge quali modelli ci sono
         Assert.IsTrue(main.HasModelChoice);
-        CollectionAssert.AreEqual((string[])["medgemma-2-26b", "medgemma-2-e4b"], main.Models.ToArray());
-        Assert.AreEqual("medgemma-2-e4b", main.SelectedModel);
+        CollectionAssert.AreEqual((string[])["veloce", "clinico"], main.Models.ToArray());
+        Assert.AreEqual("veloce", main.SelectedModel);
         Assert.IsFalse(main.SwitchModelCommand.CanExecute(null), "è già quello in uso");
 
-        main.SelectedModel = "medgemma-2-26b";
+        main.SelectedModel = "clinico";
         Assert.IsTrue(main.SwitchModelCommand.CanExecute(null));
-        await main.SwitchModelCommand.ExecuteAsync(null);
+        main.SwitchModelCommand.Execute(null);
 
-        CollectionAssert.AreEqual((string[])["ferma", "avvia medgemma-2-26b"], host.Calls, "prima si ferma quello in uso, poi si avvia l'altro");
-        Assert.AreEqual("medgemma-2-26b", main.CurrentModel);
-        Assert.AreEqual("medgemma-2-26b", f.Options.Model.ModelId);
-        Assert.AreEqual("medgemma-2-26b", f.Settings.ModelId);
-        Assert.IsTrue(main.IsModelReady);
-        Assert.IsFalse(main.IsModelStarting);
+        Assert.IsEmpty(host.Calls, "non si ferma e non si riavvia niente: il modello lo accende il router");
+        Assert.AreEqual("clinico", main.CurrentModel);
+        Assert.AreEqual("clinico", f.Settings.ModelId);
         Assert.AreEqual("", main.ModelError);
-        StringAssert.Contains(File.ReadAllText(f.Paths.EngineConfigJson), large.Replace("\\", "\\\\", StringComparison.Ordinal));
-        StringAssert.EndsWith(string.Join(' ', f.Options.Model.StartArguments), "--model-id medgemma-2-26b --cap 128");
         Assert.IsFalse(main.SwitchModelCommand.CanExecute(null));
 
-        host.StartFailure = new TimeoutException("Il motore non ha risposto in tempo.");
-        main.SelectedModel = "medgemma-2-e4b";
-        await main.SwitchModelCommand.ExecuteAsync(null);
-        Assert.AreEqual("Il motore non ha risposto in tempo.", main.ModelError);
-        Assert.IsFalse(main.IsModelReady);
-        Assert.IsFalse(main.IsModelStarting);
-        Assert.AreEqual("medgemma-2-e4b", main.CurrentModel, "la scelta è fatta: si può riprovare con Avvia");
-        Assert.IsTrue(main.StartModelCommand.CanExecute(null));
+        f.Engine.ReplyText("Risposta clinica.");
+        f.Chat.InputText = "una domanda clinica";
+        await f.Chat.SendCommand.ExecuteAsync(null);
+        Assert.AreEqual("clinico", f.Engine.Requests[^1].GetProperty("model").GetString(), "dalla domanda successiva la chat chiede il clinico");
+
+        main.SelectedModel = "veloce";
+        main.SwitchModelCommand.Execute(null);
+        Assert.AreEqual("veloce", main.CurrentModel);
+        Assert.AreEqual("veloce", f.Options.Model.ModelId);
     }
 
     [TestMethod]

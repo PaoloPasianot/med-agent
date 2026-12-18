@@ -36,6 +36,12 @@ public sealed class AppPaths
     /// <summary>Le skill: una cartella con un <c>SKILL.md</c> per ciascuna (FR-222).</summary>
     public string SkillsDirectory => Path.Combine(Home, "skills");
 
+    /// <summary>
+    /// Il router dei modelli del pacchetto: un indirizzo solo per il modello veloce e per quello
+    /// clinico. Se c'è, i modelli si accendono e si spengono attraverso di lui.
+    /// </summary>
+    public string RouterScript => Path.Combine(ToolsDirectory, "router.py");
+
     /// <summary>I modelli installati, una cartella per ciascuno (FR-212).</summary>
     public string ModelsDirectory => Path.Combine(Home, "modelli");
 

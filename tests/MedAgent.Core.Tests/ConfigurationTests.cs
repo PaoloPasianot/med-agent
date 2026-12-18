@@ -31,6 +31,34 @@ public sealed class ConfigurationTests
             (string[])[Path.Combine(paths.Home, "colibri", "c", "coli"), "serve", "--model", "C:\\medagent\\modelli\\e4b", "--ctx", "16384", "--port", "8123", "--model-id", "medgemma-2-e4b", "--cap", "avx2"],
             options.Model.StartArguments.ToArray());
         Assert.AreEqual(new Uri("http://127.0.0.1:8123/v1/"), options.Model.Endpoint);
+        Assert.IsFalse(options.Model.StartCommandReturns, "senza router il motore resta acceso finché gira");
+        Assert.IsEmpty(options.Model.StopArguments);
+    }
+
+    [TestMethod]
+    [Description("FR-080, FR-212: se il pacchetto ha il router dei modelli, l'agente li accende e li spegne come fa lo script medagent (router.py avvia e ferma), non lanciando il motore sulla porta del router; le schede chiedono sempre il modello veloce.")]
+    public void Con_il_router_i_modelli_passano_da_lui()
+    {
+        var paths = NewHome();
+        Directory.CreateDirectory(paths.ToolsDirectory);
+        File.WriteAllText(paths.RouterScript, "# router");
+        File.WriteAllText(paths.EngineConfigJson, """
+            { "py": "C:\\Python312\\python.exe", "porta": "8123", "modello_id": "medgemma-2-e4b", "dir_modello": "C:\\medagent\\modelli\\medgemma-2-e4b", "ctx": "8192", "cap": "" }
+            """);
+
+        var model = MedAgentConfiguration.Load(paths).Model;
+
+        Assert.AreEqual("C:\\Python312\\python.exe", model.StartCommand);
+        CollectionAssert.AreEqual(
+            (string[])["-I", paths.RouterScript, "avvia", "--casa", paths.Home, "--porta", "8123", "--ctx", "8192", "--cap=", "--profilo", "veloce"],
+            model.StartArguments.ToArray());
+        Assert.IsTrue(model.StartCommandReturns, "router.py avvia torna quando il modello è pronto");
+        CollectionAssert.AreEqual((string[])["-I", paths.RouterScript, "ferma", "--casa", paths.Home, "--porta", "8123"], model.StopArguments.ToArray());
+        Assert.AreEqual("medgemma-2-e4b", model.ModelId);
+        Assert.AreEqual("medgemma-2-e4b", model.RecordsModelId);
+
+        File.WriteAllText(paths.EngineConfigJson, File.ReadAllText(paths.EngineConfigJson).Replace("\"cap\": \"\"", "\"cap\": \"64\"", StringComparison.Ordinal));
+        CollectionAssert.Contains(MedAgentConfiguration.Load(paths).Model.StartArguments.ToArray(), "--cap=64");
     }
 
     [TestMethod]
