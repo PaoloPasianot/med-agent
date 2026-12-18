@@ -240,19 +240,24 @@ manca di più**: nessuna delle strade su scheda video è stata ancora misurata d
 
 | | Dove | Esito |
 |---|---|---|
-| Scansione, piano, installazione dei motori, router, misura: 73 prove | server di prova (Linux) e, a ogni modifica, GitHub Actions su Linux, Windows 11 e macOS (`.github/workflows/motori.yml`) | passano su Linux e Windows; macOS: vedi sotto |
+| Scansione, piano, installazione dei motori, router, misura: 73 prove | server di prova (Linux) e, a ogni modifica, GitHub Actions su Linux, Windows e macOS (`.github/workflows/motori.yml`) | passano su tutti e tre |
 | La scansione vera della macchina, su Windows | GitHub Actions (Windows Server, AMD EPYC, nessuna scheda) | legge processore, RAM e moduli, disco, nessuna scheda (quella finta di Microsoft è scartata); ha scambiato "Microsoft Hyper-V Input" per una NPU: corretto |
-| llama.cpp v1.2.0 scaricato, installato e acceso dal router con un modello da 1 MB: impronte, chiave (401 senza), pagina di chat spenta, salto di un modo che non parte, arresto, pulizia di un server rimasto acceso | server di prova; GitHub Actions su Linux e **Windows** (pacchetto Vulkan, acceso in 8,5 s) | passa |
+| La scansione vera della macchina, su macOS | GitHub Actions (Apple M1 virtuale, 7 GB) | legge processore, RAM, disco e la memoria unificata; llama.cpp ci vede la scheda come `MTL0` |
+| llama.cpp v1.2.0 scaricato, installato e acceso dal router con un modello da 1 MB: impronte, chiave (401 senza), pagina di chat spenta, salto di un modo che non parte, arresto, pulizia di un server rimasto acceso | server di prova; GitHub Actions su Linux, **Windows** (pacchetto Vulkan, acceso in 8,5 s) e **macOS** (pacchetto Metal, 1,2 s) | passa |
 | `installa.sh` per intero, poi `medagent motore installa`, `misura`, `hardware`, `referto`, `stato`, `ferma` | server di prova, con MedGemma 2 E4B | funzionano |
 | E4B con i due motori sul processore: velocità, risposta, strumenti | server di prova | tabella sopra |
 | **Una scheda video vera** (CUDA, Vulkan, Metal), con qualunque modello | nessuno | **non provato** |
 | **Il 26B con llama.cpp**, in qualunque modo | nessuno | **non provato** |
 | **`INSTALLA.bat` e `medagent.ps1` con i comandi nuovi** | nessuno (in CI gira il Python, non gli script PowerShell) | **non provato** |
 
-Su macOS la prima cosa che la CI ha trovato non riguarda i motori: lì un server HTTP di Python
-impiegava circa 13 secondi a rispondere dopo l'avvio, perché `http.server` prima di ascoltare
-chiede al sistema il nome del proprio indirizzo. Valeva anche per il router vero; ora quella
-domanda non la fa più.
+Su macOS i primi tre giri della CI sono falliti per una ragione che non riguarda i motori: su
+quelle macchine un server HTTP di Python, appena lanciato, cominciava a rispondere dopo circa 13
+secondi, e le prove scadevano. La causa più probabile è che `http.server`, prima di ascoltare,
+chiede al sistema il nome del proprio indirizzo; il router e il servizio della finestra ora non lo
+chiedono più (non lo usavano), e il giro successivo è passato. **La causa però non è dimostrata**:
+in quel giro, su un'altra macchina, la stessa domanda ha avuto risposta in 0,04 secondi, quindi
+sarebbe passato forse anche senza la modifica. Se su un Mac vero il router tardasse a partire, è
+da lì che si riparte.
 
 ## Rischi e punti aperti
 

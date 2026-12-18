@@ -19,7 +19,8 @@ permissions:
 
 env:
   PYTHONUTF8: "1"
-  MEDAGENT_PROVA_REGISTRI: "1"   # le prove del router stampano i registri dei motori finti
+  # MEDAGENT_PROVA_REGISTRI: "1" fa stampare alle prove del router i registri dei motori finti:
+  # serve a capire una prova che fallisce solo su una di queste macchine.
 
 jobs:
   prove:
