@@ -217,7 +217,8 @@ public sealed class RouterTests
         {
             var failure = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => host.StartAsync());
 
-            StringAssert.StartsWith(failure.Message, "Il modello non è partito:", failure.Message, "il motivo arriva com'è scritto, accenti compresi");
+            // Il motivo arriva com'è scritto dal router, accenti compresi.
+            StringAssert.StartsWith(failure.Message, "Il modello non è partito:", failure.Message);
             StringAssert.Contains(failure.Message, "server.log");
         }
         finally
