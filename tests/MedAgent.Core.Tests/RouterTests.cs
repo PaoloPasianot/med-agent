@@ -57,10 +57,11 @@ public sealed class RouterTests
     /// <summary>Una porta libera con libere anche quelle dei due motori, che il router mette a +11 e +12.</summary>
     private static int FreePorts()
     {
-        for (var attempt = 0; attempt < 50; attempt++)
+        // Prima quella che dà il sistema; se le vicine sono occupate o riservate, una a caso tra quelle non effimere.
+        for (var attempt = 0; attempt < 200; attempt++)
         {
-            var port = FakeEngine.FreePort();
-            if (port < 60000 && EngineOffsets.All(offset => IsFree(port + offset)))
+            var port = attempt < 20 ? FakeEngine.FreePort() : Random.Shared.Next(20000, 45000);
+            if (port <= 65500 && IsFree(port) && EngineOffsets.All(offset => IsFree(port + offset)))
             {
                 return port;
             }
