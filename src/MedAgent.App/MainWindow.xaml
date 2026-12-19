@@ -1,0 +1,79 @@
+<Window
+    x:Class="MedAgent.App.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:views="using:MedAgent.App.Views">
+
+    <Window.SystemBackdrop>
+        <MicaBackdrop />
+    </Window.SystemBackdrop>
+
+    <Grid x:Name="RootGrid">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <TitleBar x:Name="AppTitleBar" x:Uid="AppTitleBar" Grid.Row="0" />
+
+        <StackPanel Grid.Row="1" Margin="16,0,16,0">
+            <InfoBar
+                x:Name="ConfigurationErrorBar"
+                x:Uid="ConfigurationErrorBar"
+                IsClosable="False"
+                IsOpen="False"
+                Severity="Error" />
+            <InfoBar
+                x:Uid="ModelStoppedBar"
+                IsClosable="False"
+                IsOpen="{x:Bind ViewModel.ShowModelStopped, Mode=OneWay}"
+                Severity="Warning">
+                <InfoBar.ActionButton>
+                    <Button
+                        x:Uid="StartModelButton"
+                        Command="{x:Bind ViewModel.StartModelCommand}"
+                        Visibility="{x:Bind ViewModel.CanStartModel}" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+            <InfoBar
+                x:Uid="ModelStartingBar"
+                IsClosable="False"
+                IsOpen="{x:Bind ViewModel.IsModelStarting, Mode=OneWay}"
+                Severity="Informational">
+                <InfoBar.Content>
+                    <ProgressBar x:Uid="ModelStartingProgress" Margin="0,0,0,12" IsIndeterminate="True" />
+                </InfoBar.Content>
+            </InfoBar>
+            <InfoBar
+                x:Uid="ModelErrorBar"
+                IsClosable="False"
+                IsOpen="{x:Bind ViewModel.HasModelError, Mode=OneWay}"
+                Message="{x:Bind ViewModel.ModelError, Mode=OneWay}"
+                Severity="Error" />
+        </StackPanel>
+
+        <NavigationView
+            x:Name="Navigation"
+            x:Uid="Navigation"
+            Grid.Row="2"
+            IsBackButtonVisible="Collapsed"
+            IsSettingsVisible="True"
+            OpenPaneLength="220"
+            SelectionChanged="OnNavigationSelectionChanged">
+            <NavigationView.MenuItems>
+                <NavigationViewItem x:Name="ChatItem" x:Uid="NavChat" Icon="Message" Tag="Chat" />
+                <NavigationViewItem x:Name="RecordsItem" x:Uid="NavRecords" Icon="Document" Tag="Records" />
+                <NavigationViewItem x:Name="HistoryItem" x:Uid="NavHistory" Icon="Clock" Tag="History" />
+                <NavigationViewItem x:Name="RecipesItem" x:Uid="NavRecipes" Icon="Library" Tag="Recipes" />
+            </NavigationView.MenuItems>
+            <Grid>
+                <views:ChatView x:Name="ChatPage" />
+                <views:RecordsView x:Name="RecordsPage" Visibility="Collapsed" />
+                <views:HistoryView x:Name="HistoryPage" Visibility="Collapsed" />
+                <views:RecipesView x:Name="RecipesPage" Visibility="Collapsed" />
+                <views:SettingsView x:Name="SettingsPage" Visibility="Collapsed" />
+            </Grid>
+        </NavigationView>
+    </Grid>
+</Window>
