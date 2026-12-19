@@ -1,0 +1,18 @@
+<Project>
+  <!-- Regole comuni a tutti i progetti: vedi specs/001-agente-nativo/plan.md §6. -->
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <Deterministic>true</Deterministic>
+    <NeutralLanguage>it-IT</NeutralLanguage>
+    <Product>MedAgent</Product>
+    <Version>0.1.0</Version>
+    <!-- La documentazione XML serve agli analizzatori di stile. Non è una libreria pubblicata:
+         l'avviso per i membri pubblici senza commento resta spento. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+</Project>

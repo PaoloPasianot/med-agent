@@ -1,0 +1,303 @@
+<UserControl
+    x:Class="MedAgent.App.Views.ChatView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:services="using:MedAgent.App.Services"
+    xmlns:vm="using:MedAgent.Presentation.ViewModels"
+    AllowDrop="True"
+    DragOver="OnDragOver"
+    Drop="OnDrop">
+
+    <UserControl.Resources>
+        <services:NoticeSeverityConverter x:Key="NoticeSeverity" />
+
+        <DataTemplate x:Key="UserTemplate" x:DataType="vm:ChatItemViewModel">
+            <Border
+                MaxWidth="640"
+                Margin="48,4,0,4"
+                Padding="12,8,12,8"
+                HorizontalAlignment="Right"
+                Background="{ThemeResource AccentFillColorDefaultBrush}"
+                CornerRadius="{ThemeResource ControlCornerRadius}">
+                <TextBlock
+                    Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}"
+                    IsTextSelectionEnabled="True"
+                    Text="{x:Bind Text, Mode=OneWay}"
+                    TextWrapping="Wrap" />
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate x:Key="AssistantTemplate" x:DataType="vm:ChatItemViewModel">
+            <StackPanel Margin="0,4,48,4" HorizontalAlignment="Left" Spacing="4">
+                <Border Style="{StaticResource CardBorderStyle}">
+                    <RichTextBlock
+                        services:Markdown.Text="{x:Bind Text, Mode=OneWay}"
+                        IsTextSelectionEnabled="True"
+                        TextWrapping="Wrap" />
+                </Border>
+                <Button x:Uid="CopyButton" Click="OnCopyClick" />
+            </StackPanel>
+        </DataTemplate>
+
+        <DataTemplate x:Key="ReasoningTemplate" x:DataType="vm:ChatItemViewModel">
+            <Expander
+                x:Uid="ReasoningExpander"
+                Margin="0,4,48,4"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Stretch">
+                <TextBlock
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    IsTextSelectionEnabled="True"
+                    Text="{x:Bind Text, Mode=OneWay}"
+                    TextWrapping="Wrap" />
+            </Expander>
+        </DataTemplate>
+
+        <DataTemplate x:Key="ToolTemplate" x:DataType="vm:ChatItemViewModel">
+            <Expander Margin="0,4,48,4" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                <Expander.Header>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon FontSize="16" Glyph="&#xE90F;" />
+                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Title}" />
+                        <TextBlock
+                            MaxWidth="420"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Text="{x:Bind Text}"
+                            TextTrimming="CharacterEllipsis" />
+                        <ProgressRing Width="16" Height="16" IsActive="{x:Bind IsRunning, Mode=OneWay}" />
+                    </StackPanel>
+                </Expander.Header>
+                <StackPanel Spacing="8">
+                    <TextBlock Style="{StaticResource MonospaceTextStyle}" Text="{x:Bind Text}" />
+                    <InfoBar
+                        x:Uid="ToolFailedBar"
+                        IsClosable="False"
+                        IsOpen="{x:Bind IsError, Mode=OneWay}"
+                        Severity="Error" />
+                    <TextBlock
+                        MaxLines="40"
+                        Style="{StaticResource MonospaceTextStyle}"
+                        Text="{x:Bind Result, Mode=OneWay}"
+                        Visibility="{x:Bind HasResult, Mode=OneWay}" />
+                </StackPanel>
+            </Expander>
+        </DataTemplate>
+
+        <DataTemplate x:Key="NoticeTemplate" x:DataType="vm:ChatItemViewModel">
+            <InfoBar
+                Margin="0,4,0,4"
+                IsClosable="False"
+                IsOpen="True"
+                Message="{x:Bind Text}"
+                Severity="{x:Bind Severity, Converter={StaticResource NoticeSeverity}}" />
+        </DataTemplate>
+
+        <services:ChatItemTemplateSelector
+            x:Key="ChatItemSelector"
+            AssistantTemplate="{StaticResource AssistantTemplate}"
+            NoticeTemplate="{StaticResource NoticeTemplate}"
+            ReasoningTemplate="{StaticResource ReasoningTemplate}"
+            ToolTemplate="{StaticResource ToolTemplate}"
+            UserTemplate="{StaticResource UserTemplate}" />
+    </UserControl.Resources>
+
+    <Grid Padding="{StaticResource PagePadding}" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Titolo, contesto occupato, azioni sulla conversazione -->
+        <Grid Grid.Row="0" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock
+                VerticalAlignment="Center"
+                Style="{StaticResource SubtitleTextBlockStyle}"
+                Text="{x:Bind ViewModel.Title, Mode=OneWay}"
+                TextTrimming="CharacterEllipsis" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+                <TextBlock x:Uid="ContextLabel" Style="{StaticResource CaptionTextBlockStyle}" />
+                <!-- Le soglie del 75% e del 90% usano gli stati "in pausa" ed "errore" della barra:
+                     i colori sono quelli del tema, anche con il contrasto elevato. -->
+                <ProgressBar
+                    x:Uid="ContextGauge"
+                    Width="120"
+                    Maximum="100"
+                    ShowError="{x:Bind ViewModel.IsUsageCritical, Mode=OneWay}"
+                    ShowPaused="{x:Bind ViewModel.IsUsageWarning, Mode=OneWay}"
+                    Value="{x:Bind ViewModel.UsagePercent, Mode=OneWay}" />
+                <TextBlock
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Text="{x:Bind ViewModel.LastTurnInfo, Mode=OneWay}" />
+            </StackPanel>
+            <Button x:Uid="EditLastButton" Grid.Column="2" Command="{x:Bind ViewModel.EditLastCommand}" />
+            <Button x:Uid="RegenerateButton" Grid.Column="3" Command="{x:Bind ViewModel.RegenerateCommand}" />
+            <Button x:Uid="SummarizeButton" Grid.Column="4" Command="{x:Bind ViewModel.SummarizeCommand}" />
+            <Button x:Uid="NewChatButton" Grid.Column="5" Command="{x:Bind ViewModel.NewConversationCommand}">
+                <Button.KeyboardAccelerators>
+                    <KeyboardAccelerator Key="N" Modifiers="Control" />
+                </Button.KeyboardAccelerators>
+            </Button>
+        </Grid>
+
+        <Grid Grid.Row="1" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+        <ListView
+            x:Name="MessageList"
+            x:Uid="MessageList"
+            IsItemClickEnabled="False"
+            ItemTemplateSelector="{StaticResource ChatItemSelector}"
+            ItemsSource="{x:Bind ViewModel.Items}"
+            SelectionMode="None" />
+
+        <!-- Cosa sa fare e che può sbagliare (linee guida persona-AI, G1 e G2) -->
+        <StackPanel
+            MaxWidth="520"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            Spacing="8"
+            Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}">
+            <TextBlock x:Uid="EmptyTitle" HorizontalAlignment="Center" Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock x:Uid="EmptyBody" HorizontalTextAlignment="Center" TextWrapping="Wrap" />
+            <TextBlock
+                x:Uid="EmptyCaution"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                HorizontalTextAlignment="Center"
+                TextWrapping="Wrap" />
+        </StackPanel>
+
+            <!-- Le cose da fare che l'agente si è scritto (FR-223): si guardano, non si toccano -->
+            <Border
+                Grid.Column="1"
+                Width="280"
+                VerticalAlignment="Top"
+                Style="{StaticResource CardBorderStyle}"
+                Visibility="{x:Bind ViewModel.HasTodos, Mode=OneWay}">
+                <StackPanel Spacing="8">
+                    <TextBlock x:Uid="TodosHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="{x:Bind ViewModel.TodosSummary, Mode=OneWay}" />
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.Todos}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:TodoItemViewModel">
+                                <CheckBox
+                                    AutomationProperties.Name="{x:Bind AccessibleName}"
+                                    IsChecked="{x:Bind Done}"
+                                    IsHitTestVisible="False"
+                                    IsTabStop="False">
+                                    <TextBlock Text="{x:Bind Text}" TextWrapping="Wrap" />
+                                </CheckBox>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- La richiesta di conferma: sta nella conversazione, non in una finestra che si chiude per sbaglio -->
+        <Border
+            x:Uid="ApprovalCard"
+            Grid.Row="2"
+            Padding="16"
+            Background="{ThemeResource SystemFillColorCautionBackgroundBrush}"
+            BorderBrush="{ThemeResource SystemFillColorCautionBrush}"
+            BorderThickness="1"
+            CornerRadius="{ThemeResource OverlayCornerRadius}"
+            Visibility="{x:Bind ViewModel.HasPendingApproval, Mode=OneWay}">
+            <StackPanel Spacing="8">
+                <TextBlock x:Uid="ApprovalTitle" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="{x:Bind ViewModel.PendingApproval.DisplayName, Mode=OneWay}" />
+                <TextBlock Style="{StaticResource MonospaceTextStyle}" Text="{x:Bind ViewModel.PendingApproval.Summary, Mode=OneWay}" />
+                <ScrollViewer MaxHeight="160" Visibility="{x:Bind ViewModel.PendingApproval.HasDetails, Mode=OneWay}">
+                    <TextBlock Style="{StaticResource MonospaceTextStyle}" Text="{x:Bind ViewModel.PendingApproval.Details, Mode=OneWay}" />
+                </ScrollViewer>
+                <ItemsControl ItemsSource="{x:Bind ViewModel.PendingApproval.Warnings, Mode=OneWay}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <InfoBar
+                                IsClosable="False"
+                                IsOpen="True"
+                                Message="{x:Bind}"
+                                Severity="Warning" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Uid="AllowOnceButton" Command="{x:Bind ViewModel.AllowOnceCommand}" Style="{StaticResource AccentButtonStyle}" />
+                    <Button
+                        x:Uid="AlwaysAllowButton"
+                        Command="{x:Bind ViewModel.AlwaysAllowCommand}"
+                        Visibility="{x:Bind ViewModel.PendingApproval.CanAlwaysAllow, Mode=OneWay}" />
+                    <Button x:Uid="DenyButton" Command="{x:Bind ViewModel.DenyCommand}" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="3" ColumnSpacing="8" RowSpacing="8">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <InfoBar
+                x:Uid="EditingBar"
+                Grid.ColumnSpan="3"
+                IsClosable="False"
+                IsOpen="{x:Bind ViewModel.IsEditingLast, Mode=OneWay}"
+                Severity="Informational">
+                <InfoBar.ActionButton>
+                    <Button x:Uid="CancelEditButton" Command="{x:Bind ViewModel.CancelEditCommand}" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+            <Button
+                x:Uid="AttachButton"
+                Grid.Row="1"
+                VerticalAlignment="Bottom"
+                Command="{x:Bind ViewModel.AttachCommand}" />
+            <TextBox
+                x:Name="InputBox"
+                x:Uid="InputBox"
+                Grid.Row="1"
+                Grid.Column="1"
+                MaxHeight="160"
+                AcceptsReturn="True"
+                PreviewKeyDown="OnInputKeyDown"
+                Text="{x:Bind ViewModel.InputText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                TextWrapping="Wrap" />
+            <StackPanel
+                Grid.Row="1"
+                Grid.Column="2"
+                VerticalAlignment="Bottom"
+                Orientation="Horizontal"
+                Spacing="8">
+                <Button x:Uid="RetryButton" Command="{x:Bind ViewModel.RetryCommand}" Visibility="{x:Bind ViewModel.CanRetry, Mode=OneWay}" />
+                <Button x:Uid="StopButton" Command="{x:Bind ViewModel.StopCommand}" Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}">
+                    <Button.KeyboardAccelerators>
+                        <KeyboardAccelerator Key="Escape" />
+                    </Button.KeyboardAccelerators>
+                </Button>
+                <Button x:Uid="SendButton" Command="{x:Bind ViewModel.SendCommand}" Style="{StaticResource AccentButtonStyle}" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</UserControl>

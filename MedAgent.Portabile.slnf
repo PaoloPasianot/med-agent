@@ -1,0 +1,12 @@
+{
+  "solution": {
+    "path": "MedAgent.slnx",
+    "projects": [
+      "src/MedAgent.Core/MedAgent.Core.csproj",
+      "src/MedAgent.Presentation/MedAgent.Presentation.csproj",
+      "src/MedAgent.Cli/MedAgent.Cli.csproj",
+      "tests/MedAgent.Core.Tests/MedAgent.Core.Tests.csproj",
+      "tests/MedAgent.Presentation.Tests/MedAgent.Presentation.Tests.csproj"
+    ]
+  }
+}

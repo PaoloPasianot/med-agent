@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Il controllo del desktop (FR-221): l'accessibilità di Windows (UI Automation) e la tastiera.
+       Solo Windows. UseWPF serve per System.Windows.Automation, che fa parte di .NET per Windows. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <RootNamespace>MedAgent.Desktop</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MedAgent.Core\MedAgent.Core.csproj" />
+    <InternalsVisibleTo Include="MedAgent.Desktop.Tests" />
+  </ItemGroup>
+</Project>

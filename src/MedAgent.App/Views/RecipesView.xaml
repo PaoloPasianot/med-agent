@@ -1,0 +1,156 @@
+<UserControl
+    x:Class="MedAgent.App.Views.RecipesView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:MedAgent.Presentation.ViewModels">
+
+    <Grid Padding="{StaticResource PagePadding}" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <TextBlock x:Uid="RecipesTitle" Style="{StaticResource TitleTextBlockStyle}" />
+
+        <StackPanel
+            Grid.Row="1"
+            Orientation="Horizontal"
+            Spacing="8"
+            Visibility="{x:Bind ViewModel.IsBrowsing, Mode=OneWay}">
+            <Button x:Uid="NewRecipeButton" Command="{x:Bind ViewModel.NewRecipeCommand}" />
+            <Button x:Uid="NewFromConversationButton" Command="{x:Bind ViewModel.NewFromConversationCommand}" />
+            <Button x:Uid="EditRecipeButton" Command="{x:Bind ViewModel.EditSelectedCommand}" />
+            <Button x:Uid="DeleteRecipeButton" Command="{x:Bind ViewModel.DeleteSelectedCommand}" />
+        </StackPanel>
+
+        <!-- Elenco e modulo dei parametri -->
+        <Grid
+            Grid.Row="2"
+            ColumnSpacing="24"
+            Visibility="{x:Bind ViewModel.IsBrowsing, Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <TextBlock
+                x:Uid="RecipesEmpty"
+                Grid.ColumnSpan="2"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                TextWrapping="Wrap"
+                Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}" />
+
+            <ListView
+                x:Uid="RecipeList"
+                ItemsSource="{x:Bind ViewModel.Recipes}"
+                SelectedItem="{x:Bind ViewModel.SelectedRecipe, Mode=TwoWay}"
+                SelectionMode="Single">
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:RecipeItemViewModel">
+                        <StackPanel Padding="0,8,0,8">
+                            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Title}" />
+                            <TextBlock
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="{x:Bind Description}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+
+            <ScrollViewer Grid.Column="1" Visibility="{x:Bind ViewModel.HasSelection, Mode=OneWay}">
+                <StackPanel Spacing="12">
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.Parameters}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:RecipeParameterViewModel">
+                                <StackPanel Margin="0,0,0,12" Spacing="4">
+                                    <TextBlock Text="{x:Bind Label}" TextWrapping="Wrap" />
+                                    <TextBox
+                                        MaxHeight="200"
+                                        AcceptsReturn="True"
+                                        AutomationProperties.Name="{x:Bind Label}"
+                                        Text="{x:Bind Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                        TextWrapping="Wrap"
+                                        Visibility="{x:Bind IsText}" />
+                                    <Grid ColumnSpacing="8" Visibility="{x:Bind IsFile}">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox AutomationProperties.Name="{x:Bind Label}" Text="{x:Bind Value, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                        <Button x:Uid="BrowseButton" Grid.Column="1" Command="{x:Bind BrowseCommand}" />
+                                    </Grid>
+                                    <ComboBox
+                                        AutomationProperties.Name="{x:Bind Label}"
+                                        ItemsSource="{x:Bind Options}"
+                                        SelectedItem="{x:Bind Value, Mode=TwoWay}"
+                                        Visibility="{x:Bind IsSelect}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <InfoBar
+                        x:Uid="RecipeErrorBar"
+                        IsClosable="False"
+                        IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                        Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                        Severity="Error" />
+                    <Button
+                        x:Uid="RunRecipeButton"
+                        Command="{x:Bind ViewModel.RunCommand}"
+                        Style="{StaticResource AccentButtonStyle}" />
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- L'editor di una ricetta (FR-230) -->
+        <ScrollViewer Grid.Row="1" Grid.RowSpan="2" Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay}">
+            <StackPanel MaxWidth="{StaticResource ContentMaxWidth}" HorizontalAlignment="Left" Spacing="12">
+                <TextBox x:Uid="EditTitleBox" Text="{x:Bind ViewModel.EditTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <TextBox x:Uid="EditDescriptionBox" Text="{x:Bind ViewModel.EditDescription, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <TextBlock
+                    x:Uid="EditVariablesNote"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextWrapping="Wrap" />
+                <TextBox
+                    x:Uid="EditInstructionsBox"
+                    MinHeight="80"
+                    AcceptsReturn="True"
+                    Text="{x:Bind ViewModel.EditInstructions, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                    TextWrapping="Wrap" />
+                <TextBox
+                    x:Uid="EditPromptBox"
+                    MinHeight="120"
+                    AcceptsReturn="True"
+                    Text="{x:Bind ViewModel.EditPrompt, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                    TextWrapping="Wrap" />
+                <ItemsControl ItemsSource="{x:Bind ViewModel.EditParameters}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:RecipeParameterEditViewModel">
+                            <Border Margin="0,0,0,8" Style="{StaticResource CardBorderStyle}">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Key}" />
+                                    <TextBox x:Uid="ParameterDescriptionBox" Text="{x:Bind Description, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <ToggleSwitch x:Uid="ParameterIsFileSwitch" IsOn="{x:Bind IsFile, Mode=TwoWay}" />
+                                    <TextBox x:Uid="ParameterDefaultBox" Text="{x:Bind DefaultValue, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ToggleSwitch x:Uid="EditUseToolsSwitch" IsOn="{x:Bind ViewModel.EditUseTools, Mode=TwoWay}" />
+                <InfoBar
+                    x:Uid="EditorErrorBar"
+                    IsClosable="False"
+                    IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                    Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                    Severity="Error" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Uid="SaveRecipeButton" Command="{x:Bind ViewModel.SaveEditCommand}" Style="{StaticResource AccentButtonStyle}" />
+                    <Button x:Uid="CancelRecipeButton" Command="{x:Bind ViewModel.CancelEditCommand}" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

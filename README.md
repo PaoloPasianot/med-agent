@@ -30,6 +30,14 @@ di medicina generale (portale regionale in Chrome, Millewin, Doctolib Pro) e la 
 sono in [docs/flusso-medico.md](docs/flusso-medico.md). Il primo passo è un sopralluogo sul PC del
 medico con la sonda di `pacchetto/windows`.
 
+**In corso: l'agente nativo.** goose sarà sostituito da un agente nostro scritto con lo stack
+Microsoft (.NET 10, Microsoft Agent Framework, WinUI 3), specificato prima di essere scritto. La
+libreria, la riga di comando e i ViewModel hanno 181 prove che passano su Linux e su Windows;
+l'applicazione per Windows è stata aperta su un PC vero e MedGemma risponde. Ha la chat, il
+controllo del desktop, la pagina delle schede con la scrittura guidata, skill, cose da fare e
+scelta del modello, ma con il modello vero è stata provata solo una domanda. Il pacchetto usa ancora goose. Vedi [docs/agente-nativo.md](docs/agente-nativo.md).
+
+- [docs/agente-nativo.md](docs/agente-nativo.md): l'agente che sostituirà goose: stato, come compilarlo e provarlo
 - [docs/flusso-medico.md](docs/flusso-medico.md): il flusso del medico, cosa manca, la scaletta
 - [docs/ricerca-iniziale.md](docs/ricerca-iniziale.md): agenti, modelli, privacy, normativa
 - [docs/modelli-e-medgemma.md](docs/modelli-e-medgemma.md): profili di modello per compito e piano per MedGemma 2 su Colibri

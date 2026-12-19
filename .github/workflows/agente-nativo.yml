@@ -1,0 +1,110 @@
+# Compila e prova l'agente nativo. Il lavoro "windows" è l'unico posto in cui l'applicazione WinUI
+# viene compilata dal compilatore XAML: su Linux la controlla tests/MedAgent.App.TypeCheck.
+name: Agente nativo
+
+on:
+  push:
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "MedAgent.*"
+      - "Directory.*.props"
+      - "global.json"
+      - ".github/workflows/agente-nativo.yml"
+  pull_request:
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "MedAgent.*"
+      - "Directory.*.props"
+      - "global.json"
+      - ".github/workflows/agente-nativo.yml"
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  portabile:
+    name: Libreria, riga di comando, prove (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - name: Compila
+        run: dotnet build MedAgent.Portabile.slnf
+      - name: Prove
+        run: dotnet test --solution MedAgent.Portabile.slnf --no-build
+      - name: Controllo dell'applicazione WinUI senza compilatore XAML
+        run: dotnet build tests/MedAgent.App.TypeCheck
+
+  windows:
+    name: Applicazione WinUI e prove (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      # La cartella che si scarica e si apre su un PC: l'applicazione con dentro .NET e Windows App
+      # SDK, senza niente da installare. La prova della finestra usa proprio questa cartella.
+      # (Con "dotnet publish" l'applicazione si chiude all'avvio: da capire, vedi tasks.md T21.)
+      - name: Compila l'applicazione
+        run: dotnet build src/MedAgent.App/MedAgent.App.csproj -p:Platform=x64 -p:SelfContained=true
+      - name: Apre l'applicazione e la usa
+        shell: powershell
+        run: |
+          $exe = Get-ChildItem -Recurse src/MedAgent.App/bin -Filter MedAgent.exe | Select-Object -First 1
+          powershell -NoProfile -File tests/windows/prova-finestra.ps1 -Exe $exe.FullName -OutDir finestra
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "::error title=Prova della finestra::lo script ha dato codice $LASTEXITCODE"
+            exit 1
+          }
+          Copy-Item -Recurse $exe.DirectoryName MedAgent
+          $size = [int]((Get-ChildItem -Recurse MedAgent | Measure-Object Length -Sum).Sum / 1MB)
+          $runtime = Test-Path MedAgent/coreclr.dll
+          Write-Host "::notice title=Cartella da scaricare::$((Get-ChildItem -Recurse MedAgent -File).Count) file, $size MB, .NET incluso: $runtime"
+      - name: Immagini della finestra
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: finestra
+          path: finestra/
+          if-no-files-found: warn
+      - name: Applicazione da scaricare
+        uses: actions/upload-artifact@v4
+        with:
+          name: MedAgent-windows-x64
+          path: MedAgent/
+          if-no-files-found: error
+      # Il controllo del desktop su una finestra vera. Gli errori finiscono nelle annotazioni.
+      - name: Prove del controllo del desktop
+        shell: pwsh
+        run: |
+          dotnet run --project tests/MedAgent.Desktop.Tests 2>&1 | Tee-Object -FilePath desktop.log
+          $code = $LASTEXITCODE
+          $lines = Get-Content desktop.log
+          if ($code -ne 0) {
+            $why = ($lines | Where-Object { $_ -match 'failed|Assert|rror|xception|expected|actual|Inconclusive|non ' } | Select-Object -First 30) -join ' ~ '
+            Write-Host "::error title=Prove del desktop::$($why.Substring(0, [Math]::Min(1900, $why.Length)))"
+            exit 1
+          }
+          Write-Host "::notice title=Prove del desktop::$(($lines | Where-Object { $_ -match 'total:|succeeded:|skipped:|failed:|Inconclusive|primo piano' }) -join ' ')"
+      - name: Compila le prove
+        run: dotnet build MedAgent.Portabile.slnf
+      # Gli errori finiscono nelle annotazioni, così si leggono anche senza aprire il registro.
+      - name: Prove
+        shell: pwsh
+        run: |
+          dotnet test --solution MedAgent.Portabile.slnf --no-build 2>&1 | Tee-Object -FilePath prove.log
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            $why = (Get-Content prove.log | Where-Object { $_ -match '^failed|Assert|xception|expected|actual|Errore|Il modello|non ' } | Select-Object -First 40) -join ' ~ '
+            Write-Host "::error title=Prove su Windows::$($why.Substring(0, [Math]::Min(1900, $why.Length)))"
+            exit 1
+          }

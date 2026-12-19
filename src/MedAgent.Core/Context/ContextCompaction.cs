@@ -1,0 +1,57 @@
+// Le strategie di compattazione di Agent Framework sono marcate sperimentali (MAAI001): le usiamo
+// solo da questo file, così un cambio dell'API tocca un punto solo (plan.md §2 e §8).
+#pragma warning disable MAAI001
+
+using MedAgent.Core.Configuration;
+using Microsoft.Agents.AI;
+using Microsoft.Agents.AI.Compaction;
+using Microsoft.Extensions.AI;
+
+namespace MedAgent.Core.Context;
+
+/// <summary>Fa spazio nel contesto (FR-041 … FR-043).</summary>
+public sealed class ContextCompaction
+{
+    private const string SummaryPrompt = """
+        Riassumi in italiano la conversazione qui sopra tra un medico e il suo assistente.
+        Riporta: cosa ha chiesto il medico, quali documenti sono stati letti e i dati importanti che contengono
+        (nomi, valori, date, esattamente come scritti), cosa è stato fatto e cosa resta da fare.
+        Non aggiungere nulla che non sia nella conversazione. Scrivi solo il riassunto.
+        """;
+
+    private readonly ModelOptions _model;
+    private readonly AgentOptions _agent;
+
+    public ContextCompaction(ModelOptions model, AgentOptions agent)
+    {
+        _model = model;
+        _agent = agent;
+    }
+
+    /// <summary>
+    /// Il fornitore di contesto da dare all'agente: quando la conversazione supera la soglia toglie,
+    /// senza chiamare il modello, prima i risultati degli strumenti più vecchi e poi i turni più
+    /// vecchi. La conversazione salvata resta intera: cambia solo ciò che vede il modello.
+    /// </summary>
+    public AIContextProvider CreateProvider() => new CompactionProvider(CreateStrategy(_agent.CompactionThreshold));
+
+    /// <summary>Riduce la conversazione salvata, dopo che il motore ha risposto "contesto superato" (FR-043).</summary>
+    public async Task<List<ChatMessage>> ShrinkAsync(IEnumerable<ChatMessage> messages, CancellationToken cancellationToken)
+    {
+        // Metà dello spazio: l'errore dice che la stima dei token era troppo ottimista.
+        var strategy = new ContextWindowCompactionStrategy(
+            Math.Max(1024, _model.ContextTokens / 2), Math.Min(_model.MaxOutputTokens, _model.ContextTokens / 8), 0.3, 0.5);
+        return [.. await CompactionProvider.CompactAsync(strategy, messages, cancellationToken: cancellationToken)];
+    }
+
+    /// <summary>Il modello riassume la conversazione; il riassunto prende il posto dei messaggi (FR-042).</summary>
+    public static async Task<List<ChatMessage>> SummarizeAsync(
+        IChatClient chatClient, IEnumerable<ChatMessage> messages, CancellationToken cancellationToken)
+    {
+        var strategy = new SummarizationCompactionStrategy(chatClient, CompactionTriggers.Always, minimumPreservedGroups: 0, SummaryPrompt);
+        return [.. await CompactionProvider.CompactAsync(strategy, messages, cancellationToken: cancellationToken)];
+    }
+
+    private ContextWindowCompactionStrategy CreateStrategy(double truncationThreshold) =>
+        new(_model.ContextTokens, _model.MaxOutputTokens, Math.Min(0.5, truncationThreshold), truncationThreshold);
+}
