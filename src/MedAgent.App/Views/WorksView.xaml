@@ -1,0 +1,325 @@
+<UserControl
+    x:Class="MedAgent.App.Views.WorksView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:MedAgent.Presentation.ViewModels">
+
+    <Grid Padding="{StaticResource PagePadding}" RowSpacing="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <TextBlock x:Uid="WorksTitle" Style="{StaticResource TitleTextBlockStyle}" />
+
+        <!-- Che cosa sta succedendo adesso -->
+        <StackPanel Grid.Row="1" Spacing="8">
+            <InfoBar
+                x:Uid="WorksOtherWindowBar"
+                IsClosable="False"
+                IsOpen="{x:Bind ViewModel.IsOtherWindowOwner, Mode=OneWay}"
+                Severity="Warning" />
+            <InfoBar
+                x:Uid="WorksBlockedBar"
+                IsClosable="False"
+                IsOpen="{x:Bind ViewModel.IsBlocked, Mode=OneWay}"
+                Severity="Warning" />
+            <InfoBar
+                IsClosable="False"
+                IsOpen="{x:Bind ViewModel.HasStopKeyWarning, Mode=OneWay}"
+                Message="{x:Bind ViewModel.StopKeyWarning, Mode=OneWay}"
+                Severity="Warning" />
+            <InfoBar
+                x:Uid="WorkRunningBar"
+                IsClosable="False"
+                IsOpen="{x:Bind ViewModel.IsUsingPc, Mode=OneWay}"
+                Message="{x:Bind ViewModel.RunningText, Mode=OneWay}"
+                Severity="Informational">
+                <InfoBar.ActionButton>
+                    <Button x:Uid="StopWorkButton" Command="{x:Bind ViewModel.StopCommand}" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+
+            <!-- Un'azione che il lavoro non può fare da solo -->
+            <Border
+                x:Uid="WorkApprovalCard"
+                Padding="16"
+                Background="{ThemeResource SystemFillColorCautionBackgroundBrush}"
+                BorderBrush="{ThemeResource SystemFillColorCautionBrush}"
+                BorderThickness="1"
+                CornerRadius="{ThemeResource OverlayCornerRadius}"
+                Visibility="{x:Bind ViewModel.HasPendingApproval, Mode=OneWay}">
+                <StackPanel Spacing="8">
+                    <TextBlock x:Uid="WorkApprovalTitle" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock
+                        IsTextSelectionEnabled="True"
+                        Style="{StaticResource SubtitleTextBlockStyle}"
+                        Text="{x:Bind ViewModel.PendingApproval.Summary, Mode=OneWay}"
+                        TextWrapping="Wrap" />
+                    <ScrollViewer MaxHeight="160" Visibility="{x:Bind ViewModel.PendingApproval.HasDetails, Mode=OneWay}">
+                        <TextBlock Style="{StaticResource MonospaceTextStyle}" Text="{x:Bind ViewModel.PendingApproval.Details, Mode=OneWay}" />
+                    </ScrollViewer>
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.PendingApproval.Warnings, Mode=OneWay}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <InfoBar
+                                    IsClosable="False"
+                                    IsOpen="True"
+                                    Message="{x:Bind}"
+                                    Severity="Warning" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Uid="WorkAllowButton" Command="{x:Bind ViewModel.AllowCommand}" Style="{StaticResource AccentButtonStyle}" />
+                        <Button x:Uid="WorkDenyButton" Command="{x:Bind ViewModel.DenyCommand}" />
+                        <Button x:Uid="StopWorkButton" Command="{x:Bind ViewModel.StopCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <StackPanel
+            Grid.Row="2"
+            Orientation="Horizontal"
+            Spacing="8"
+            Visibility="{x:Bind ViewModel.IsBrowsing, Mode=OneWay}">
+            <Button x:Uid="NewWorkButton" Command="{x:Bind ViewModel.NewCommand}" />
+            <Button x:Uid="RunWorkButton" Command="{x:Bind ViewModel.RunNowCommand}" Style="{StaticResource AccentButtonStyle}" />
+            <Button x:Uid="EditWorkButton" Command="{x:Bind ViewModel.EditCommand}" />
+            <Button x:Uid="DeleteWorkButton" Command="{x:Bind ViewModel.DeleteCommand}" />
+        </StackPanel>
+
+        <!-- L'elenco, e il lavoro scelto con le sue esecuzioni -->
+        <Grid
+            Grid.Row="3"
+            ColumnSpacing="24"
+            Visibility="{x:Bind ViewModel.IsBrowsing, Mode=OneWay}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*" />
+                <ColumnDefinition Width="3*" />
+            </Grid.ColumnDefinitions>
+
+            <TextBlock
+                x:Uid="WorksEmpty"
+                Grid.ColumnSpan="2"
+                MaxWidth="{StaticResource ContentMaxWidth}"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                TextWrapping="Wrap"
+                Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}" />
+
+            <ListView
+                x:Uid="WorkList"
+                ItemsSource="{x:Bind ViewModel.Works}"
+                SelectedItem="{x:Bind ViewModel.SelectedWork, Mode=TwoWay}"
+                SelectionMode="Single">
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:WorkItemViewModel">
+                        <StackPanel Padding="0,8,0,8">
+                            <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Title}" TextWrapping="Wrap" />
+                            <TextBlock
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="{x:Bind ScheduleText}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+
+            <ScrollViewer Grid.Column="1" Visibility="{x:Bind ViewModel.HasSelection, Mode=OneWay}">
+                <StackPanel Spacing="12">
+                    <Border Style="{StaticResource CardBorderStyle}">
+                        <StackPanel Spacing="8">
+                            <TextBlock
+                                IsTextSelectionEnabled="True"
+                                Text="{x:Bind ViewModel.SelectedPrompt, Mode=OneWay}"
+                                TextWrapping="Wrap" />
+                            <TextBlock
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="{x:Bind ViewModel.SelectedSchedule, Mode=OneWay}"
+                                TextWrapping="Wrap" />
+                            <TextBlock
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="{x:Bind ViewModel.SelectedPlaces, Mode=OneWay}"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                    <InfoBar
+                        x:Uid="WorkDeleteErrorBar"
+                        IsClosable="False"
+                        IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                        Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                        Severity="Error" />
+                    <TextBlock x:Uid="WorkRunsHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock
+                        x:Uid="WorkRunsEmpty"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Visibility="{x:Bind ViewModel.HasNoRuns, Mode=OneWay}" />
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.Runs}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:WorkRunViewModel">
+                                <Border Margin="0,0,0,8" Style="{StaticResource CardBorderStyle}">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Header}" TextWrapping="Wrap" />
+                                        <TextBlock
+                                            IsTextSelectionEnabled="True"
+                                            Text="{x:Bind Summary}"
+                                            TextWrapping="Wrap"
+                                            Visibility="{x:Bind HasSummary}" />
+                                        <TextBlock
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                            Text="{x:Bind Counts}"
+                                            TextWrapping="Wrap"
+                                            Visibility="{x:Bind HasCounts}" />
+                                        <Expander
+                                            Margin="0,4,0,0"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Stretch"
+                                            Header="{x:Bind ActionsHeader}"
+                                            Visibility="{x:Bind HasActions}">
+                                            <TextBlock IsTextSelectionEnabled="True" Text="{x:Bind Actions}" TextWrapping="Wrap" />
+                                        </Expander>
+                                        <Button
+                                            x:Uid="OpenRunButton"
+                                            Margin="0,4,0,0"
+                                            Click="OnOpenRunClick"
+                                            Visibility="{x:Bind CanOpen}" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- Il modulo di un lavoro -->
+        <ScrollViewer Grid.Row="2" Grid.RowSpan="2" Visibility="{x:Bind ViewModel.IsEditing, Mode=OneWay}">
+            <StackPanel
+                MaxWidth="{StaticResource ContentMaxWidth}"
+                Padding="0,0,16,0"
+                HorizontalAlignment="Left"
+                Spacing="12">
+                <TextBox x:Uid="WorkTitleBox" Text="{x:Bind ViewModel.EditTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <TextBox
+                    x:Uid="WorkPromptBox"
+                    MinHeight="140"
+                    AcceptsReturn="True"
+                    Text="{x:Bind ViewModel.EditPrompt, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                    TextWrapping="Wrap" />
+
+                <!-- Quando -->
+                <ComboBox
+                    x:Uid="WorkRepeatBox"
+                    MinWidth="280"
+                    ItemsSource="{x:Bind ViewModel.RepeatChoices}"
+                    SelectedIndex="{x:Bind ViewModel.EditRepeatIndex, Mode=TwoWay}" />
+                <CalendarDatePicker
+                    x:Uid="WorkDatePicker"
+                    Date="{x:Bind ViewModel.EditDate, Mode=TwoWay}"
+                    Visibility="{x:Bind ViewModel.HasDate, Mode=OneWay}" />
+                <ItemsControl ItemsSource="{x:Bind ViewModel.EditDays}" Visibility="{x:Bind ViewModel.HasDays, Mode=OneWay}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="12" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:DayChoiceViewModel">
+                            <CheckBox
+                                MinWidth="0"
+                                AutomationProperties.Name="{x:Bind Name}"
+                                Content="{x:Bind ShortName}"
+                                IsChecked="{x:Bind IsChosen, Mode=TwoWay}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TimePicker
+                    x:Uid="WorkTimePicker"
+                    ClockIdentifier="24HourClock"
+                    Time="{x:Bind ViewModel.EditTime, Mode=TwoWay}"
+                    Visibility="{x:Bind ViewModel.HasTime, Mode=OneWay}" />
+                <ToggleSwitch
+                    x:Uid="WorkEnabledSwitch"
+                    IsOn="{x:Bind ViewModel.EditEnabled, Mode=TwoWay}"
+                    Visibility="{x:Bind ViewModel.HasTime, Mode=OneWay}" />
+                <TextBlock
+                    x:Uid="WorkScheduleNote"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    TextWrapping="Wrap"
+                    Visibility="{x:Bind ViewModel.HasTime, Mode=OneWay}" />
+
+                <!-- L'autorizzazione -->
+                <Border Style="{StaticResource CardBorderStyle}">
+                    <StackPanel Spacing="12">
+                        <TextBlock x:Uid="WorkPlacesHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock
+                            x:Uid="WorkPlacesNote"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            TextWrapping="Wrap" />
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <AutoSuggestBox
+                                x:Uid="WorkProgramSearchBox"
+                                ItemsSource="{x:Bind ViewModel.ProgramSuggestions, Mode=OneWay}"
+                                Text="{x:Bind ViewModel.ProgramSearch, Mode=TwoWay}" />
+                            <Button
+                                x:Uid="AddProgramButton"
+                                Grid.Column="1"
+                                VerticalAlignment="Bottom"
+                                Command="{x:Bind ViewModel.AddProgramCommand}" />
+                        </Grid>
+                        <TextBox
+                            x:Uid="WorkProgramsBox"
+                            MinHeight="64"
+                            AcceptsReturn="True"
+                            Text="{x:Bind ViewModel.EditPrograms, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            TextWrapping="Wrap" />
+                        <TextBox
+                            x:Uid="WorkSitesBox"
+                            MinHeight="64"
+                            AcceptsReturn="True"
+                            IsSpellCheckEnabled="False"
+                            Text="{x:Bind ViewModel.EditSites, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                    <NumberBox
+                        x:Uid="WorkMaxMinutesBox"
+                        MinWidth="200"
+                        Maximum="480"
+                        Minimum="1"
+                        SpinButtonPlacementMode="Inline"
+                        Value="{x:Bind ViewModel.EditMaxMinutes, Mode=TwoWay}" />
+                    <NumberBox
+                        x:Uid="WorkMaxStepsBox"
+                        MinWidth="200"
+                        Maximum="500"
+                        Minimum="1"
+                        SpinButtonPlacementMode="Inline"
+                        Value="{x:Bind ViewModel.EditMaxSteps, Mode=TwoWay}" />
+                </StackPanel>
+
+                <InfoBar
+                    x:Uid="WorkErrorBar"
+                    IsClosable="False"
+                    IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                    Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                    Severity="Error" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Uid="SaveWorkButton" Command="{x:Bind ViewModel.SaveCommand}" Style="{StaticResource AccentButtonStyle}" />
+                    <Button x:Uid="CancelWorkButton" Command="{x:Bind ViewModel.CancelEditCommand}" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

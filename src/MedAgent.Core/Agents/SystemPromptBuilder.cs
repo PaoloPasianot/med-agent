@@ -42,10 +42,13 @@ public sealed class SystemPromptBuilder
         return ToolOutput.RemoveInvisibleTags(prompt.ToString()).Trim();
     }
 
-    /// <summary>Il blocco con data, ora e cartella messo in coda al messaggio del medico.</summary>
+    /// <summary>
+    /// Il blocco con data, ora e cartella messo in coda al messaggio del medico. La data è scritta come in un
+    /// gestionale italiano: il modello la ricopia così com'è quando il medico dice «di oggi».
+    /// </summary>
     public static string TurnContext(DateTimeOffset now, string workingDirectory) =>
         string.Create(CultureInfo.InvariantCulture,
-            $"<turn-context><current-time>{now:yyyy-MM-dd HH:mm zzz}</current-time><working-directory>{workingDirectory}</working-directory></turn-context>");
+            $"<turn-context><current-time>{now:dd/MM/yyyy HH:mm zzz}</current-time><working-directory>{workingDirectory}</working-directory></turn-context>");
 
     private static string? ReadOrNull(string file)
     {

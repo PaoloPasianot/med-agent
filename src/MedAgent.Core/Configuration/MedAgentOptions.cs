@@ -13,6 +13,8 @@ public sealed class MedAgentOptions
 
     public TypingOptions Typing { get; set; } = new();
 
+    public WorkOptions Works { get; set; } = new();
+
 #pragma warning disable CA2227 // le opzioni si legano dalla configurazione: serve il set
     public IList<ExtensionOptions> Extensions { get; set; } = [];
 #pragma warning restore CA2227
@@ -29,6 +31,13 @@ public sealed class TypingOptions
 
     /// <summary>Torna indietro di un valore.</summary>
     public string BackKey { get; set; } = "ctrl+alt+z";
+}
+
+/// <summary>I lavori (funzione 003).</summary>
+public sealed class WorkOptions
+{
+    /// <summary>Il tasto globale che ferma subito il lavoro in corso (FR-314).</summary>
+    public string StopKey { get; set; } = "ctrl+alt+q";
 }
 
 /// <summary>Il motore locale: dove risponde e come si avvia.</summary>
@@ -126,6 +135,12 @@ public sealed class ToolOptions
     /// programma lo offre (l'applicazione per Windows); ogni azione chiede conferma.
     /// </summary>
     public bool DesktopControl { get; set; } = true;
+
+    /// <summary>
+    /// Il browser (FR-320): l'agente apre pagine web e ne usa i controlli. Vale dove il programma lo offre
+    /// (l'applicazione per Windows); aprire e agire chiedono conferma.
+    /// </summary>
+    public bool Browser { get; set; } = true;
 
     /// <summary>
     /// Le cose da fare (FR-223): l'agente tiene un elenco che il medico vede accanto alla chat.

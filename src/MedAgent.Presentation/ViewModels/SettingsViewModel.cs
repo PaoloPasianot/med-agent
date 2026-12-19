@@ -121,6 +121,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly ExtensionManager _extensionManager;
     private readonly SkillCatalog _skills;
     private readonly ILauncherService _launcher;
+    private readonly IBrowserProfile _browser;
+    private readonly IDialogService _dialogs;
 
     public SettingsViewModel(
         MedAgentOptions options,
@@ -129,8 +131,12 @@ public sealed partial class SettingsViewModel : ObservableObject
         AppPaths paths,
         ExtensionManager extensionManager,
         SkillCatalog skills,
-        ILauncherService launcher)
+        ILauncherService launcher,
+        IBrowserProfile browser,
+        IDialogService dialogs)
     {
+        _browser = browser;
+        _dialogs = dialogs;
         _extensionManager = extensionManager;
         _skills = skills;
         _launcher = launcher;
@@ -143,6 +149,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _permissions = permissions;
         AskAlways = options.Agent.PermissionMode == PermissionMode.AskAlways;
         DesktopControl = options.Tools.DesktopControl;
+        Browser = options.Tools.Browser;
         ModelId = options.Model.ModelId;
         ModelEndpoint = options.Model.Endpoint.ToString();
         ContextTokens = options.Model.ContextTokens;
@@ -175,6 +182,37 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>L'agente può vedere e usare le finestre degli altri programmi (FR-221).</summary>
     [ObservableProperty]
     public partial bool DesktopControl { get; set; }
+
+    /// <summary>L'agente può usare le pagine web nella pagina Browser (FR-320).</summary>
+    [ObservableProperty]
+    public partial bool Browser { get; set; }
+
+    /// <summary>Com'è andata la cancellazione dei dati di navigazione.</summary>
+    [ObservableProperty]
+    public partial string BrowserDataMessage { get; set; } = "";
+
+    /// <summary>Cancella accessi, cookie e copie delle pagine del browser di MedAgent (FR-324).</summary>
+    [RelayCommand]
+    private async Task ClearBrowserDataAsync()
+    {
+        if (!await _dialogs.ConfirmAsync(
+                "Cancellare i dati di navigazione?",
+                "Accessi ai siti, cookie, cronologia e copie delle pagine del browser di MedAgent si cancellano. Nei siti dovrai entrare di nuovo.",
+                "Cancella"))
+        {
+            return;
+        }
+
+        try
+        {
+            await _browser.ClearAsync();
+            BrowserDataMessage = "Dati di navigazione cancellati.";
+        }
+        catch (Core.Browser.BrowserException e)
+        {
+            BrowserDataMessage = "Non cancellati: " + e.Message;
+        }
+    }
 
     /// <summary>L'agente tiene un elenco di cose da fare, visibile accanto alla chat (FR-223).</summary>
     [ObservableProperty]
@@ -321,6 +359,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (_options.Tools.TodoList != value)
         {
             _writer.SetTodoList(value);
+        }
+    }
+
+    partial void OnBrowserChanged(bool value)
+    {
+        if (_options.Tools.Browser != value)
+        {
+            _writer.SetBrowser(value);
         }
     }
 

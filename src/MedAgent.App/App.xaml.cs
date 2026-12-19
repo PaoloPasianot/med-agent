@@ -41,11 +41,18 @@ public partial class App : Application
         }
 
         var dialogs = new DialogService();
+        var browser = new BrowserHost(paths);
         var services = new ServiceCollection();
         services.AddMedAgent(paths, options);
         services.AddSingleton<IDialogService>(dialogs);
         // Il controllo del desktop: gli strumenti con cui l'agente vede e usa gli altri programmi.
-        services.AddSingleton<MedAgent.Core.Tools.IToolSource>(new MedAgent.Desktop.DesktopToolSource(options.Tools));
+        services.AddSingleton<MedAgent.Core.Tools.IToolSource>(new MedAgent.Desktop.DesktopToolSource(options));
+        // Il browser di MedAgent: la stessa pagina per il medico e per l'agente.
+        services.AddSingleton<MedAgent.Core.Browser.IBrowserHost>(browser);
+        services.AddSingleton<IBrowserProfile>(browser);
+        services.AddSingleton<MedAgent.Core.Tools.IToolSource>(new MedAgent.Core.Browser.BrowserToolSource(browser, options));
+        services.AddSingleton<IProgramCatalog, ProgramCatalog>();
+        services.AddSingleton<WorksViewModel>();
         services.AddSingleton<IClipboardService, ClipboardService>();
         services.AddSingleton<ILauncherService, LauncherService>();
         // La scrittura guidata: la tastiera di Windows con cui le schede si scrivono nel gestionale.
@@ -60,6 +67,7 @@ public partial class App : Application
                 [options.Typing.WriteKey] = typing.Press,
                 [options.Typing.SkipKey] = typing.Skip,
                 [options.Typing.BackKey] = typing.Back,
+                [options.Works.StopKey] = provider.GetRequiredService<MedAgent.Core.Works.WorkEngine>().StopAll,
             });
         });
         services.AddSingleton(provider => new ChatViewModel(
@@ -70,9 +78,10 @@ public partial class App : Application
         services.AddSingleton<MainViewModel>();
         _services = services.BuildServiceProvider();
 
-        var window = new MainWindow(_services.GetRequiredService<MainViewModel>(), configurationError);
+        var window = new MainWindow(_services.GetRequiredService<MainViewModel>(), browser, configurationError);
         dialogs.Attach(window);
-        StartRecords(_services);
+        StartRecords(_services, options);
+        StartWorks(_services);
         window.Closed += OnWindowClosed;
         _window = window;
         window.Activate();
@@ -82,7 +91,7 @@ public partial class App : Application
     /// Le schede lavorano da sole: la cartella di arrivo è sorvegliata, i documenti si trascrivono a
     /// modello acceso, e i tasti globali della scrittura guidata funzionano anche con il cursore nel gestionale.
     /// </summary>
-    private static void StartRecords(ServiceProvider services)
+    private static void StartRecords(ServiceProvider services, MedAgentOptions options)
     {
         var records = services.GetRequiredService<MedAgent.Core.Records.RecordService>();
         var model = services.GetRequiredService<MedAgent.Core.Models.IModelHost>();
@@ -93,12 +102,27 @@ public partial class App : Application
         }
 
         var hotkeys = services.GetRequiredService<MedAgent.Desktop.HotkeyListener>();
-        if (hotkeys.NotRegistered.Count > 0)
+        if (hotkeys.NotRegistered.Contains(options.Works.StopKey))
         {
-            var keys = string.Join(", ", hotkeys.NotRegistered.Select(MedAgent.Core.Records.Hotkey.Display));
+            services.GetRequiredService<WorksViewModel>().StopKeyWarning =
+                $"Windows non concede {MedAgent.Core.Records.Hotkey.Display(options.Works.StopKey)}, il tasto che ferma un lavoro: è già usato da un altro programma. "
+                + "Si può cambiare nel file impostazioni.json, alla voce Works. Il pulsante Ferma funziona lo stesso.";
+        }
+
+        var typing = hotkeys.NotRegistered.Where(key => key != options.Works.StopKey).ToList();
+        if (typing.Count > 0)
+        {
+            var keys = string.Join(", ", typing.Select(MedAgent.Core.Records.Hotkey.Display));
             services.GetRequiredService<RecordsViewModel>().HotkeyWarning =
                 $"Windows non concede {keys}: è già usato da un altro programma. Si può cambiare nel file impostazioni.json, alla voce Typing.";
         }
+    }
+
+    /// <summary>I lavori programmati partono da qui in poi, finché la finestra resta aperta (FR-304).</summary>
+    private static void StartWorks(ServiceProvider services)
+    {
+        services.GetRequiredService<MedAgent.Core.Works.WorkEngine>().Start();
+        services.GetRequiredService<WorksViewModel>().CheckOwner();
     }
 
     private void OnWindowClosed(object sender, WindowEventArgs args)

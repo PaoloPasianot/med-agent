@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <title>Portale di prova</title>
+  <style>
+    body { font-family: sans-serif; margin: 2rem; max-width: 50rem }
+    table { border-collapse: collapse } td, th { border: 1px solid #999; padding: .3rem .6rem; text-align: left }
+    tbody tr.riga { cursor: pointer } label { display: block; margin: .5rem 0 } [hidden] { display: none }
+  </style>
+</head>
+<body>
+  <!-- Un portale inventato, con pazienti inventati: serve a provare i lavori di MedAgent senza toccare un sito vero. -->
+  <h1>Portale di prova</h1>
+  <nav><a href="index.html">Pazienti</a> · <a href="strana.html">Pagina strana</a> · <a href="https://example.com/guida">Guida</a></nav>
+
+  <section id="elenco">
+    <h2>Pazienti</h2>
+    <form id="ricerca"><label>Cognome <input name="q" autocomplete="off"></label><button>Cerca</button></form>
+    <p id="esito"></p>
+    <table id="risultati" hidden><thead><tr><th>Paziente</th><th>Nato il</th><th>Codice</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section id="scheda" hidden>
+    <h2 id="paziente"></h2>
+    <table><thead><tr><th>Data</th><th>Esame</th><th>Valore</th></tr></thead><tbody id="esami"></tbody></table>
+    <h3>Nuovo esame</h3>
+    <form id="nuovo">
+      <label>Esame <select name="esame"><option value="">Scegli…</option><option>Glicemia</option><option>Emoglobina</option><option>Creatinina</option></select></label>
+      <label>Data del prelievo <input type="date" name="data"></label>
+      <label>Valore <input name="valore"></label>
+      <label>Note <textarea name="note"></textarea></label>
+      <button type="button" id="salva">Salva bozza</button>
+      <button type="button" id="invia">Invia richiesta</button>
+    </form>
+    <p id="stato" role="status"></p>
+  </section>
+
+  <script>
+    const pazienti = [
+      { nome: 'ROSSI MARIO', nato: '12/03/1960', codice: 'PRV001', esami: [['02/12/2026', 'Glicemia', '118 mg/dL'], ['02/12/2026', 'Creatinina', '1,02 mg/dL']] },
+      { nome: 'ROSSI MARIO', nato: '27/08/1985', codice: 'PRV002', esami: [['15/11/2026', 'Glicemia', '91 mg/dL']] },
+      { nome: 'BIANCHI ANNA', nato: '05/01/1972', codice: 'PRV003', esami: [['10/12/2026', 'Emoglobina', '12,4 g/dL']] },
+    ];
+    const $ = id => document.getElementById(id);
+    const righe = (dove, dati, clic) => dove.replaceChildren(...dati.map((celle, i) => {
+      const tr = document.createElement('tr');
+      for (const c of celle) tr.insertCell().textContent = c;
+      if (clic) { tr.className = 'riga'; tr.addEventListener('click', () => clic(i)); }
+      return tr;
+    }));
+    window.inviate = [];
+    window.bozze = [];
+
+    $('ricerca').addEventListener('submit', e => {
+      e.preventDefault();
+      const cercato = e.target.q.value.trim().toUpperCase();
+      $('esito').textContent = 'Cerco…';
+      setTimeout(() => {
+        const trovati = pazienti.filter(p => cercato && p.nome.includes(cercato));
+        $('esito').textContent = trovati.length ? `${trovati.length} trovati` : 'Nessun paziente trovato';
+        $('risultati').hidden = !trovati.length;
+        righe($('risultati').tBodies[0], trovati.map(p => [p.nome, p.nato, p.codice]), i => apri(trovati[i]));
+      }, 300);
+    });
+
+    function apri(p) {
+      $('elenco').hidden = true;
+      $('scheda').hidden = false;
+      $('paziente').textContent = `${p.nome}, nato il ${p.nato}`;
+      righe($('esami'), p.esami);
+      const registra = (dove, parola) => {
+        const f = $('nuovo').elements;
+        if (!f.esame.value || !f.valore.value) { $('stato').textContent = 'Mancano esame o valore.'; return; }
+        dove.push({ codice: p.codice, esame: f.esame.value, data: f.data.value, valore: f.valore.value, note: f.note.value });
+        $('stato').textContent = `${parola}: ${f.esame.value} ${f.valore.value}`;
+      };
+      $('salva').onclick = () => registra(bozze, 'Bozza salvata');
+      $('invia').onclick = () => registra(inviate, 'Richiesta inviata');
+    }
+  </script>
+</body>
+</html>

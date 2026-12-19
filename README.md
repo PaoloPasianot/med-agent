@@ -32,10 +32,11 @@ medico con la sonda di `pacchetto/windows`.
 
 **In corso: l'agente nativo.** goose sarà sostituito da un agente nostro scritto con lo stack
 Microsoft (.NET 10, Microsoft Agent Framework, WinUI 3), specificato prima di essere scritto. La
-libreria, la riga di comando e i ViewModel hanno 181 prove che passano su Linux e su Windows;
-l'applicazione per Windows è stata aperta su un PC vero e MedGemma risponde. Ha la chat, il
-controllo del desktop, la pagina delle schede con la scrittura guidata, skill, cose da fare e
-scelta del modello, ma con il modello vero è stata provata solo una domanda. Il pacchetto usa ancora goose. Vedi [docs/agente-nativo.md](docs/agente-nativo.md).
+libreria, la riga di comando e i ViewModel hanno 243 prove. L'applicazione per Windows ha la chat, la
+pagina delle schede con la scrittura guidata, skill, cose da fare, scelta del modello e i **lavori**:
+compiti spiegati a parole che il modello esegue da solo, anche a un'ora stabilita, usando pagine web e
+programmi con il mouse. Serve il modello clinico. I lavori sono provati con MedGemma vero su un portale e un gestionale
+inventati, non ancora su Millewin o Doctolib. Il pacchetto usa ancora goose. Vedi [docs/agente-nativo.md](docs/agente-nativo.md).
 
 - [docs/agente-nativo.md](docs/agente-nativo.md): l'agente che sostituirà goose: stato, come compilarlo e provarlo
 - [docs/flusso-medico.md](docs/flusso-medico.md): il flusso del medico, cosa manca, la scaletta

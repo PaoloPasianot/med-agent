@@ -16,6 +16,12 @@ public static class ToolMetadata
     /// </summary>
     public const string DescribeKey = "medagent.describe";
 
+    /// <summary>
+    /// Una funzione che dice dove e su che cosa agisce una chiamata (FR-310). Tipo:
+    /// <c>Func&lt;IDictionary&lt;string, object?&gt;, ActionTarget?&gt;</c>.
+    /// </summary>
+    public const string TargetKey = "medagent.target";
+
     /// <summary>Segna una parte di messaggio che il modello vede e l'interfaccia no (FR-014).</summary>
     public const string HiddenKey = "medagent.hidden";
 
@@ -26,12 +32,18 @@ public static class ToolMetadata
         return tool.AdditionalProperties.TryGetValue(RiskKey, out var value) && value is ToolRisk risk ? risk : ToolRisk.Write;
     }
 
-    public static IReadOnlyDictionary<string, object?> ForRisk(ToolRisk risk, Func<IDictionary<string, object?>, string>? describe = null)
+    public static IReadOnlyDictionary<string, object?> ForRisk(
+        ToolRisk risk, Func<IDictionary<string, object?>, string>? describe = null, Func<IDictionary<string, object?>, ActionTarget?>? target = null)
     {
         var properties = new Dictionary<string, object?> { [RiskKey] = risk };
         if (describe is not null)
         {
             properties[DescribeKey] = describe;
+        }
+
+        if (target is not null)
+        {
+            properties[TargetKey] = target;
         }
 
         return properties;
@@ -41,6 +53,12 @@ public static class ToolMetadata
     {
         ArgumentNullException.ThrowIfNull(tool);
         return tool.AdditionalProperties.TryGetValue(DescribeKey, out var value) ? value as Func<IDictionary<string, object?>, string> : null;
+    }
+
+    public static Func<IDictionary<string, object?>, ActionTarget?>? GetTargeter(AITool tool)
+    {
+        ArgumentNullException.ThrowIfNull(tool);
+        return tool.AdditionalProperties.TryGetValue(TargetKey, out var value) ? value as Func<IDictionary<string, object?>, ActionTarget?> : null;
     }
 
     public static bool IsHidden(AIContent content)

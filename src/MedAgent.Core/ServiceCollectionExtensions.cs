@@ -10,6 +10,7 @@ using MedAgent.Core.Records;
 using MedAgent.Core.Sessions;
 using MedAgent.Core.Skills;
 using MedAgent.Core.Tools;
+using MedAgent.Core.Works;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -73,6 +74,10 @@ public static class ServiceCollectionExtensions
             provider.GetRequiredService<TimeProvider>()));
         services.AddSingleton(provider => new RecordService(
             provider.GetRequiredService<RecordWorklist>(), provider.GetService<IKeyboard>(), provider.GetRequiredService<WriteLog>()));
+
+        // I lavori: partono all'ora stabilita e girano uno alla volta (funzione 003).
+        services.AddSingleton<WorkStore>();
+        services.AddSingleton<WorkEngine>();
         return services;
     }
 }

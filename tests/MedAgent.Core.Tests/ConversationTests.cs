@@ -107,6 +107,87 @@ public sealed class ConversationTests
     }
 
     [TestMethod]
+    [Description("FR-011, FR-022: in uno stesso turno si può rispondere a più conferme di fila, sì e no, e ogni comando parte una volta sola.")]
+    public async Task Piu_conferme_di_fila()
+    {
+        await using var home = new TestHome();
+        string Marker(int i) => Path.Combine(home.Work, $"fatto{i}.txt");
+        for (var i = 0; i < 4; i++)
+        {
+            home.Engine.ReplyToolCall("shell", Json("command", $"echo x >> \"{Marker(i)}\""));
+        }
+
+        home.Engine.ReplyText("Finito.");
+        var conversation = await home.NewConversationAsync();
+        var events = await conversation.SendAsync("quattro comandi").CollectAsync();
+        for (var i = 0; i < 4; i++)
+        {
+            Assert.AreEqual(TurnOutcome.AwaitingApproval, events.Outcome());
+            StringAssert.Contains(conversation.PendingApproval!.Summary, $"fatto{i}");
+            events = await conversation.ResolveApprovalAsync(i == 2 ? ApprovalDecision.Deny : ApprovalDecision.AllowOnce).CollectAsync();
+        }
+
+        Assert.AreEqual("Finito.", events.Text());
+        CollectionAssert.AreEqual((bool[])[true, true, false, true], Enumerable.Range(0, 4).Select(i => File.Exists(Marker(i))).ToArray());
+        Assert.HasCount(1, File.ReadAllLines(Marker(0)));
+        CollectionAssert.AreEqual(
+            (string[])["system", "user", "assistant", "tool", "assistant", "tool", "assistant", "tool", "assistant", "tool"],
+            home.Engine.LastMessages().Select(m => m.Role).ToArray());
+        Assert.HasCount(4, conversation.GetTranscript().Where(i => i.Kind == TranscriptKind.Tool).ToList());
+    }
+
+    [TestMethod]
+    [Description("FR-011, FR-022: due strumenti chiesti nella stessa risposta si confermano uno per volta.")]
+    public async Task Due_strumenti_nella_stessa_risposta()
+    {
+        await using var home = new TestHome();
+        string Marker(int i) => Path.Combine(home.Work, $"fatto{i}.txt");
+        home.Engine.ReplyChunks(
+            [
+                .. Enumerable.Range(0, 2).Select(i => System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    id = "chatcmpl-1",
+                    choices = new[]
+                    {
+                        new
+                        {
+                            index = 0,
+                            delta = new { tool_calls = new[] { new { index = i, id = $"c{i}", type = "function", function = new { name = "shell", arguments = Json("command", $"echo x >> \"{Marker(i)}\"") } } } },
+                        },
+                    },
+                })),
+            ],
+            "tool_calls").ReplyToolCall("shell", Json("command", $"echo x >> \"{Marker(2)}\"")).ReplyText("Finito.");
+        var conversation = await home.NewConversationAsync();
+        var events = await conversation.SendAsync("due comandi insieme").CollectAsync();
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.AreEqual(TurnOutcome.AwaitingApproval, events.Outcome());
+            events = await conversation.ResolveApprovalAsync(ApprovalDecision.AllowOnce).CollectAsync();
+        }
+
+        Assert.AreEqual("Finito.", events.Text());
+        Assert.IsTrue(Enumerable.Range(0, 3).All(i => File.ReadAllLines(Marker(i)).Length == 1), "ogni comando una volta sola");
+    }
+
+    [TestMethod]
+    [Description("FR-022, FR-051: una conversazione ripresa con una conferma in sospeso prosegue con un messaggio nuovo, e il comando non parte.")]
+    public async Task Ripresa_con_una_conferma_in_sospeso()
+    {
+        await using var home = new TestHome();
+        var marker = Path.Combine(home.Work, "non-deve-esistere.txt");
+        home.Engine.ReplyToolCall("shell", Json("command", $"echo no > \"{marker}\"")).ReplyText("Va bene.");
+        var conversation = await home.NewConversationAsync();
+        await conversation.SendAsync("prova").CollectAsync();
+
+        var resumed = await home.Conversations.ResumeAsync(conversation.SessionId);
+        var events = await resumed!.SendAsync("lascia stare").CollectAsync();
+
+        Assert.AreEqual((TurnOutcome.Completed, "Va bene."), (events.Outcome(), events.Text()));
+        Assert.IsFalse(File.Exists(marker));
+    }
+
+    [TestMethod]
     [Description("FR-011: un motore che ripete gli identificatori delle chiamate non fa perdere né la chiamata né il rifiuto.")]
     public async Task Identificatori_ripetuti_dal_motore()
     {

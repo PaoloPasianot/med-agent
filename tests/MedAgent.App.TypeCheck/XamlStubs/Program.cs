@@ -16,7 +16,7 @@ XNamespace presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presenta
 string[] events = ["Click", "ItemClick", "SelectionChanged", "DragOver", "Drop", "PreviewKeyDown", "KeyDown", "Loaded", "Toggled", "TextChanged"];
 
 // I controlli che una tecnologia assistiva deve poter nominare, e gli attributi che danno loro un nome (FR-106).
-string[] namedControls = ["Button", "TextBox", "ComboBox", "ListView", "ToggleSwitch", "ProgressBar", "NavigationView"];
+string[] namedControls = ["Button", "TextBox", "ComboBox", "ListView", "ToggleSwitch", "ProgressBar", "NavigationView", "AutoSuggestBox", "CalendarDatePicker", "TimePicker", "NumberBox", "CheckBox"];
 string[] namingAttributes = ["AutomationProperties.Name", "Content", "Header"];
 
 // Le regole di Fluent Design che una macchina può controllare (plan.md §6): colori solo dal tema,

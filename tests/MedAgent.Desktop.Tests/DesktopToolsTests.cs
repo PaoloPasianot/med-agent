@@ -108,7 +108,7 @@ public sealed partial class DesktopToolsTests
         using var window = new TestWindow();
         var tools = new DesktopTools(24_000).Create();
         CollectionAssert.AreEqual(
-            (ToolRisk[])[ToolRisk.ReadOnly, ToolRisk.ReadOnly, ToolRisk.Unrestricted, ToolRisk.Unrestricted],
+            (ToolRisk[])[ToolRisk.ReadOnly, ToolRisk.ReadOnly, ToolRisk.Unrestricted, ToolRisk.Unrestricted, ToolRisk.Unrestricted],
             tools.Select(ToolMetadata.GetRisk).ToArray());
 
         StringAssert.Contains(await CallAsync(tools, DesktopTools.ListWindowsTool), Title);
@@ -130,13 +130,15 @@ public sealed partial class DesktopToolsTests
 
         StringAssert.StartsWith(await CallAsync(tools, DesktopTools.ActTool, new { id = box, action = "type", text = "Rossi Mario" }), "Scritto in Casella \"Cognome\"");
         Assert.AreEqual("Rossi Mario", window.BoxText);
+        StringAssert.Contains(await CallAsync(tools, DesktopTools.ActTool, new { id = box, action = "type", text = "Rossi Mario" }), "c'era già scritto «Rossi Mario»");
+        StringAssert.StartsWith(await CallAsync(tools, DesktopTools.ActTool, new { id = box, action = "type", text = "Rossi Mario" }), "Errore: l'hai appena fatto");
         StringAssert.Contains(await CallAsync(tools, DesktopTools.LookTool, new { window = Title }), "Casella \"Cognome\" = \"Rossi Mario\"");
 
-        StringAssert.StartsWith(await CallAsync(tools, DesktopTools.ActTool, new { id = save, action = "click" }), "Clic su Pulsante \"Salva\" (premuto)");
+        StringAssert.StartsWith(await CallAsync(tools, DesktopTools.ActTool, new { id = save, action = "click" }), "Clic su Pulsante \"Salva\" (");
         Assert.AreEqual("Salvato: Rossi Mario", window.Status);
         StringAssert.Contains(await CallAsync(tools, DesktopTools.LookTool, new { window = Title }), "Salvato: Rossi Mario");
 
-        StringAssert.Contains(await CallAsync(tools, DesktopTools.ActTool, new { id = urgent, action = "click" }), "(cambiato)");
+        StringAssert.Contains(await CallAsync(tools, DesktopTools.ActTool, new { id = urgent, action = "click" }), "Spunta \"Urgente\" [x]");
         Assert.IsTrue(window.IsChecked);
 
         StringAssert.StartsWith(await CallAsync(tools, DesktopTools.ActTool, new { id = 9999, action = "click" }), "Errore: il controllo 9999 non c'è");
@@ -164,7 +166,7 @@ public sealed partial class DesktopToolsTests
             return;
         }
 
-        StringAssert.Contains(clicked, "(clic del mouse)", clicked);
+        StringAssert.Contains(clicked, "(con il mouse)", clicked);
         Assert.AreEqual("casella", window.Focused, "il clic del mouse deve dare il fuoco alla casella");
 
         var pressed = await CallAsync(tools, DesktopTools.KeysTool, new { window = Title, keys = "ctrl+a delete" });

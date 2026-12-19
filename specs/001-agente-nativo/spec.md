@@ -168,7 +168,8 @@ Il medico scrive una domanda e indica un file; l'agente lo legge e risponde.
 - **FR-040** L'interfaccia mostra la percentuale di contesto occupata, con due soglie: 75% e 90%.
 - **FR-041** Quando la conversazione supera la soglia (80% dello spazio per l'ingresso) l'agente
   fa spazio senza chiamare il modello: prima toglie i risultati degli strumenti più vecchi, poi i
-  turni più vecchi. Il medico è avvisato che i messaggi più vecchi non sono più visti dal modello.
+  turni più vecchi (come: FR-344). Il medico è avvisato che i messaggi più vecchi non sono più visti
+  dal modello.
 - **FR-042** Su richiesta il modello riassume la conversazione; il riassunto sostituisce i messaggi
   precedenti.
 - **FR-043** Se il motore risponde "contesto superato" l'agente fa spazio e riprova una volta.

@@ -51,6 +51,26 @@
                 IsOpen="{x:Bind ViewModel.HasModelError, Mode=OneWay}"
                 Message="{x:Bind ViewModel.ModelError, Mode=OneWay}"
                 Severity="Error" />
+            <InfoBar
+                x:Uid="WorkWaitingBar"
+                IsClosable="False"
+                IsOpen="{x:Bind ViewModel.ShowWorkWaiting, Mode=OneWay}"
+                Message="{x:Bind ViewModel.Works.RunningText, Mode=OneWay}"
+                Severity="Warning">
+                <InfoBar.ActionButton>
+                    <Button x:Uid="ShowWorkButton" Command="{x:Bind ViewModel.ShowWorksCommand}" />
+                </InfoBar.ActionButton>
+            </InfoBar>
+            <InfoBar
+                x:Uid="WorkRunningBar"
+                IsClosable="False"
+                IsOpen="{x:Bind ViewModel.ShowWorkRunning, Mode=OneWay}"
+                Message="{x:Bind ViewModel.Works.RunningText, Mode=OneWay}"
+                Severity="Informational">
+                <InfoBar.ActionButton>
+                    <Button x:Uid="StopWorkButton" Command="{x:Bind ViewModel.Works.StopCommand}" />
+                </InfoBar.ActionButton>
+            </InfoBar>
         </StackPanel>
 
         <NavigationView
@@ -63,12 +83,17 @@
             SelectionChanged="OnNavigationSelectionChanged">
             <NavigationView.MenuItems>
                 <NavigationViewItem x:Name="ChatItem" x:Uid="NavChat" Icon="Message" Tag="Chat" />
+                <NavigationViewItem x:Name="WorksItem" x:Uid="NavWorks" Icon="Calendar" Tag="Works" />
                 <NavigationViewItem x:Name="RecordsItem" x:Uid="NavRecords" Icon="Document" Tag="Records" />
+                <NavigationViewItem x:Name="BrowserItem" x:Uid="NavBrowser" Icon="World" Tag="Browser" />
                 <NavigationViewItem x:Name="HistoryItem" x:Uid="NavHistory" Icon="Clock" Tag="History" />
                 <NavigationViewItem x:Name="RecipesItem" x:Uid="NavRecipes" Icon="Library" Tag="Recipes" />
             </NavigationView.MenuItems>
             <Grid>
+                <!-- Sotto le altre e mai chiusa: l'agente la usa anche mentre il medico guarda un'altra pagina -->
+                <views:BrowserView x:Name="BrowserPage" />
                 <views:ChatView x:Name="ChatPage" />
+                <views:WorksView x:Name="WorksPage" Visibility="Collapsed" />
                 <views:RecordsView x:Name="RecordsPage" Visibility="Collapsed" />
                 <views:HistoryView x:Name="HistoryPage" Visibility="Collapsed" />
                 <views:RecipesView x:Name="RecipesPage" Visibility="Collapsed" />

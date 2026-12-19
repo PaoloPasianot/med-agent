@@ -28,6 +28,19 @@ public interface ILauncherService
     void Open(string path);
 }
 
+/// <summary>I programmi installati, con il nome del menu Start (FR-330).</summary>
+public interface IProgramCatalog
+{
+    IReadOnlyList<string> Names();
+}
+
+/// <summary>Il profilo del browser di MedAgent (FR-322).</summary>
+public interface IBrowserProfile
+{
+    /// <summary>Cancella accessi, cookie, cronologia e copie delle pagine (FR-324).</summary>
+    Task ClearAsync();
+}
+
 /// <summary>Gli appunti di Windows (FR-203).</summary>
 public interface IClipboardService
 {

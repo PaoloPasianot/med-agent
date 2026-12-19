@@ -603,4 +603,208 @@
   <data name="ModelChoiceNote.Text" xml:space="preserve">
     <value>«veloce» (MedGemma 2 E4B) è per le domande di tutti i giorni; «clinico» (MedGemma 2 26B) è più accurato e molto più lento. Il cambio non ferma niente e vale dalla prossima domanda, finché MedAgent resta aperto; dopo il cambio la prima risposta può farsi aspettare qualche minuto, mentre il modello viene caricato. Le schede usano sempre il veloce.</value>
   </data>
+  <data name="NavWorks.Content" xml:space="preserve">
+    <value>Lavori</value>
+  </data>
+  <data name="NavWorks.AccessKey" xml:space="preserve">
+    <value>L</value>
+  </data>
+  <data name="NavWorks.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Attività che MedAgent esegue da solo, anche a un'ora stabilita</value>
+  </data>
+  <data name="NavBrowser.Content" xml:space="preserve">
+    <value>Browser</value>
+  </data>
+  <data name="NavBrowser.AccessKey" xml:space="preserve">
+    <value>B</value>
+  </data>
+  <data name="NavBrowser.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Le pagine web che MedAgent può usare</value>
+  </data>
+  <data name="WorkWaitingBar.Title" xml:space="preserve">
+    <value>Un lavoro aspetta te</value>
+  </data>
+  <data name="ShowWorkButton.Content" xml:space="preserve">
+    <value>Vedi</value>
+  </data>
+  <data name="WorkRunningBar.Title" xml:space="preserve">
+    <value>Un lavoro sta usando il PC: mouse e tastiera possono muoversi da soli</value>
+  </data>
+  <data name="StopWorkButton.Content" xml:space="preserve">
+    <value>Ferma</value>
+  </data>
+  <data name="StopWorkButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Ferma subito il lavoro (Ctrl+Alt+Q da qualunque programma)</value>
+  </data>
+  <data name="WorksTitle.Text" xml:space="preserve">
+    <value>Lavori</value>
+  </data>
+  <data name="WorksBlockedBar.Title" xml:space="preserve">
+    <value>I lavori sono bloccati: manca il modello clinico</value>
+  </data>
+  <data name="WorksBlockedBar.Message" xml:space="preserve">
+    <value>Il modello veloce, da solo, può scrivere un dato sbagliato e dire di aver finito. Per far partire i lavori, anche quelli a orario, installa il modello clinico con «INSTALLA.bat 26b»: occupa altri 17 GB. Quelli già scritti restano.</value>
+  </data>
+  <data name="WorksOtherWindowBar.Title" xml:space="preserve">
+    <value>MedAgent è aperto due volte</value>
+  </data>
+  <data name="WorksOtherWindowBar.Message" xml:space="preserve">
+    <value>I lavori partono dall'altra finestra, non da questa. Chiudi una delle due.</value>
+  </data>
+  <data name="WorkApprovalCard.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Un lavoro chiede conferma</value>
+  </data>
+  <data name="WorkApprovalTitle.Text" xml:space="preserve">
+    <value>Il lavoro è fermo: questa azione la decidi tu</value>
+  </data>
+  <data name="WorkAllowButton.Content" xml:space="preserve">
+    <value>Consenti</value>
+  </data>
+  <data name="WorkDenyButton.Content" xml:space="preserve">
+    <value>Nega</value>
+  </data>
+  <data name="NewWorkButton.Content" xml:space="preserve">
+    <value>Nuovo lavoro</value>
+  </data>
+  <data name="RunWorkButton.Content" xml:space="preserve">
+    <value>Esegui adesso</value>
+  </data>
+  <data name="EditWorkButton.Content" xml:space="preserve">
+    <value>Modifica</value>
+  </data>
+  <data name="DeleteWorkButton.Content" xml:space="preserve">
+    <value>Cancella</value>
+  </data>
+  <data name="WorksEmpty.Text" xml:space="preserve">
+    <value>Un lavoro è un'attività che descrivi con parole tue e che MedAgent esegue, subito o a un'ora stabilita: per esempio aprire il portale del laboratorio, leggere gli esami arrivati e riportarli nel gestionale. Può usare le pagine web e i programmi di questo PC con mouse e tastiera. Scegli tu in quali può agire da solo.</value>
+  </data>
+  <data name="WorkList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Lavori salvati</value>
+  </data>
+  <data name="WorkDeleteErrorBar.Title" xml:space="preserve">
+    <value>Non si può fare</value>
+  </data>
+  <data name="WorkRunsHeader.Text" xml:space="preserve">
+    <value>Esecuzioni</value>
+  </data>
+  <data name="WorkRunsEmpty.Text" xml:space="preserve">
+    <value>Non è ancora partito.</value>
+  </data>
+  <data name="OpenRunButton.Content" xml:space="preserve">
+    <value>Rileggi passo per passo</value>
+  </data>
+  <data name="WorkTitleBox.Header" xml:space="preserve">
+    <value>Titolo</value>
+  </data>
+  <data name="WorkPromptBox.Header" xml:space="preserve">
+    <value>Che cosa deve fare</value>
+  </data>
+  <data name="WorkPromptBox.PlaceholderText" xml:space="preserve">
+    <value>Scrivilo come lo spiegheresti a chi ti aiuta in studio: quale programma o sito aprire, che cosa cercare, che cosa scrivere e dove, quando fermarsi.</value>
+  </data>
+  <data name="WorkRepeatBox.Header" xml:space="preserve">
+    <value>Quando parte</value>
+  </data>
+  <data name="WorkDatePicker.Header" xml:space="preserve">
+    <value>Giorno</value>
+  </data>
+  <data name="WorkTimePicker.Header" xml:space="preserve">
+    <value>Ora</value>
+  </data>
+  <data name="WorkEnabledSwitch.Header" xml:space="preserve">
+    <value>Orario attivo</value>
+  </data>
+  <data name="WorkEnabledSwitch.OnContent" xml:space="preserve">
+    <value>Sì</value>
+  </data>
+  <data name="WorkEnabledSwitch.OffContent" xml:space="preserve">
+    <value>No, sospeso</value>
+  </data>
+  <data name="WorkScheduleNote.Text" xml:space="preserve">
+    <value>Parte solo se a quell'ora il PC è acceso e sbloccato e MedAgent è aperto. Se era chiuso il lavoro risulta saltato e non parte da solo più tardi.</value>
+  </data>
+  <data name="WorkPlacesHeader.Text" xml:space="preserve">
+    <value>Dove può agire da solo</value>
+  </data>
+  <data name="WorkPlacesNote.Text" xml:space="preserve">
+    <value>In questi programmi e siti il lavoro fa clic e scrive senza chiedere. Altrove si ferma e aspetta te. Si ferma sempre, anche qui, prima di inviare, firmare, emettere, prescrivere, cancellare, pagare o confermare.</value>
+  </data>
+  <data name="WorkProgramSearchBox.Header" xml:space="preserve">
+    <value>Cerca un programma del menu Start</value>
+  </data>
+  <data name="AddProgramButton.Content" xml:space="preserve">
+    <value>Aggiungi</value>
+  </data>
+  <data name="WorkProgramsBox.Header" xml:space="preserve">
+    <value>Programmi, uno per riga</value>
+  </data>
+  <data name="WorkSitesBox.Header" xml:space="preserve">
+    <value>Siti, uno per riga</value>
+  </data>
+  <data name="WorkSitesBox.PlaceholderText" xml:space="preserve">
+    <value>www.sito.it</value>
+  </data>
+  <data name="WorkMaxMinutesBox.Header" xml:space="preserve">
+    <value>Al massimo minuti</value>
+  </data>
+  <data name="WorkMaxStepsBox.Header" xml:space="preserve">
+    <value>Al massimo passi</value>
+  </data>
+  <data name="WorkErrorBar.Title" xml:space="preserve">
+    <value>Il lavoro non si può salvare così</value>
+  </data>
+  <data name="SaveWorkButton.Content" xml:space="preserve">
+    <value>Salva</value>
+  </data>
+  <data name="CancelWorkButton.Content" xml:space="preserve">
+    <value>Annulla</value>
+  </data>
+  <data name="BrowserBackButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Indietro</value>
+  </data>
+  <data name="BrowserBackButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Indietro</value>
+  </data>
+  <data name="BrowserForwardButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Avanti</value>
+  </data>
+  <data name="BrowserForwardButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Avanti</value>
+  </data>
+  <data name="BrowserReloadButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Ricarica</value>
+  </data>
+  <data name="BrowserReloadButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Ricarica</value>
+  </data>
+  <data name="BrowserAddressBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Indirizzo della pagina</value>
+  </data>
+  <data name="BrowserAddressBox.PlaceholderText" xml:space="preserve">
+    <value>www.sito.it</value>
+  </data>
+  <data name="BrowserGoButton.Content" xml:space="preserve">
+    <value>Vai</value>
+  </data>
+  <data name="BrowserCloseWindowButton.Content" xml:space="preserve">
+    <value>Chiudi questa finestra</value>
+  </data>
+  <data name="BrowserLoading.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>La pagina si sta aprendo</value>
+  </data>
+  <data name="BrowserEmpty.Text" xml:space="preserve">
+    <value>Qui si aprono le pagine che MedAgent può leggere e usare. Entra tu nei siti con il tuo accesso: MedAgent non vede e non scrive le password. I documenti scaricati vanno nella cartella di arrivo.</value>
+  </data>
+  <data name="BrowserHeader.Text" xml:space="preserve">
+    <value>Browser</value>
+  </data>
+  <data name="BrowserSwitch.Header" xml:space="preserve">
+    <value>L'agente può usare le pagine web</value>
+  </data>
+  <data name="BrowserNote.Text" xml:space="preserve">
+    <value>Nella chat ogni azione su una pagina chiede conferma; in un lavoro vale l'elenco dei siti che hai scritto. Il browser di MedAgent è separato da Edge e Chrome: i tuoi accessi restano su questo PC. La scelta vale dalla prossima conversazione.</value>
+  </data>
+  <data name="ClearBrowserDataButton.Content" xml:space="preserve">
+    <value>Cancella i dati di navigazione</value>
+  </data>
 </root>

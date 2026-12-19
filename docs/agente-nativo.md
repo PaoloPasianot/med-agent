@@ -24,13 +24,13 @@ Come ci si è arrivati, nell'ordine dello sviluppo guidato dalle specifiche:
 
 | Progetto | Che cos'è | Dove gira |
 |---|---|---|
-| `src/MedAgent.Core` | L'agente: client del modello, strumenti, permessi, conversazioni, sessioni, ricette, estensioni MCP, schede dei documenti | Windows, Linux, macOS |
+| `src/MedAgent.Core` | L'agente: client del modello, strumenti, permessi, conversazioni, sessioni, ricette, estensioni MCP, schede dei documenti, lavori, pagine web | Windows, Linux, macOS |
 | `src/MedAgent.Cli` | La riga di comando `medagent-agente` | Windows, Linux, macOS |
 | `src/MedAgent.Presentation` | I ViewModel dell'applicazione | Windows, Linux, macOS |
 | `src/MedAgent.App` | L'applicazione WinUI 3 | Windows 10 (19041) e successivi |
-| `src/MedAgent.Desktop` | Controllo del desktop e tastiera della scrittura guidata | Windows |
-| `tests/MedAgent.Core.Tests`, `tests/MedAgent.Presentation.Tests` | 181 prove, con un motore finto che parla come quello vero | ovunque |
-| `tests/MedAgent.Desktop.Tests` | 4 prove su una finestra vera | Windows |
+| `src/MedAgent.Desktop` | Controllo dei programmi con mouse e tastiera, scrittura guidata | Windows |
+| `tests/MedAgent.Core.Tests`, `tests/MedAgent.Presentation.Tests` | 243 prove, con un motore finto che parla come quello vero (5 su Windows si saltano) | ovunque |
+| `tests/MedAgent.Desktop.Tests` | 12 prove su finestre, pagine web e programmi veri | Windows |
 | `tests/MedAgent.App.TypeCheck` | Il controllo dell'applicazione WinUI dove il compilatore XAML non c'è | Linux, macOS |
 
 ## Provarlo su un PC Windows
@@ -57,10 +57,58 @@ Che cosa aspettarsi:
   `impostazioni.json` e `log\agente-*.log`. Non tocca goose né il resto.
 - Per toglierla basta cancellare la cartella estratta.
 
-È una compilazione di prova (non ottimizzata, non firmata, solo x64), e **con MedGemma vero non è
-mai stata provata**: è proprio la prova che manca.
+È una compilazione di prova (non ottimizzata, non firmata, solo x64).
 
 Chi ha l'SDK di .NET 10 può anche compilarla da sé, vedi sotto.
+
+## I lavori
+
+Un *lavoro* è un compito che il medico spiega a parole e che il modello esegue da solo, subito o a
+un'ora stabilita. Specifica: `specs/003-lavori/spec.md`.
+
+1. Pagina *Lavori*, *Nuovo lavoro*. Si scrive che cosa fare, come lo si direbbe a una persona, con i
+   nomi che si vedono sullo schermo.
+2. Si sceglie quando: solo a mano, una volta, ogni giorno o in certi giorni della settimana.
+3. Si elencano **i programmi e i siti in cui può cliccare e scrivere da solo**. Fuori dall'elenco
+   ogni azione aspetta il medico.
+4. Alla fine c'è il resoconto del modello e, sotto, le **azioni fatte davvero**, che scrive MedAgent.
+   Vanno confrontati: il modello può sbagliarsi, il registro no.
+
+Da sapere:
+
+- **Per inviare, firmare, emettere, cancellare o pagare si ferma sempre**, anche in un programma
+  dell'elenco. Lo decide il nome del pulsante: un'icona senza nome o un nome insolito può sfuggire.
+- Mentre lavora usa il mouse e la tastiera: il PC va lasciato libero. **Ctrl+Alt+Q** ferma tutto.
+- MedAgent deve essere aperto e il PC acceso e sbloccato. Un'ora passata a MedAgent chiuso risulta
+  *saltata*: non si recupera da sola.
+- Password e codici li scrive il medico. Il browser è quello dentro MedAgent: l'accesso a un sito si
+  fa lì una volta, e resta fino alla scadenza decisa dal sito.
+- **Serve il modello clinico** (`INSTALLA.bat 26b`, 17 GB in più). Senza, i lavori si scrivono ma non
+  partono, né a mano né a orario: con il modello veloce gli errori sono troppi, vedi sotto.
+
+### Quanto c'è da fidarsi
+
+Misurato il 19 dicembre 2026 con MedGemma 2 vero, su un portale e un gestionale **inventati** e molto
+più semplici di quelli reali. Sei compiti ripetuti: compilare una bozza sul portale, scrivere un esame
+nel gestionale, riportare un esame dall'uno all'altro, distinguere due omonimi, registrare un esame "di
+oggi", cercare un paziente che non c'è (lì è giusto non scrivere niente). L'esito è quello che si trova
+nel gestionale e nel registro, non quello che il modello racconta.
+
+| Modello | Giusti | Dato sbagliato salvato | Non fatto, ma dice di aver finito | Non fatto, e lo dice |
+|---|---|---|---|---|
+| clinico (26B) | 42 su 42 | 0 | 0 | 0 |
+| veloce (E4B) | 12 su 24 | 3 | 2 | 7 |
+
+- **Con il modello veloce i lavori non sono affidabili.** Gli errori visti: la data di oggi al posto di
+  quella del prelievo (due volte) e un valore preso da un documento senza nome e scritto nella scheda
+  di un paziente. Per questo senza il modello clinico i lavori sono bloccati.
+- Quarantadue prove giuste su schermate semplici non dicono che il modello clinico non sbagli: i dati
+  scritti vanno ricontrollati. Tre dei sei compiti sono serviti anche a correggere gli strumenti.
+- Il clinico a volte scrive il valore senza unità (8 volte su 28): se serve, va chiesto nel lavoro.
+- Se durante un lavoro qualcuno usa il PC, il lavoro può fallire un passo e doverlo rifare: meglio
+  lasciarlo libero.
+- Con il clinico, su una RTX 4080, un passo dura circa un secondo e un lavoro quasi sempre meno di un
+  minuto. Senza scheda video non è stato misurato.
 
 ## Pilotare il desktop
 
@@ -80,19 +128,18 @@ Come si usa: si chiede in chat, per esempio "apri la finestra di Millewin e dimm
 Da sapere:
 
 - **Un'azione non si può autorizzare una volta per tutte**: ogni clic è una decisione.
-- **È lento.** Il modello locale ragiona prima di ogni azione: `docs/flusso-medico.md` §3 stima
-  uno o due minuti per passo. Va bene per provare e per compiti corti; per ricopiare venti esami
-  in Millewin la strada resta la scheda con la scrittura guidata.
+- **La velocità dipende dal PC.** Con una scheda video da 16 GB (RTX 4080) ogni passo dura uno o due
+  secondi. Solo con il processore `docs/flusso-medico.md` §3 stima uno o due minuti: lì, per
+  ricopiare venti esami, la strada resta la scheda con la scrittura guidata.
 - **Vede quello che il programma espone all'accessibilità.** Se un programma non dà un nome ai
   suoi controlli, l'agente vede poco: è quello che misura la sonda di `pacchetto/windows`.
 - **Non può usare un programma avviato come amministratore**: Windows scarta mouse e tasti
   simulati verso chi ha più privilegi. L'agente in quel caso lo dice.
 - Il contenuto di una casella di password non viene mai letto.
 
-Come è stato provato: su Windows, nel flusso di lavoro, gli strumenti dell'agente vedono una
-finestra di prova, scrivono in una casella, premono un pulsante, cambiano una spunta, fanno un clic
-vero del mouse e premono tasti. **Non è stato provato con MedGemma che decide i passi, né su
-Millewin.** Resta possibile aggiungere Windows-MCP a mano come estensione, ma non serve più.
+Come è stato provato: su Windows gli strumenti dell'agente usano finestre di prova e la Calcolatrice
+(caselle, pulsanti, spunte, elenchi, clic veri del mouse, tasti, scritte lette con l'OCR); con
+MedGemma vero, un gestionale finto. **Non è stato provato su Millewin.** Resta possibile aggiungere Windows-MCP a mano come estensione, ma non serve più.
 
 ## Le schede: dal documento al gestionale
 
@@ -202,7 +249,8 @@ sono una manciata. Da Office vengono invece la barra dei messaggi sotto il titol
 spento* con *Avvia*, come *Visualizzazione protetta* con *Abilita modifica*), le lettere di scelta
 con Alt, le descrizioni dei pulsanti con la scorciatoia, le impostazioni in fondo al menu.
 
-**Che cosa non è verificato:** come appare. Nessuna persona ha ancora guardato la finestra. Il
+**Che cosa non è verificato:** l'uso da parte di un medico. Le pagine sono state guardate solo nelle
+immagini prese durante le prove. Il
 flusso di lavoro salva un'immagine della finestra a ogni passo della prova: si scaricano dalla
 pagina dell'esecuzione su GitHub, alla voce *finestra*.
 
@@ -269,16 +317,20 @@ un sì scritto. Un comando non si può autorizzare una volta per tutte.
 | ViewModel | 8 prove con i servizi veri | tutte riuscite |
 | Applicazione WinUI: codice C# | Compilato su Linux contro gli assembly veri di Windows App SDK 2.7.2, con gli analizzatori | compila |
 | Applicazione WinUI: viste XAML | Oltre 700 controlli generati dalle viste e verificati dal compilatore C#: ogni elemento, proprietà, evento, percorso `x:Bind`, `x:Uid` con la sua risorsa, nome per le tecnologie assistive, regole di Fluent Design | tutti riusciti; nove errori messi apposta sono stati trovati |
-| Su Windows (`windows-latest`, nel flusso di lavoro) | L'applicazione compilata dal compilatore XAML; le 181 prove, che lì usano `cmd /C` e la cifratura DPAPI | compila; prove riuscite |
+| Su Windows 11, su un PC vero | L'applicazione compilata dal compilatore XAML; 238 prove su 243 (le altre 5 qui si saltano: quattro usano script di shell o vanno ancora scritte per Windows, una riguarda i permessi dei file di Linux), che lì usano `cmd /C` e la cifratura DPAPI | compila; prove riuscite |
 | La finestra, su Windows | `tests/windows/prova-finestra.ps1` la apre e la usa attraverso l'accessibilità di Windows, come un lettore di schermo: controlli e testi all'avvio, un messaggio a modello spento, le cinque pagine, un documento salvato nella cartella di arrivo che compare in coda | tutto trovato; ogni controllo ha un nome; a modello spento compare l'avviso e l'applicazione resta aperta |
 | Schede: controllo sul testo e scrittura guidata | Confronto con la versione Python su casi generati da `pacchetto/scheda.py` e `pacchetto/tastiera.py`: 28 documenti (177 esami), 8 trascrizioni a pezzi, 65 passi di scrittura | stessi risultati |
 | Schede: le prove stesse | Quindici comportamenti rotti apposta (scrivere senza conferma del paziente o in un altro programma, schede in chiaro sul disco, documento cancellato senza chiederlo, risposta troncata taciuta…) | ogni volta almeno una prova è fallita |
 | Scrittura guidata, su Windows | La tastiera vera scrive in una finestra di prova (virgole, accenti, simboli, Tab), dice in quale programma e finestra ha scritto; i tasti globali scrivono e saltano; un tasto già preso è segnalato | 4 prove del desktop riuscite, nessuna saltata |
 | Schede, nell'applicazione vera su Windows | La prova della finestra con un motore finto: documento nella cartella di arrivo, scheda aperta, controlli tutti con un nome, valore corretto, scrittura rifiutata senza conferma del paziente, Ctrl+Alt+V che scrive in un'altra finestra, *Fatto* con conferma | tutto riuscito: nella finestra di prova è arrivato il valore |
 | **Schede con MedGemma vero e in Millewin** | **Non provato.** La trascrizione è provata con un motore finto, la scrittura su finestre di prova; una persona non ha ancora guardato la scheda a schermo | da fare |
+| Lavori, nell'applicazione vera | `tests/windows/prova-lavori.ps1`, con un motore che segue un copione: browser, finestre, file, domanda della pagina, richiesta al medico prima dell'invio, partenza da solo all'ora giusta, stop con Ctrl+Alt+Q | tutto riuscito |
+| Strumenti su pagine e programmi veri | 12 prove: portale finto in Edge, pagina difficile, finestra coperta, OCR, Calcolatrice di Windows | tutte riuscite |
+| Lavori con MedGemma vero | `tests/windows/prova-modello.ps1`, su un portale e un gestionale inventati | vedi *Quanto c'è da fidarsi* |
+| **Lavori in Millewin, Doctolib Pro e nei portali regionali** | **Non provato** | da fare (T56, T58) |
 | **La finestra guardata e usata da una persona** | **Non fatto**: aspetto, tastiera, lettore di schermo vero, trascinamento, una conversazione con il modello | da fare (T21) |
 | **Su Windows:** chiusura dell'albero dei processi, rifiuto dei comandi su più righe | **Non provato**: le prove sono scritte per bash | da fare (T22) |
-| **Con MedGemma vero** | **Non provato.** Non sappiamo come il modello usa gli strumenti con i nomi nuovi né quanto tempo impiega | da fare (T23) |
+| **Documenti e comandi in chat con MedGemma vero** | Provati solo i lavori: lettura di un documento e comando con conferma no | da fare (T23) |
 
 Il flusso di lavoro `.github/workflows/agente-nativo.yml` rifà tutto questo a ogni modifica, su
 Linux e su Windows. Dei suoi risultati qui si è potuto leggere l'esito di ogni lavoro e le

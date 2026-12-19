@@ -128,7 +128,9 @@ Le prove stanno in `tests/MedAgent.Core.Tests` (sigla **C**) e `tests/MedAgent.P
   *17 dicembre 2026, riferito da chi l'ha provata sul proprio PC Windows con la cartella
   `MedAgent-windows-x64`: la finestra si apre e MedGemma risponde a una domanda. Non sappiamo
   ancora se ha letto un documento, se è comparsa una richiesta di conferma, né i tempi.
-  Giudizio sulla finestra: "mancano moltissime funzioni" (da precisare quali).*
+  Giudizio sulla finestra: "mancano moltissime funzioni" (da precisare quali).
+  19 dicembre 2026: con MedGemma vero sono provati i lavori (funzione 003, T60), non la lettura di un
+  documento né un comando con conferma in chat.*
 - [ ] **T24** Sostituire goose negli script di installazione (dopo T21–T23).
 
 ## Rimandato, con il motivo in research.md

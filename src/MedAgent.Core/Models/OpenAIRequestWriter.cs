@@ -153,6 +153,10 @@ internal static class OpenAIRequestWriter
         }
 
         writer.WriteEndArray();
-        writer.WriteString("tool_choice", "auto");
+        writer.WriteString("tool_choice", options?.ToolMode is RequiredChatToolMode ? "required" : "auto");
+        if (options?.AllowMultipleToolCalls is { } multiple)
+        {
+            writer.WriteBoolean("parallel_tool_calls", multiple);
+        }
     }
 }

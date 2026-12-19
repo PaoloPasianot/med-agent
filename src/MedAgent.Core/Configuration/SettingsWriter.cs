@@ -57,6 +57,13 @@ public sealed class SettingsWriter
         Update(root => Section(root, "Tools")["DesktopControl"] = enabled);
     }
 
+    /// <summary>Accende o spegne il browser (FR-320); vale dalla prossima conversazione.</summary>
+    public void SetBrowser(bool enabled)
+    {
+        _options.Tools.Browser = enabled;
+        Update(root => Section(root, "Tools")["Browser"] = enabled);
+    }
+
     /// <summary>Accende o spegne l'elenco delle cose da fare (FR-223); vale dalla prossima conversazione.</summary>
     public void SetTodoList(bool enabled)
     {

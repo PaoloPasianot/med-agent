@@ -21,8 +21,12 @@
     <!-- I testi con cui si chiede al modello la trascrizione: gli stessi del pacchetto, una copia sola. -->
     <EmbeddedResource Include="..\..\pacchetto\compiti\scheda.md" LogicalName="MedAgent.Core.Compiti.scheda.md" Link="Compiti\scheda.md" />
     <EmbeddedResource Include="..\..\pacchetto\compiti\scheda-sistema.md" LogicalName="MedAgent.Core.Compiti.scheda-sistema.md" Link="Compiti\scheda-sistema.md" />
+    <!-- Lo script che legge una pagina web e ne usa i controlli (FR-320). -->
+    <EmbeddedResource Include="Browser\pagina.js" LogicalName="MedAgent.Core.Browser.pagina.js" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="MedAgent.Desktop.Tests" />
+    <InternalsVisibleTo Include="MedAgent.Presentation.Tests" />
     <InternalsVisibleTo Include="MedAgent.Core.Tests" />
   </ItemGroup>
 </Project>

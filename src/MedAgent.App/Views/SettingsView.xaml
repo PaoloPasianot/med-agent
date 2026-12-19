@@ -84,6 +84,20 @@
                 </StackPanel>
             </Border>
 
+            <!-- Browser -->
+            <TextBlock x:Uid="BrowserHeader" Margin="0,12,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <Border Style="{StaticResource CardBorderStyle}">
+                <StackPanel Spacing="8">
+                    <ToggleSwitch x:Uid="BrowserSwitch" IsOn="{x:Bind ViewModel.Browser, Mode=TwoWay}" />
+                    <TextBlock
+                        x:Uid="BrowserNote"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        TextWrapping="Wrap" />
+                    <Button x:Uid="ClearBrowserDataButton" Command="{x:Bind ViewModel.ClearBrowserDataCommand}" />
+                    <TextBlock Text="{x:Bind ViewModel.BrowserDataMessage, Mode=OneWay}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
             <!-- Cose da fare e skill -->
             <TextBlock x:Uid="TodoHeader" Margin="0,12,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
             <Border Style="{StaticResource CardBorderStyle}">
