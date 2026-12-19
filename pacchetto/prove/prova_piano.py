@@ -120,6 +120,13 @@ class PianoSuPcDiversi(unittest.TestCase):
         self.assertIn("troppo vecchio per CUDA", " ".join(p["note"]))
         self.assertEqual(ids(p, E4B), ["llama-vulkan", "colibri-cpu"])
 
+    def test_nvidia_fuori_da_windows(self):
+        # per Linux fissiamo solo il pacchetto Vulkan di llama.cpp: una NVIDIA lì gira con quello
+        p = piano.piano(pc(32, schede=[RTX3060], sistema="Linux"))
+        self.assertEqual((p["scheda"]["variante"], p["llama"]["varianti"]), ("vulkan", ["vulkan"]))
+        self.assertEqual(ids(p, E4B), ["llama-vulkan", "colibri-cpu"])
+        self.assertIn(("Linux", "x86_64", "vulkan"), motori.PACCHETTI)
+
     def test_driver_di_windows(self):
         self.assertEqual(piano.driver_nvidia({"driver": "32.0.15.6636"}), 566.36)
         self.assertEqual(piano.driver_nvidia({"driver": "27.21.14.5671"}), 456.71)

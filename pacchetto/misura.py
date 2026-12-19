@@ -4,6 +4,9 @@ giusto, dal più veloce.
 
     misura.py --casa DIR [--porta 8000] [--ctx 8192] [--modello ID] [--modo ID] [--scheda-gb N] [--token 120]
 
+    --prepara                 ciò che fa l'installatore: se il PC ha una scheda video che vale la
+                              prova, scarica llama.cpp nei pacchetti che servono e misura; se è già
+                              stato misurato così com'è, non rifà niente; senza scheda non fa niente
     --modo llama-cuda-cache   riprova un modo solo, e lo rimette in ordine tra quelli già misurati
     --scheda-gb 8             prova come se la scheda video avesse solo 8 GB liberi: per vedere su una
                               scheda grande come andrebbe una piccola; non tocca piano.json
@@ -244,17 +247,22 @@ def leggi_misurato(casa):
     return dati if isinstance(dati, dict) and isinstance(dati.get("modelli"), dict) else {}
 
 
-def misura(casa, porta=8000, ctx=8192, solo=None, max_token=120, stampa=print, solo_modo=None, scheda_gb=None):
+def misura(casa, porta=8000, ctx=8192, solo=None, max_token=120, stampa=print, solo_modo=None, scheda_gb=None, rilevato=None):
     """Scansione, piano, prove; scrive piano.json e lo restituisce.
 
+    solo: si prova solo quel modello; gli altri restano com'erano, se il PC è lo stesso di allora.
     solo_modo: si prova solo quel modo, e il risultato si unisce a quelli già in piano.json.
     scheda_gb: come se la scheda avesse solo quei GB liberi; il risultato va in
-    log/misura-scheda-NNgb.json e piano.json non si tocca."""
+    log/misura-scheda-NNgb.json e piano.json non si tocca.
+    rilevato: (hardware, piano) già letti da chi chiama, per non rifare e ristampare la scansione."""
     hardware, piano, motori, router = accanto("hardware"), accanto("piano"), accanto("motori"), accanto("router")
-    hw = hardware.rileva(casa, misura=True)
-    p = piano.piano(hw, scheda_gb)
-    stampa(hardware.rapporto(hw))
-    stampa("")
+    if rilevato:
+        hw, p = rilevato
+    else:
+        hw = hardware.rileva(casa, misura=True)
+        p = piano.piano(hw, scheda_gb)
+        stampa(hardware.rapporto(hw))
+        stampa("")
     ridotta = bool(p["scheda"] and p["scheda"].get("ridotta_da_gb"))
     if scheda_gb and not ridotta:
         stampa(f"Non posso provare una scheda da {scheda_gb:g} GB: serve una scheda dedicata con più memoria libera di così.")
@@ -273,8 +281,14 @@ def misura(casa, porta=8000, ctx=8192, solo=None, max_token=120, stampa=print, s
     def registra(riga):
         registro.write(time.strftime("%Y-%m-%d %H:%M:%S ") + riga + "\n")
         registro.flush()
-    prima = leggi_misurato(casa) if solo_modo and not ridotta else {}
+    # Misurando una parte sola (un modello, un modo) il resto resta com'era, ma solo se la misura di
+    # prima è di questo stesso PC: con una scheda o un driver cambiati non vale più.
+    prima = leggi_misurato(casa) if (solo or solo_modo) and not ridotta else {}
+    if prima and prima.get("impronta") != hw["impronta"]:
+        stampa("Dopo la misura precedente il PC è cambiato: il resto di quella misura non vale più, conviene rifarla tutta.")
+        prima = {}
     risultato = {"versione": piano.VERSIONE, "quando": time.strftime("%Y-%m-%d %H:%M"), "impronta": hw["impronta"],
+                 "llama": installato["build"] if installato else None,
                  "scheda": p["scheda"], "modelli": dict(prima.get("modelli") or {})}
     trovato = False
     for voce in router.CATALOGO:
@@ -314,7 +328,7 @@ def misura(casa, porta=8000, ctx=8192, solo=None, max_token=120, stampa=print, s
                     stampa(f"      | {riga}")
             provati.append(modo)
         # Con un modo solo riprovato, gli altri restano com'erano nella misura precedente
-        vecchia = (prima.get("modelli") or {}).get(modello) or {}
+        vecchia = ((prima.get("modelli") or {}).get(modello) or {}) if solo_modo else {}
         riprovati = {m["id"] for m in provati}
         tutti = provati + [m for m in vecchia.get("modi") or [] if m.get("id") not in riprovati]
         buoni = ordina(tutti)
@@ -341,12 +355,81 @@ def _n(numero):
     return f"{numero:g}".replace(".", ",")
 
 
+def prepara(casa, porta=8000, ctx=8192, stampa=print):
+    """Ciò che fa l'installatore dopo aver installato i modelli: mette al lavoro la scheda video, se c'è.
+
+    Mostra com'è fatto il PC e il piano. Se il piano non chiede llama.cpp (nessuna scheda che valga
+    la prova) non fa altro. Altrimenti scarica i pacchetti di llama.cpp che mancano e misura i
+    modelli installati, a meno che il PC sia già stato misurato così com'è (stessa scheda, stessi
+    driver, stessa versione di llama.cpp): rilanciare l'installatore non rifà una misura di minuti.
+    Con MEDAGENT_SCHEDA=no si salta tutto. Restituisce cosa è successo: "saltato", "niente",
+    "non riuscito", "già misurato" o "misurato"."""
+    hardware, piano, motori, router = accanto("hardware"), accanto("piano"), accanto("motori"), accanto("router")
+    hw = hardware.rileva(casa, misura=True)
+    p = piano.piano(hw)
+    stampa(hardware.rapporto(hw))
+    stampa("")
+    stampa(piano.rapporto(p))
+    stampa("")
+    misurato = leggi_misurato(casa)
+    file_piano = os.path.join(casa, "piano.json")
+    if not p.get("llama"):
+        if misurato and misurato.get("impronta") != hw["impronta"]:
+            # una misura fatta quando il PC aveva una scheda che ora non c'è più: non vale
+            try:
+                os.remove(file_piano)
+                stampa("La misura di prima era di un PC con un'altra scheda video: la tolgo, i modelli girano sul processore.")
+            except OSError:
+                pass
+        return "niente"
+    if os.environ.get("MEDAGENT_SCHEDA", "").strip().lower() in ("no", "0"):
+        stampa("MEDAGENT_SCHEDA=no: la scheda video resta com'è. Per metterla al lavoro: medagent motore installa, poi medagent misura.")
+        return "saltato"
+    varianti = p["llama"]["varianti"]
+    try:
+        presente = motori.llama_installato(casa)
+        mancano = [v for v in varianti if not presente or presente.get("build") != motori.LLAMA_BUILD or v not in presente["varianti"]]
+        if mancano:
+            sistema = motori.sistema_e_arch()
+            mb = sum(b for v in mancano for _, b, _ in motori.PACCHETTI.get(sistema + (v,), [])) / 1e6
+            stampa(f"Su questo PC i modelli possono girare anche con llama.cpp (vedi il piano sopra): lo scarico "
+                   f"({', '.join(piano.NOMI_VARIANTI.get(v, v) for v in mancano)}; {mb:.0f} MB).")
+            motori.installa_llama(casa, varianti, avanti=stampa)
+        senza = motori.manca_a_windows(casa)
+        if senza:
+            stampa(f"Su questo PC mancano le librerie Visual C++ di Microsoft ({', '.join(senza)}): senza, llama.cpp non parte. "
+                   f"Si installano da {motori.VC_REDIST} (serve un amministratore); poi: medagent misura. "
+                   "Intanto i modelli girano sul processore.")
+            return "non riuscito"
+    except motori.ErroreMotore as e:
+        stampa(f"Non riesco a installare llama.cpp ({e}). I modelli girano comunque sul processore; "
+               "per riprovare: medagent motore installa, poi medagent misura.")
+        return "non riuscito"
+    installati = [v["id"] for v in router.CATALOGO if os.path.isfile(os.path.join(casa, "modelli", v["id"], "config.json"))]
+    attuale = bool(misurato) and misurato.get("impronta") == hw["impronta"] and misurato.get("versione") == piano.VERSIONE \
+        and misurato.get("llama") == motori.LLAMA_BUILD
+    da_misurare = [m for m in installati if not attuale or m not in misurato["modelli"]]
+    if not da_misurare:
+        stampa(f"Questo PC è già stato misurato così com'è ({misurato.get('quando', '?')}): niente da rifare. "
+               "Per rifarlo comunque: medagent misura.")
+        return "già misurato"
+    stampa("Ora provo i modelli su questo PC in ognuno dei modi del piano, e tengo per ognuno il più veloce "
+           "che risponde giusto: qualche minuto.")
+    if attuale:   # un modello aggiunto dopo: si misura solo quello, gli altri restano
+        for modello in da_misurare:
+            misura(casa, porta, ctx, solo=modello, stampa=stampa, rilevato=(hw, p))
+    else:
+        misura(casa, porta, ctx, stampa=stampa, rilevato=(hw, p))
+    return "misurato"
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--casa", required=True)
     ap.add_argument("--porta", type=int, default=8000)
     ap.add_argument("--ctx", type=int, default=8192)
     ap.add_argument("--modello", help="solo questo modello (medgemma-2-e4b o medgemma-2-26b)")
+    ap.add_argument("--prepara", action="store_true", help="per l'installatore: scarica llama.cpp e misura, se il PC ha una scheda adatta")
     ap.add_argument("--modo", help="solo questo modo (per esempio llama-cuda-cache), unito alla misura già fatta")
     ap.add_argument("--scheda-gb", type=float, help="come se la scheda video avesse solo questi GB liberi; non tocca piano.json")
     ap.add_argument("--token", type=int, default=120, help="i token scritti nella prova")
@@ -358,6 +441,17 @@ def main():
             flusso.reconfigure(encoding="utf-8")
         except (AttributeError, ValueError):
             pass
+    if a.prepara:
+        # Dentro l'installatore: qualunque cosa vada storta qui, l'installazione è riuscita lo stesso
+        try:
+            esito = prepara(a.casa, a.porta, a.ctx, lambda riga: print(riga, flush=True))
+        except Exception as e:
+            print(f"La scheda video non è stata messa al lavoro ({type(e).__name__}: {e}). I modelli girano comunque sul "
+                  "processore; per riprovare: medagent motore installa, poi medagent misura.", flush=True)
+            return
+        if esito == "misurato":
+            print(f"\nScritto {os.path.join(a.casa, 'piano.json')}: i modelli si accenderanno così.")
+        return
     risultato = misura(a.casa, a.porta, a.ctx, a.modello, a.token, lambda riga: print(riga, flush=True), a.modo, a.scheda_gb)
     if not risultato["modelli"]:
         sys.exit("Niente da misurare." if a.modo or a.scheda_gb else "Nessun modello installato da misurare.")

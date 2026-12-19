@@ -160,7 +160,9 @@ def scheda_utile(hw):
         # ciò che è libero adesso se si sa, altrimenti la memoria meno ciò che di solito tiene il desktop
         utile = s["libera_gb"] if s.get("libera_gb") is not None else max(totale - 0.6, 0)
         note, variante = [], "vulkan"
-        if s.get("marca") == "nvidia":
+        if s.get("marca") == "nvidia" and hw.get("sistema", {}).get("nome") != "Windows":
+            pass   # per Linux fissiamo solo il pacchetto Vulkan di llama.cpp: una NVIDIA lì gira con quello
+        elif s.get("marca") == "nvidia":
             variante = variante_cuda(s)
             if variante is None:
                 variante = "vulkan"

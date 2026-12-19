@@ -312,10 +312,22 @@ nostro motore: **chi non misura non cambia niente**.
 - Un `llama-server` rimasto acceso da un router che non c'è più viene spento alla prossima
   accensione o con `medagent ferma`: la sua chiave la sapeva solo quel router.
 
-## Come provarlo su un PC con una scheda video
+## Come arriva su un PC
 
-Dopo aver aggiornato l'installazione (rilanciando `INSTALLA.bat` o `installa.sh`, che ora finisce
-con il piano del PC):
+**L'installatore lo fa da solo.** Il suo ultimo passo ("Questo PC") mostra la scansione e il piano;
+se il piano chiede llama.cpp, lo scarica nei pacchetti che servono e misura i modelli installati,
+poi scrive `piano.json`. Senza una scheda che valga la prova non scarica e non misura niente.
+
+- **Non rifà una misura di minuti a ogni aggiornamento**: se `piano.json` è di questo stesso PC
+  (stessa impronta: processore, RAM, schede e driver), della stessa versione del piano e della
+  stessa build di llama.cpp, non tocca niente. Se il PC è cambiato, rimisura; per un modello
+  aggiunto dopo (`INSTALLA.bat 26b`) misura solo quello.
+- **Non fa fallire l'installazione**: la rete che non va, le librerie di Microsoft che mancano, un
+  errore qualunque in questo passo finiscono in un messaggio, e i modelli girano sul processore.
+- **Si può rinunciare**: `MEDAGENT_SCHEDA=no` prima di lanciare l'installazione.
+- Una misura rimasta da quando il PC aveva una scheda che ora non c'è più viene tolta.
+
+Gli stessi passi a mano:
 
 ```
 medagent hardware            com'è fatto il PC e cosa propone il piano
@@ -335,7 +347,7 @@ misura` su un PC diverso è un dato che oggi non abbiamo.
 
 | | Dove | Esito |
 |---|---|---|
-| Scansione, piano, installazione dei motori, router, misura: 83 prove | server di prova (Linux) e, a ogni modifica, GitHub Actions su Linux, Windows e macOS (`.github/workflows/motori.yml`) | passano su tutti e tre |
+| Scansione, piano, installazione dei motori, router, misura: 89 prove | server di prova (Linux) e, a ogni modifica, GitHub Actions su Linux, Windows e macOS (`.github/workflows/motori.yml`) | passano su tutti e tre |
 | La scansione vera della macchina, su Windows | GitHub Actions (Windows Server, AMD EPYC, nessuna scheda) | legge processore, RAM e moduli, disco, nessuna scheda (quella finta di Microsoft è scartata); ha scambiato "Microsoft Hyper-V Input" per una NPU: corretto |
 | La scansione vera della macchina, su macOS | GitHub Actions (Apple M1 virtuale, 7 GB) | legge processore, RAM, disco e la memoria unificata; llama.cpp ci vede la scheda come `MTL0` |
 | llama.cpp v1.2.0 scaricato, installato e acceso dal router con un modello da 1 MB: impronte, chiave (401 senza), pagina di chat spenta, salto di un modo che non parte, arresto, pulizia di un server rimasto acceso | server di prova; GitHub Actions su Linux, **Windows** (pacchetto Vulkan, acceso in 8,5 s) e **macOS** (pacchetto Metal, 1,2 s) | passa |
@@ -346,6 +358,8 @@ misura` su un PC diverso è un dato che oggi non abbiamo.
 | Il 26B con il nostro motore dentro la misura | server di prova | passa, dopo la correzione |
 | La cache degli esperti del 26B sulla scheda, e la scheda "ridotta" a 8 GB | lo stesso PC | tabelle sopra: 106 token/s con tutta la scheda, 66 con 8 GB |
 | **Schede AMD e Intel, schede piccole vere, Metal su un Mac vero** | nessuno | **non provato** |
+| Il passo automatico dell'installatore: download di llama.cpp, misura dei due motori, seconda esecuzione che non rifà niente | server di prova (con `installa.sh`, e con un piano di prova che chiede llama.cpp sul processore) | funziona |
+| **Lo stesso passo dentro `INSTALLA.bat`**, su Windows con una scheda | nessuno | **non provato** |
 | **I due modelli accesi insieme sulla scheda** (il router stringe la cache del 26B a ciò che l'E4B lascia) | solo con motori finti | **non misurato** |
 | **Il 26B con la cache e gli esperti letti dal disco** (16 GB di RAM) | nessuno | **non provato** |
 | **Le chiamate agli strumenti del 26B con llama.cpp** | nessuno | **non provato** |
@@ -402,8 +416,9 @@ In ordine di quanto ci si aspetta che renda:
    106 token/s, ma va visto), la scheda "ridotta" a 6 e a 4 GB, e quanta memoria di scheda prende
    davvero ogni modo (la misura ora la registra): serve a stringere il margine e a dare una cache
    anche alle schede da 6 GB, a cui oggi il piano non la propone.
-2. **Installazione e misura da sole**, dentro l'installatore, quando la scansione trova una scheda:
-   oggi sono due comandi a mano. Su una scheda NVIDIA vera ora hanno funzionato tutti e due i giri.
+2. **Il passo automatico dell'installatore provato su Windows**: installazione e misura da sole
+   ora ci sono, ma su Windows il passo è stato provato solo a pezzi (i comandi a mano sul PC vero,
+   il Python in CI): manca un `INSTALLA.bat` lanciato per intero su un PC con una scheda.
 3. **Scegliere il motore per compito, sul processore.** llama.cpp legge il prompt due volte più in
    fretta, il nostro scrive il 30% più in fretta: una scheda da un documento lungo (`estrai`)
    potrebbe volere l'uno, un referto l'altro. Oppure portare nel nostro motore la lettura veloce.

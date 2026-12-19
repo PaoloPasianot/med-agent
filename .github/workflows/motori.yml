@@ -30,7 +30,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         shell: bash
@@ -73,7 +73,7 @@ jobs:
       - name: Prove del piano e dell'installazione dei motori
         run: $PY pacchetto/prove/prova_piano.py
       - name: Prove del router e della misura, con motori finti
-        timeout-minutes: 15
+        timeout-minutes: 25
         run: $PY pacchetto/prove/prova_router.py -v
       - name: llama.cpp vero, installato e acceso dal router
         run: $PY pacchetto/prove/prova_llama_vero.py ${{ matrix.os == 'windows-latest' && '--varianti vulkan' || '' }}
