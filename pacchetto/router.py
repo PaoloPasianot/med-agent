@@ -229,13 +229,31 @@ class Motore:
             self.stato = "pronto"
             return True
         for i, modo in enumerate(self.modi):
-            if self._avvia_modo(modo, primo=(i == 0)):
+            if self._avvia_modo(self._stretto(modo, scheda_libera), primo=(i == 0)):
                 self.vram_presa = modo["vram_gb"] if scheda_libera is None else max(min(modo["vram_gb"], scheda_libera), 0.0)
                 return True
             if i + 1 < len(self.modi):
                 self.registra(f"{self.id}: il modo {modo['id']} non è partito, provo {self.modi[i + 1]['id']}")
         self.stato = "errore"
         return False
+
+    def _stretto(self, modo, scheda_libera):
+        """Il modo con la cache degli esperti stretta alla scheda com'è adesso: la misura della cache
+        l'ha fissata il piano con la scheda libera, ma all'accensione può esserci sopra un altro
+        modello (lo sa il router) o un altro programma (lo vede llama.cpp). Sotto 1 GB di cache
+        restano gli esperti in RAM e basta."""
+        if modo.get("esperti") != "cache" or not modo.get("cache_mb"):
+            return modo
+        vera = motori.memoria_libera(self.casa, modo.get("device"))
+        libere = [x for x in (scheda_libera, vera) if x is not None]
+        if not libere:
+            return modo
+        spazio = int((min(libere) - modo.get("densa_gb", 3.7) - 1.5) * 1024)
+        if spazio >= modo["cache_mb"]:
+            return modo
+        self.registra(f"{self.id}: sulla scheda ci sono {min(libere):.1f} GB liberi, la cache degli esperti passa da "
+                      f"{modo['cache_mb']} a {max(spazio, 0) if spazio >= 1024 else 0} MiB")
+        return dict(modo, cache_mb=spazio if spazio >= 1024 else 0)
 
     def _avvia_modo(self, modo, primo=True):
         llama = modo["motore"] == "llama"

@@ -2,7 +2,11 @@
 """misura.py: prova sul PC vero i modi del piano e tiene, per ogni modello, quelli che rispondono
 giusto, dal più veloce.
 
-    misura.py --casa DIR [--porta 8000] [--ctx 8192] [--modello ID] [--token 120]
+    misura.py --casa DIR [--porta 8000] [--ctx 8192] [--modello ID] [--modo ID] [--scheda-gb N] [--token 120]
+
+    --modo llama-cuda-cache   riprova un modo solo, e lo rimette in ordine tra quelli già misurati
+    --scheda-gb 8             prova come se la scheda video avesse solo 8 GB liberi: per vedere su una
+                              scheda grande come andrebbe una piccola; non tocca piano.json
 
 Il piano (piano.py) dice in quali modi un modello può girare su questo PC, ma le sue velocità
 sono stime. Qui ogni modo si accende davvero, uno alla volta, e riceve la stessa richiesta: un
@@ -14,7 +18,10 @@ il risultato va in piano.json, che il router legge alla prossima accensione. Va 
 cambia il PC (una scheda aggiunta, un driver aggiornato): `medagent hardware` lo dice.
 
 Durante la misura i modelli sono spenti: un modello acceso occuperebbe RAM e scheda. Per un
-modello ci vogliono da uno a qualche minuto per modo, soprattutto per leggerlo dal disco.
+modello ci vogliono da uno a qualche minuto per modo, soprattutto per leggerlo dal disco. Il
+ragionamento in prova è tenuto corto (64 token): un modello che si mettesse a ragionare a lungo,
+sul processore, allungherebbe la prova di minuti. Il registro del motore di ogni prova resta in
+log/misura-MODELLO-MODO.log, e di un modo che non parte si vedono subito le ultime righe.
 Solo libreria standard di Python.
 """
 import argparse
@@ -24,12 +31,14 @@ import json
 import os
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 import time
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 LETTI_TIPICI, SCRITTI_TIPICI = 900, 300   # il lavoro tipico: un referto letto e commentato
+RAGIONAMENTO_IN_PROVA = 64                # il tetto ai token di ragionamento durante una prova
 
 # Un referto finto. I valori con l'asterisco sono quelli che la risposta deve ritrovare.
 REFERTO = """LABORATORIO DI PROVA - DOCUMENTO FINTO PER LA MISURA DI MEDAGENT
@@ -88,10 +97,10 @@ def messaggi():
             {"role": "user", "content": COMPITO.format(referto=REFERTO)}]
 
 
-def richiesta(porta, modello, chiave, max_token):
-    """Manda la richiesta di prova e restituisce (testo, token letti, token scritti, secondi fino al
-    primo token, secondi di scrittura)."""
-    corpo = json.dumps({"model": modello, "messages": messaggi(), "stream": True, "max_tokens": max_token,
+def richiesta(porta, modello, chiave, max_token, da_mandare=None):
+    """Manda la richiesta di prova (o i messaggi dati) e restituisce (testo, token letti, token
+    scritti, secondi fino al primo token, secondi di scrittura)."""
+    corpo = json.dumps({"model": modello, "messages": da_mandare or messaggi(), "stream": True, "max_tokens": max_token,
                         "temperature": 0, "stream_options": {"include_usage": True}})
     intestazioni = {"Content-Type": "application/json"}
     if chiave:
@@ -147,20 +156,55 @@ def tempo_tipico(lettura, scrittura):
     return round(LETTI_TIPICI / lettura + SCRITTI_TIPICI / scrittura, 1)
 
 
+def riscalda(porta, modello, chiave):
+    """Una prima richiesta breve, perché il modello arrivi in memoria prima della misura. Conta solo
+    che il motore risponda: in pochi token può non aver ancora scritto niente che si veda (il 26B
+    apre spesso un ragionamento), e non è un errore."""
+    try:
+        richiesta(porta, modello, chiave, 8, [{"role": "user", "content": "Rispondi solo: ok"}])
+    except RuntimeError as e:
+        if "non ha scritto niente" not in str(e):
+            raise
+
+
+def coda_del_registro(percorso, righe=12):
+    """Le ultime righe del registro di un motore, per dire perché non è partito."""
+    try:
+        with open(percorso, encoding="utf-8", errors="replace") as f:
+            testo = [r.rstrip()[:300] for r in f.read().splitlines() if r.strip()]
+    except OSError:
+        return []
+    return testo[-righe:]
+
+
 def prova_modo(router, voce, casa, porta, ctx, modo, max_token, registra):
     """Accende il modello in un modo, lo misura e lo spegne. Restituisce la misura."""
-    motore = router.Motore(voce, casa, porta, ctx, "", registra, [modo])
-    inizio = time.time()
+    # In prova: il ragionamento corto, e per il nostro motore niente stato del turno di sistema su
+    # disco (ogni prova ha un prompt suo: resterebbero solo file inutili).
+    di_prova = dict(modo, ragionamento=RAGIONAMENTO_IN_PROVA, ambiente=dict(modo.get("ambiente") or {}, GEMMA4_KV_DIR=None))
+    motore = router.Motore(voce, casa, porta, ctx, "", registra, [di_prova])
+    registro = os.path.join(casa, "log", f"misura-{voce['id']}-{modo['id']}.log")
+    inizio, esito = time.time(), None
     try:
         if not motore.avvia():
-            return {"ok": False, "errore": motore.errore or "non è partito"}
-        avvio = time.time() - inizio
-        richiesta(motore.porta, motore.id, motore.chiave, 4)   # una prima richiesta breve: il modello arriva in memoria
-        testo, letti, scritti, t_lettura, t_scrittura = richiesta(motore.porta, motore.id, motore.chiave, max_token)
+            esito = {"ok": False, "errore": motore.errore or "non è partito"}
+        else:
+            avvio = time.time() - inizio
+            riscalda(motore.porta, motore.id, motore.chiave)
+            testo, letti, scritti, t_lettura, t_scrittura = richiesta(motore.porta, motore.id, motore.chiave,
+                                                                      max_token + RAGIONAMENTO_IN_PROVA + 16)
     except (OSError, RuntimeError, ValueError) as e:
-        return {"ok": False, "errore": str(e)}
+        esito = {"ok": False, "errore": str(e)}
     finally:
         motore.ferma()
+        try:
+            shutil.copyfile(motore._file_log(), registro)   # il prossimo modo lo sovrascriverebbe
+        except OSError:
+            pass
+    if esito:
+        esito["errore"] = esito["errore"].replace(motore._file_log(), registro)
+        esito["registro"] = coda_del_registro(registro)
+        return esito
     lettura = round(letti / t_lettura, 1) if t_lettura > 0 else None
     scrittura = round((scritti - 1) / t_scrittura, 2) if t_scrittura > 0 and scritti > 1 else None
     giusta, perche = giudica(testo)
@@ -177,13 +221,34 @@ def ordina(modi):
     return buoni
 
 
-def misura(casa, porta=8000, ctx=8192, solo=None, max_token=120, stampa=print):
-    """Scansione, piano, prove; scrive piano.json e lo restituisce."""
+def leggi_misurato(casa):
+    try:
+        with open(os.path.join(casa, "piano.json"), encoding="utf-8") as f:
+            dati = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return dati if isinstance(dati, dict) and isinstance(dati.get("modelli"), dict) else {}
+
+
+def misura(casa, porta=8000, ctx=8192, solo=None, max_token=120, stampa=print, solo_modo=None, scheda_gb=None):
+    """Scansione, piano, prove; scrive piano.json e lo restituisce.
+
+    solo_modo: si prova solo quel modo, e il risultato si unisce a quelli già in piano.json.
+    scheda_gb: come se la scheda avesse solo quei GB liberi; il risultato va in
+    log/misura-scheda-NNgb.json e piano.json non si tocca."""
     hardware, piano, motori, router = accanto("hardware"), accanto("piano"), accanto("motori"), accanto("router")
     hw = hardware.rileva(casa, misura=True)
-    p = piano.piano(hw)
+    p = piano.piano(hw, scheda_gb)
     stampa(hardware.rapporto(hw))
     stampa("")
+    ridotta = bool(p["scheda"] and p["scheda"].get("ridotta_da_gb"))
+    if scheda_gb and not ridotta:
+        stampa(f"Non posso provare una scheda da {scheda_gb:g} GB: serve una scheda dedicata con più memoria libera di così.")
+        return {"modelli": {}}
+    if ridotta:
+        stampa(f"PROVA: come se la scheda avesse {_n(p['scheda']['utile_gb'])} GB liberi (ne ha {_n(p['scheda']['ridotta_da_gb'])}). "
+               "Il calcolo resta quello della scheda vera: la scrittura del 26B, che dipende dalla RAM, somiglia a quella "
+               "di una scheda piccola; la lettura del prompt viene più veloce. piano.json non cambia.")
     # I modelli accesi si spengono: occuperebbero la RAM e la scheda che si vogliono misurare
     subprocess.run([sys.executable, "-I", os.path.join(QUI, "router.py"), "ferma", "--casa", casa, "--porta", str(porta)],
                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -194,17 +259,23 @@ def misura(casa, porta=8000, ctx=8192, solo=None, max_token=120, stampa=print):
     def registra(riga):
         registro.write(time.strftime("%Y-%m-%d %H:%M:%S ") + riga + "\n")
         registro.flush()
+    prima = leggi_misurato(casa) if solo_modo and not ridotta else {}
     risultato = {"versione": piano.VERSIONE, "quando": time.strftime("%Y-%m-%d %H:%M"), "impronta": hw["impronta"],
-                 "scheda": p["scheda"], "modelli": {}}
+                 "scheda": p["scheda"], "modelli": dict(prima.get("modelli") or {})}
+    trovato = False
     for voce in router.CATALOGO:
         modello = voce["id"]
         if solo and modello != solo:
             continue
         if not os.path.isfile(os.path.join(casa, "modelli", modello, "config.json")):
             continue
+        da_provare = [m for m in p["modelli"][modello]["modi"] if not solo_modo or m["id"] == solo_modo]
+        if not da_provare:
+            continue
+        trovato = True
         stampa(f"{piano.MODELLI[modello]['nome']}:")
         provati = []
-        for modo in p["modelli"][modello]["modi"]:
+        for modo in da_provare:
             modo = dict(modo)
             if modo["motore"] == "llama":
                 if not installato or modo["variante"] not in installato["varianti"]:
@@ -224,21 +295,35 @@ def misura(casa, porta=8000, ctx=8192, solo=None, max_token=120, stampa=print):
                 stampa(f"  {modo['id']:18s} {esito}" + ("" if m["ok"] else f" -- SCARTATO: {m['errore']}"))
             else:
                 stampa(f"  {modo['id']:18s} non provato: {m['errore']}")
+                for riga in m.get("registro") or []:
+                    stampa(f"      | {riga}")
             provati.append(modo)
-        buoni = ordina(provati)
-        risultato["modelli"][modello] = {"scelto": buoni[0]["id"], "modi": buoni,
-                                         "scartati": [{"id": m["id"], "perche": m["misura"].get("errore", "")}
-                                                      for m in provati if m not in buoni]}
+        # Con un modo solo riprovato, gli altri restano com'erano nella misura precedente
+        vecchia = (prima.get("modelli") or {}).get(modello) or {}
+        riprovati = {m["id"] for m in provati}
+        tutti = provati + [m for m in vecchia.get("modi") or [] if m.get("id") not in riprovati]
+        buoni = ordina(tutti)
+        scartati = [{"id": m["id"], "perche": m["misura"].get("errore", "")} for m in provati if m not in buoni]
+        scartati += [x for x in vecchia.get("scartati") or [] if x.get("id") not in riprovati]
+        risultato["modelli"][modello] = {"scelto": buoni[0]["id"], "modi": buoni, "scartati": scartati}
         scelto = buoni[0]
         stampa(f"  -> {scelto['id']}" + ("" if scelto.get("misura", {}).get("ok") else " (non misurato: è l'ultima risorsa)"))
     registro.close()
-    temporaneo = os.path.join(casa, "piano.json.tmp")
-    with open(temporaneo, "w", encoding="utf-8") as f:
-        json.dump(risultato, f, ensure_ascii=False, indent=1)
-    os.replace(temporaneo, os.path.join(casa, "piano.json"))
+    if solo_modo and not trovato:
+        stampa(f"Nessun modello installato ha un modo \"{solo_modo}\" su questo PC (medagent hardware li elenca).")
+        return {"modelli": {}}
+    destinazione = os.path.join(casa, "log", f"misura-scheda-{scheda_gb:g}gb.json") if ridotta else os.path.join(casa, "piano.json")
+    with open(destinazione + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(risultato, f, indent=1)   # solo ASCII: si legge uguale con qualunque programma
+    os.replace(destinazione + ".tmp", destinazione)
+    risultato["scritto"] = destinazione
     for nota in p["note"]:
         stampa(f"Nota: {nota}")
     return risultato
+
+
+def _n(numero):
+    return f"{numero:g}".replace(".", ",")
 
 
 def main():
@@ -247,6 +332,8 @@ def main():
     ap.add_argument("--porta", type=int, default=8000)
     ap.add_argument("--ctx", type=int, default=8192)
     ap.add_argument("--modello", help="solo questo modello (medgemma-2-e4b o medgemma-2-26b)")
+    ap.add_argument("--modo", help="solo questo modo (per esempio llama-cuda-cache), unito alla misura già fatta")
+    ap.add_argument("--scheda-gb", type=float, help="come se la scheda video avesse solo questi GB liberi; non tocca piano.json")
     ap.add_argument("--token", type=int, default=120, help="i token scritti nella prova")
     a = ap.parse_args()
     a.casa = os.path.abspath(a.casa)
@@ -256,10 +343,13 @@ def main():
             flusso.reconfigure(encoding="utf-8")
         except (AttributeError, ValueError):
             pass
-    risultato = misura(a.casa, a.porta, a.ctx, a.modello, a.token, lambda riga: print(riga, flush=True))
+    risultato = misura(a.casa, a.porta, a.ctx, a.modello, a.token, lambda riga: print(riga, flush=True), a.modo, a.scheda_gb)
     if not risultato["modelli"]:
-        sys.exit("Nessun modello installato da misurare.")
-    print(f"\nScritto {os.path.join(a.casa, 'piano.json')}: i modelli si accenderanno così.")
+        sys.exit("Niente da misurare." if a.modo or a.scheda_gb else "Nessun modello installato da misurare.")
+    if risultato["scritto"].endswith("piano.json"):
+        print(f"\nScritto {risultato['scritto']}: i modelli si accenderanno così.")
+    else:
+        print(f"\nScritto {risultato['scritto']} (una prova: piano.json non è cambiato).")
 
 
 if __name__ == "__main__":

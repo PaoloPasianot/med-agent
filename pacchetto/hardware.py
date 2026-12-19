@@ -281,8 +281,12 @@ def moduli_da_windows(voci):
         except (TypeError, ValueError):
             byte = 0
         if byte:
-            moduli.append({"gb": round(byte / GB), "mhz": v.get("mhz") or v.get("mhz_max") or None,
-                           "tipo": TIPI_RAM.get(v.get("tipo")), "posto": (v.get("posto") or "").strip() or None})
+            modulo = {"gb": round(byte / GB), "mhz": v.get("mhz") or v.get("mhz_max") or None,
+                      "tipo": TIPI_RAM.get(v.get("tipo")), "posto": (v.get("posto") or "").strip() or None}
+            # la velocità che il modulo dichiara di reggere, se è più alta di quella a cui lavora
+            if v.get("mhz") and (v.get("mhz_max") or 0) > v["mhz"]:
+                modulo["mhz_max"] = v["mhz_max"]
+            moduli.append(modulo)
     return moduli
 
 
@@ -398,7 +402,10 @@ def schede_da_dxgi(adattatori, registro=None):
         marca = MARCHE.get(a.get("marca_id"), "altra")
         dedicata = _gb(a.get("dedicata"))
         tipo = tipo_scheda(a.get("nome"), marca, dedicata, bool(a.get("software")))
-        chiave = (a.get("marca_id"), a.get("scheda_id"), a.get("luid"))
+        # DXGI può elencare la stessa scheda due volte, con due identificativi diversi (visto su
+        # Windows 11 con una RTX 4080): una scheda è la sua marca, il suo modello e la sua memoria.
+        # Due schede davvero uguali le distingue nvidia-smi, che ne aggiunge una (unisci_nvidia).
+        chiave = (a.get("marca_id"), a.get("scheda_id"), a.get("dedicata"))
         if tipo == "software" or chiave in visti:
             continue
         visti.add(chiave)
@@ -910,6 +917,9 @@ def rapporto(hw):
         mhz = sorted({x["mhz"] for x in m["moduli"] if x.get("mhz")})
         ram += f"; {len(m['moduli'])} modul{'o' if len(m['moduli']) == 1 else 'i'}"
         ram += (" " + "/".join(tipi) if tipi else "") + (f" a {mhz[-1]} MHz" if mhz else "")
+        reggono = max((x.get("mhz_max") or 0 for x in m["moduli"]), default=0)
+        if mhz and reggono > mhz[-1]:
+            ram += f", ne reggono {reggono}"
         ram += f" (canale {m['canali']}" + (": metà della velocità possibile" if m["canali"] == "singolo" else "") + ")"
     righe.append(ram)
     if m.get("banda_gb_s"):

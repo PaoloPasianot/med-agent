@@ -94,7 +94,11 @@ class PianoSuPcDiversi(unittest.TestCase):
         # il 26B in due modi da misurare: la cache degli esperti più usati e la ripartizione fissa
         self.assertEqual(ids(p, M26B), ["llama-cuda-cache", "llama-cuda", "llama-vulkan", "colibri-cpu"])
         clinico = p["modelli"][M26B]["modi"]
-        self.assertEqual((clinico[0]["esperti"], clinico[0]["vram_gb"], clinico[0]["ram_gb"]), ("cache", 11.2, 16.5))
+        # la cache: ciò che resta sulla scheda dopo la parte densa (3,7 GB) e un margine (1,5): 6 GB
+        self.assertEqual((clinico[0]["esperti"], clinico[0]["cache_mb"], clinico[0]["vram_gb"], clinico[0]["ram_gb"]),
+                         ("cache", 6144, 9.7, 16.5))
+        self.assertEqual((clinico[0]["carica"], clinico[0]["vram_min_gb"]), ("none", 4.7))   # 61 GB liberi: esperti in memoria bloccata
+        self.assertEqual(clinico[1]["attesa"]["scrittura"], [28, 56])   # metà degli esperti sulla scheda
         self.assertEqual((clinico[1].get("esperti"), clinico[1]["ram_gb"]), (None, 9.0))   # 7,5 GB di esperti sulla scheda
         self.assertEqual((clinico[2].get("esperti"), clinico[2]["variante"]), (None, "vulkan"))   # con Vulkan niente cache
         self.assertEqual(clinico[3]["cap"], 128)
@@ -130,13 +134,56 @@ class PianoSuPcDiversi(unittest.TestCase):
         self.assertEqual((veloce["id"], veloce["vram_gb"]), ("llama-cuda", 3.4))
         self.assertIn("gli strati che ci stanno", veloce["perche"])       # non entra tutto: solo in parte
         self.assertNotIn("attesa", veloce)
+        # il 26B: in 3,4 GB sta a malapena la parte densa, non c'è posto per una cache, e 16 GB di RAM
+        # non tengono gli esperti che la ripartizione fissa lascerebbe fuori: resta il nostro motore
+        self.assertEqual(ids(p, M26B), ["colibri-cpu"])
+
+    def test_portatile_scheda_da_8gb(self):
+        rtx = scheda("NVIDIA GeForce RTX 4060 Laptop GPU", "nvidia", "dedicata", 8.0, libera=7.4, nvidia="581.42")
+        hw = pc(16, cpu="Intel(R) Core(TM) i7-13700H", core=14, veloci=6, schede=[UHD620, rtx])
+        p = piano.piano(hw)
+        self.assertEqual(ids(p, E4B), ["llama-cuda", "llama-vulkan", "colibri-cpu"])
         clinico = p["modelli"][M26B]["modi"][0]
-        # 16 GB di RAM non tengono tutti gli esperti: sulla scheda i più usati, gli altri dal disco NVMe
+        # 16 GB di RAM non tengono tutti gli esperti: sulla scheda una cache dei più usati, gli altri dal disco NVMe
         self.assertEqual((clinico["id"], clinico["esperti"], clinico["sperimentale"]), ("llama-cuda-cache", "cache", True))
+        self.assertEqual((clinico["cache_mb"], clinico["carica"]), (2253, None))   # 7,4 - 3,7 - 1,5 GB; niente memoria bloccata
         self.assertIn("NVMe", clinico["perche"])
-        self.assertEqual(ids(p, M26B), ["llama-cuda-cache", "colibri-cpu"])   # la ripartizione fissa vorrebbe 16 GB di RAM
+        self.assertNotIn("attesa", clinico)                               # nessuno l'ha mai misurato
+        self.assertEqual(ids(p, M26B), ["llama-cuda-cache", "colibri-cpu"])   # la ripartizione fissa vorrebbe 13 GB di RAM
         # su un SSD SATA quel modo non si propone: resta il nostro motore, che legge gli esperti a modo suo
         self.assertEqual(ids(piano.piano(dict(hw, disco={"tipo": "ssd"})), M26B), ["colibri-cpu"])
+        # con 32 GB di RAM, ma metà occupata: gli esperti con letture dirette invece che in memoria bloccata
+        occupato = pc(32, schede=[rtx])
+        occupato["memoria"]["libera_gb"] = 24.0
+        self.assertEqual(piano.piano(occupato)["modelli"][M26B]["modi"][0]["carica"], "dio")
+
+    def test_il_pc_vero_con_la_rtx_4080(self):
+        """Il Ryzen 7 5800X3D con 64 GB e una RTX 4080, come lo ha letto la scansione il 19 dicembre."""
+        rtx = scheda("NVIDIA GeForce RTX 4080", "nvidia", "dedicata", 15.7, libera=14.3, nvidia="610.88", driver="32.0.16.1088")
+        hw = pc(63.9, cpu="AMD Ryzen 7 5800X3D 8-Core Processor", core=8, schede=[rtx], banda_gb_s=30.5)
+        hw["memoria"]["libera_gb"] = 51.3
+        hw["memoria"]["moduli"] = [{"gb": 16, "mhz": 2400, "mhz_max": 3600, "tipo": "DDR4"}] * 4
+        p = piano.piano(hw)
+        self.assertEqual((p["scheda"]["variante"], p["llama"]["varianti"]), ("cuda-13.5", ["cuda-13.5", "vulkan"]))
+        self.assertEqual(ids(p, M26B), ["llama-cuda-cache", "llama-cuda", "llama-vulkan", "colibri-cpu"])
+        cache, fissa = p["modelli"][M26B]["modi"][:2]
+        self.assertEqual((cache["cache_mb"], cache["carica"], cache["vram_gb"]), (9318, "none", 12.8))
+        self.assertEqual(fissa["attesa"]["scrittura"], [34, 67])   # misurati lì 66 token/s
+        self.assertIn("reggono 3600 MHz ma lavorano a 2400", " ".join(p["note"]))
+        # le stime dell'E4B contengono ciò che si è misurato lì: 127 token/s in scrittura, 6800 in lettura
+        veloce = p["modelli"][E4B]["modi"][0]["attesa"]
+        self.assertTrue(veloce["scrittura"][0] <= 127 <= veloce["scrittura"][1] and veloce["lettura"][1] >= 6800)
+        # la stessa scheda come se avesse 8 GB liberi: i modi di una scheda da 8, e llama.cpp lascia libero il resto
+        piccolo = piano.piano(hw, scheda_gb=8)
+        self.assertEqual((piccolo["scheda"]["utile_gb"], piccolo["scheda"]["ridotta_da_gb"], piccolo["scheda"]["margine_mb"]),
+                         (8.0, 14.3, 7475))
+        cache, fissa = piccolo["modelli"][M26B]["modi"][:2]
+        self.assertEqual((cache["cache_mb"], fissa["margine_mb"], fissa["vram_gb"]), (2867, 7475, 8.0))
+        self.assertEqual(piccolo["modelli"][E4B]["modi"][0]["margine_mb"], 7475)
+        # con 4 GB l'E4B non entra più tutto; una scheda "ridotta" a più di quanto ha resta com'è
+        self.assertIn("gli strati che ci stanno in 4 GB", piano.piano(hw, scheda_gb=4)["modelli"][E4B]["modi"][0]["perche"])
+        self.assertNotIn("margine_mb", piano.piano(hw, scheda_gb=24)["scheda"])
+        self.assertEqual(piano.scheda_ridotta(None, 8), None)
 
     def test_scheda_troppo_piccola(self):
         mx = scheda("NVIDIA GeForce MX150", "nvidia", "dedicata", 2.0, nvidia="456.71")
@@ -225,9 +272,13 @@ class PianoSuPcDiversi(unittest.TestCase):
     def test_rapporto(self):
         p = piano.piano(pc(16, cpu="Intel(R) Core(TM) i7-9750H", core=6, schede=[UHD620, GTX1650]))
         testo = piano.rapporto(p)
-        for pezzo in ("MedGemma 2 E4B (profilo veloce)", "llama-cuda", "[esperimento]", "da misurare", "Serve llama.cpp: CUDA 12.4, Vulkan",
+        for pezzo in ("MedGemma 2 E4B (profilo veloce)", "llama-cuda", "da misurare", "Serve llama.cpp: CUDA 12.4, Vulkan",
                       "colibri-cpu: RAM 4 GB; stima: scrive"):
             self.assertIn(pezzo, testo)
+        rtx = scheda("NVIDIA GeForce RTX 4060 Laptop GPU", "nvidia", "dedicata", 8.0, libera=7.4, nvidia="581.42")
+        testo = piano.rapporto(piano.piano(pc(16, schede=[rtx])))
+        self.assertIn("una cache di 2,2 GB con gli esperti più usati", testo)
+        self.assertIn("[esperimento]", testo)
         self.assertIn("Basta il nostro motore", piano.rapporto(piano.piano(pc(16))))
         self.assertIn("sconsigliato su questo PC", piano.rapporto(piano.piano(pc(8))))
 
@@ -357,13 +408,27 @@ class Motori(unittest.TestCase):
                 motori.comando(casa, E4B, "veloce", 8011, 8192, {"motore": "llama"})
             with open(os.path.join(casa, "llama", "build.json"), "w") as f:
                 f.write('{"build": "b13368", "varianti": ["vulkan"]}')
-            modo = {"motore": "llama", "dispositivo": "cuda", "fili": 8, "cache_ram_mb": 512, "esperti": "cache"}
+            modo = {"motore": "llama", "dispositivo": "cuda", "fili": 8, "cache_ram_mb": 512, "esperti": "cache", "cache_mb": 9318,
+                    "carica": "none"}
             comando, ambiente = motori.comando(casa, M26B, "clinico", 8012, 8192, modo, "segreta")
             testo = " ".join(comando)
             for pezzo in ("--host 127.0.0.1 --port 8012", "-c 8192 -np 1", "--no-ui --no-slots --offline", "--cache-ram 512",
-                          "--reasoning off --reasoning-budget 512", "-t 8", "--moe-cache-fit", "--alias medgemma-2-26b",
-                          motori.GGUF[M26B]):
+                          "--reasoning off --reasoning-budget 512", "-t 8", "--cpu-moe --moe-cache-mib 9318 --load-mode none",
+                          "--alias medgemma-2-26b", motori.GGUF[M26B]):
                 self.assertIn(pezzo, testo)
+            self.assertNotIn("--moe-cache-fit", testo)             # la build fissata non ce l'ha
+            # senza una misura per la cache (o con la scheda piena) restano gli esperti in RAM, senza cache
+            senza, _ = motori.comando(casa, M26B, "clinico", 8012, 8192, dict(modo, cache_mb=0), "k")
+            self.assertIn("--cpu-moe", senza)
+            self.assertNotIn("--moe-cache-mib", senza)
+            self.assertNotIn("--load-mode", senza)
+            # un margine sulla scheda, un tetto al ragionamento e variabili d'ambiente chiesti dal modo
+            con, ambiente2 = motori.comando(casa, E4B, "veloce", 8011, 8192,
+                                            {"motore": "llama", "dispositivo": "cuda", "margine_mb": 7475, "ragionamento": 64,
+                                             "ambiente": {"PROVA": 1, "LLAMA_API_KEY": None}}, "k")
+            self.assertIn("--fit-target 7475", " ".join(con))
+            self.assertIn("--reasoning-budget 64", " ".join(con))
+            self.assertEqual((ambiente2["PROVA"], "LLAMA_API_KEY" in ambiente2), ("1", False))
             self.assertNotIn("segreta", testo)                     # la chiave sta nell'ambiente, non nella riga di comando
             self.assertEqual(ambiente["LLAMA_API_KEY"], "segreta")
             self.assertNotIn("--device", testo)                    # la scheda dedicata la sceglie llama.cpp
@@ -384,6 +449,9 @@ class Motori(unittest.TestCase):
             _, ambiente = motori.comando(casa, E4B, "veloce", 8011, 8192, {"motore": "colibri"})
             if "GEMMA4_THINK_BUDGET" not in os.environ:
                 self.assertEqual(ambiente["GEMMA4_THINK_BUDGET"], "256")
+            _, ambiente = motori.comando(casa, M26B, "clinico", 8012, 8192,
+                                         {"motore": "colibri", "ragionamento": 64, "ambiente": {"GEMMA4_KV_DIR": None}})
+            self.assertEqual((ambiente["GEMMA4_THINK_BUDGET"], "GEMMA4_KV_DIR" in ambiente), ("64", False))
         self.assertNotEqual(motori.nuova_chiave(), motori.nuova_chiave())
 
 

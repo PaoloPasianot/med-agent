@@ -272,6 +272,16 @@ def dispositivi_llama(casa, attesa=40):
     return dispositivi_da_elenco(r.stdout.decode("utf-8", "replace"))
 
 
+def memoria_libera(casa, device):
+    """I GB liberi adesso sulla scheda che llama.cpp chiama `device` ("CUDA0"); None se non si sa."""
+    if not device:
+        return None
+    for d in dispositivi_llama(casa) or []:
+        if d["id"] == device:
+            return d["libera_gb"]
+    return None
+
+
 # ---------------------------------------------------------------- i comandi di avvio
 
 def file_gguf(casa, modello):
@@ -303,7 +313,19 @@ def comando_colibri(casa, modello, profilo, porta, ctx, modo):
     # clinico ne ha 512, il tetto del motore), salvo una scelta a mano. Più lungo girava a vuoto.
     if profilo == "veloce" and "GEMMA4_THINK_BUDGET" not in os.environ:
         ambiente["GEMMA4_THINK_BUDGET"] = str(RAGIONAMENTO["veloce"])
-    return comando, ambiente
+    if modo.get("ragionamento") is not None:   # un tetto chiesto dal modo (la misura lo tiene corto)
+        ambiente["GEMMA4_THINK_BUDGET"] = str(modo["ragionamento"])
+    return comando, _con_ambiente(ambiente, modo)
+
+
+def _con_ambiente(ambiente, modo):
+    """Le variabili d'ambiente che un modo aggiunge o, con None, toglie (per le prove e la misura)."""
+    for nome, valore in (modo.get("ambiente") or {}).items():
+        if valore is None:
+            ambiente.pop(nome, None)
+        else:
+            ambiente[nome] = str(valore)
+    return ambiente
 
 
 def comando_llama(casa, modello, profilo, porta, ctx, modo, chiave):
@@ -314,14 +336,19 @@ def comando_llama(casa, modello, profilo, porta, ctx, modo, chiave):
     potrebbe interrogare il modello. Un contesto fisso (altrimenti llama.cpp lo riduce da sé per
     far stare il modello sulla scheda), una conversazione alla volta, lo stesso tetto al
     ragionamento del nostro motore. Quanti strati e quali esperti vanno sulla scheda lo decide
-    llama.cpp dalla memoria libera in quel momento; il modo dice solo su quale scheda e come."""
+    llama.cpp dalla memoria libera in quel momento; il modo dice solo su quale scheda e come.
+
+    La cache degli esperti fa eccezione: la build fissata (v1.2.0) non ha ancora l'opzione che la
+    dimensiona da sé (--moe-cache-fit è del giorno dopo), quindi la misura in MiB la dà il piano.
+    Ogni opzione usata qui è controllata sul programma vero da prova_llama_vero.py."""
     gguf = file_gguf(casa, modello)
     if not gguf:
         raise ErroreMotore(f"non trovo il file GGUF di {modello} in {os.path.join(casa, 'modelli')}")
     comando = [llama_server(casa), "-m", gguf, "--alias", modello, "--host", "127.0.0.1", "--port", str(porta),
                "-c", str(ctx), "-np", "1", "--no-ui", "--no-slots", "--offline",
                "--cache-ram", str(modo.get("cache_ram_mb", 0)),
-               "--reasoning", "off", "--reasoning-budget", str(RAGIONAMENTO.get(profilo, 512))]
+               "--reasoning", "off",
+               "--reasoning-budget", str(modo["ragionamento"] if modo.get("ragionamento") is not None else RAGIONAMENTO.get(profilo, 512))]
     if modo.get("fili"):
         comando += ["-t", str(modo["fili"])]
     if modo.get("dispositivo") == "cpu":
@@ -331,14 +358,36 @@ def comando_llama(casa, modello, profilo, porta, ctx, modo, chiave):
     if modo.get("margine_mb"):
         comando += ["--fit-target", str(modo["margine_mb"])]
     esperti = modo.get("esperti")
-    if esperti == "cache":          # gli esperti in RAM, i più usati copiati sulla scheda: sceglie llama.cpp
-        comando += ["--moe-cache-fit"]
-    elif esperti == "ram":          # la parte densa sulla scheda, tutti gli esperti in RAM
+    if esperti == "cache" and modo.get("cache_mb"):
+        # Tutti gli esperti in RAM, i più usati copiati in una cache sulla scheda. Con "carica" gli
+        # esperti si leggono in memoria bloccata (none) o con letture dirette (dio): è ciò che fa
+        # andare la cache al massimo con CUDA, se la RAM libera basta.
+        comando += ["--cpu-moe", "--moe-cache-mib", str(int(modo["cache_mb"]))]
+        if modo.get("carica"):
+            comando += ["--load-mode", modo["carica"]]
+    elif esperti in ("cache", "ram"):   # la parte densa sulla scheda, tutti gli esperti in RAM
         comando += ["--cpu-moe"]
     comando += [str(a) for a in modo.get("argomenti", [])]
     ambiente = ambiente_llama(casa)
     ambiente["LLAMA_API_KEY"] = chiave
-    return comando, ambiente
+    return comando, _con_ambiente(ambiente, modo)
+
+
+def argomenti_accettati(comando, ambiente=None, attesa=60):
+    """(sì o no, perché no): se llama-server accetta tutti gli argomenti di un comando. Con
+    --version in coda li legge tutti e poi esce senza caricare niente: un'opzione che quella build
+    non ha, o un valore che non conosce, è un errore subito e non un modello che non parte."""
+    opzioni = {"creationflags": 0x08000000} if os.name == "nt" else {}
+    try:
+        r = subprocess.run(list(comando) + ["--version"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           timeout=attesa, env=ambiente, **opzioni)
+    except (OSError, subprocess.SubprocessError) as e:
+        return False, str(e)
+    if r.returncode == 0:
+        return True, ""
+    righe = [x.strip() for x in r.stdout.decode("utf-8", "replace").splitlines() if x.strip()]
+    errore = next((x for x in righe if x.lower().startswith("error")), righe[-1] if righe else f"uscita {r.returncode}")
+    return False, errore
 
 
 def nuova_chiave():

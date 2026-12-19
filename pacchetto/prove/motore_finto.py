@@ -5,7 +5,9 @@ Fa le veci di `coli` (serve e stop) e di llama-server (con "llama" come primo ar
 chiave in LLAMA_API_KEY come quello vero). Risponde a /v1/models, /health e /v1/chat/completions
 con l'elenco dei valori fuori norma del referto di prova, alla velocità chiesta nell'ambiente:
 FINTO_LETTURA e FINTO_SCRITTURA (token al secondo), FINTO_RISPOSTA=guasta per una risposta senza
-senso. Un llama finto con --device CUDA9 non parte, come quello vero con una scheda che non c'è.
+senso, FINTO_MUTO=N per N token iniziali senza niente che si veda (come un modello che apre un
+ragionamento). Un llama finto con --device CUDA9 non parte, come quello vero con una scheda che
+non c'è; i suoi argomenti finiscono nel registro, per le prove che li controllano.
 """
 import http.client
 import http.server
@@ -35,11 +37,14 @@ def main():
         except OSError:
             pass
         return
+    if llama:
+        print("argomenti: " + " ".join(sys.argv[2:]), flush=True)
     if llama and argomento("--device") == "CUDA9":
-        sys.exit("error: invalid device: CUDA9")
+        sys.exit("error while handling argument \"--device\": invalid device: CUDA9")
     chiave = os.environ.get("LLAMA_API_KEY", "") if llama else ""
     lettura, scrittura = float(os.environ.get("FINTO_LETTURA", "4000")), float(os.environ.get("FINTO_SCRITTURA", "400"))
     pezzi = ["/" * 80] if os.environ.get("FINTO_RISPOSTA") == "guasta" else RISPOSTA
+    muto = int(os.environ.get("FINTO_MUTO", "0"))
 
     class Gestore(http.server.BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -67,13 +72,17 @@ def main():
             if chiave and self.headers.get("Authorization") != "Bearer " + chiave:
                 return self._json(401, {"error": {"message": "Invalid API Key"}})
             dati = json.loads(corpo or b"{}")
-            n = max(1, min(int(dati.get("max_tokens") or 64), 8 * len(pezzi)))
+            n = max(1, min(int(dati.get("max_tokens") or 64), muto + 8 * len(pezzi)))
             time.sleep(800 / lettura)
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
             self.end_headers()
             for i in range(n):
-                delta = {"content": pezzi[(i // 8) % len(pezzi)] if i % 8 == 0 else "."}   # una riga ogni otto token
+                j = i - muto
+                if j < 0:
+                    delta = {"reasoning_content": ""}   # un token che non si vede
+                else:
+                    delta = {"content": pezzi[(j // 8) % len(pezzi)] if j % 8 == 0 else "."}   # una riga ogni otto token
                 riga = {"choices": [{"delta": delta, "finish_reason": None}], "model": dati.get("model")}
                 self.wfile.write(b"data: " + json.dumps(riga).encode() + b"\n\n")
                 self.wfile.flush()
