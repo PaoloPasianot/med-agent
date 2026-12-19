@@ -465,10 +465,11 @@ Sul server di prova, stessa richiesta e stessi pesi: il nostro motore legge a 63
 scrive a 6,6-7,4; llama.cpp v1.2.0 sul processore legge a 117-120 e scrive a 5,2-5,8.
 
 **Le prime misure su una scheda video (19 dicembre).** Sul Ryzen 7 5800X3D con una RTX 4080 da
-16 GB, con llama.cpp e CUDA: l'E4B tutto sulla scheda legge a 6.822 token/s e scrive a 126,8 (sul
-processore, con il nostro motore, 66,8 e 6,49: un referto tipico in 2,5 secondi invece di 60); il
-26B con la parte densa e tre quarti degli esperti sulla scheda legge a 993 e scrive a 66,5. Con
-Vulkan, sulla stessa scheda, il 10-15% in meno. Dettagli in [hardware-e-motori.md](hardware-e-motori.md).
+16 GB, con llama.cpp e CUDA: l'E4B tutto sulla scheda scrive a 127 token/s (sul processore, con il
+nostro motore, 6,45: un referto tipico in 2,6 secondi invece di 59); il 26B con la parte densa
+sulla scheda e una cache degli esperti più usati scrive a 105,7 token/s (5,66 sul processore), e
+a 66 con la scheda "ridotta" a 8 GB, dove la ripartizione fissa a strati interi si ferma a 28.
+Dettagli in [hardware-e-motori.md](hardware-e-motori.md).
 
 **Non ancora fatto (in ordine di priorità):**
 

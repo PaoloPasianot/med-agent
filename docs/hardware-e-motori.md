@@ -78,49 +78,72 @@ formato delle chiamate coincidono, almeno per l'E4B.
 
 ### Misurato su un PC vero con una scheda (19 dicembre)
 
-Ryzen 7 5800X3D (8 core), 64 GB di DDR4 in quattro moduli a 2400 MHz, RTX 4080 da 16 GB (14,3
+Ryzen 7 5800X3D (8 core), 64 GB di DDR4 in quattro moduli a 2400 MHz, RTX 4080 da 16 GB (14,8
 liberi), SSD NVMe, Windows 11, driver NVIDIA 610.88, llama.cpp v1.2.0 con CUDA 13.5 e con Vulkan.
-Con `medagent misura`, stessi file UD-Q4_K_XL:
+Con `medagent misura`, stessi file UD-Q4_K_XL, tutti i modi nello stesso giro:
 
 | Modello | Modo | Legge il prompt | Scrive | Accensione | Un referto tipico |
 |---|---|---|---|---|---|
-| E4B | llama.cpp con CUDA, tutto sulla scheda | 6.822 token/s | **126,8 token/s** | 5,6 s | **2,5 s** |
-| E4B | llama.cpp con Vulkan, tutto sulla scheda | 5.186 | 115,9 | 18,1 s | 2,8 s |
-| E4B | il nostro motore, sul processore | 66,8 | 6,49 | 5,6 s | 59,7 s |
-| 26B | llama.cpp con CUDA: sulla scheda la parte densa e circa 11 GB di esperti su 14,5, gli altri in RAM | 992,9 | **66,5** | 14,9 s | **5,4 s** |
-| 26B | llama.cpp con Vulkan, stessa ripartizione | 874,8 | 58,5 | 19,0 s | 6,2 s |
-| 26B | il nostro motore, sul processore | (4,5-4,6 nelle misure del 17 dicembre) | | | |
+| E4B | llama.cpp con CUDA, tutto sulla scheda | 3.478 token/s | **127,0 token/s** | 5,6 s | **2,6 s** |
+| E4B | llama.cpp con Vulkan, tutto sulla scheda | 3.468 | 117,4 | 6,7 s | 2,8 s |
+| E4B | il nostro motore, sul processore | 72,8 | 6,45 | 5,1 s | 58,9 s |
+| 26B | llama.cpp con CUDA, **cache degli esperti**: sulla scheda la parte densa e una cache di 9,6 GB, tutti gli esperti in RAM | 674 | **105,7** | 11,0 s | **4,2 s** |
+| 26B | llama.cpp con CUDA, ripartizione fissa: sulla scheda la parte densa e circa 11 GB di esperti su 14,5 | 730 | 73,5 | 11,9 s | 5,3 s |
+| 26B | llama.cpp con Vulkan, ripartizione fissa | 721 | 67,4 | 14,5 s | 5,7 s |
+| 26B | il nostro motore, sul processore, tutti gli esperti in RAM | 42,4 | 5,66 | 4,0 s | 74,2 s |
+
+E la stessa scheda **come se avesse solo 8 GB liberi** (`medagent misura --scheda-gb 8`: llama.cpp
+lascia libero il resto). Il calcolo resta quello di una RTX 4080, quindi non è la misura di una
+scheda da 8 GB vera: dice quanto conta dove stanno gli esperti.
+
+| Modello | Modo | Legge il prompt | Scrive | Un referto tipico |
+|---|---|---|---|---|
+| E4B | llama.cpp con CUDA, tutto sulla scheda | 2.943 token/s | 126,8 token/s | 2,7 s |
+| 26B | llama.cpp con CUDA, **cache degli esperti** di 2,8 GB, tutti gli esperti in RAM | 619 | **66,2** | **6,0 s** |
+| 26B | llama.cpp con CUDA, ripartizione fissa: circa 4 GB di esperti su 14,5 sulla scheda | 223 | 28,4 | 14,6 s |
+| 26B | llama.cpp con Vulkan, ripartizione fissa | 204 | 24,6 | 16,6 s |
+| 26B | il nostro motore, sul processore | 42,9 | 5,65 | 74,1 s |
 
 Cosa dice:
 
-- **Sulla scheda l'E4B fa un referto in 2,5 secondi invece che in un minuto**: scrive 20 volte più
-  in fretta e legge il prompt 100 volte più in fretta. La lettura, che sul processore era l'attesa
+- **Sulla scheda l'E4B fa un referto in 2,6 secondi invece che in un minuto**: scrive 20 volte più
+  in fretta e legge il prompt 50 volte più in fretta. La lettura, che sul processore era l'attesa
   prima di ogni risposta, sparisce.
-- **Il 26B sulla scheda scrive dieci volte più in fretta dell'E4B sul processore** (66 contro 6,5
-  token/s), con tre quarti degli esperti sulla scheda. Su questo PC il modello clinico diventa più
-  veloce di quanto fosse il modello "veloce": la divisione dei compiti tra i due, pensata per il
-  processore, qui si può ripensare.
-- **Vulkan sta entro il 10-15% di CUDA** in scrittura sulla stessa scheda, e ci mette tre volte
-  tanto ad accendersi: una buona riserva, e una buona notizia per le schede AMD e Intel, che hanno
-  solo quello.
-- **Le stime del piano erano prudenti**: per il 26B diceva 12-30 token/s, ne sono usciti 66. Ora
-  tengono conto di quanta parte degli esperti sta sulla scheda.
+- **Caricare sulla scheda solo gli esperti più usati rende, e molto.** È la via che si cercava per
+  le schede piccole. Con 8 GB la cache fa scrivere il 26B a 66 token/s contro i 28 della
+  ripartizione fissa (2,3 volte), e legge il prompt quasi tre volte più in fretta; anche con tutta
+  la scheda la cache batte la ripartizione fissa, 106 contro 73. Con una cache di 2,8 GB, un
+  quinto degli esperti, il 26B scrive poco meno che con tre quarti degli esperti messi sulla
+  scheda a strati interi (66 contro 73): è ciò che ci si aspetta se pochi esperti fanno la gran
+  parte del lavoro, come dice la ricerca. Per il 26B con questa cache e llama.cpp non avevamo
+  trovato nessuna misura pubblicata.
+- **Il 26B sulla scheda è più veloce dell'E4B sul processore di 16 volte** (106 contro 6,5 token/s
+  in scrittura). Su questo PC il modello clinico supera di molto quello che era il modello
+  "veloce": la divisione dei compiti tra i due, pensata per il processore, qui si può ripensare.
+- **Vulkan sta tra l'8 e il 16% sotto CUDA** in scrittura sulla stessa scheda, a parità di
+  ripartizione, nei due giri: una buona riserva, e una buona notizia per le schede AMD e Intel,
+  che hanno solo quello. La cache degli esperti però è provata solo con CUDA.
+- **Sul processore il 26B con il nostro motore scrive a 5,66 token/s** con tutti gli esperti in RAM
+  (4,5-4,6 nelle misure del 17 dicembre), poco meno dell'E4B.
+- **La lettura sopra il migliaio di token al secondo si misura male**: 768 token si leggono in un
+  quinto di secondo, e tra un giro e l'altro l'E4B ha dato 6.822, 3.478 e 2.943 token/s. Non
+  cambia la scelta (il tempo di un referto è quasi tutto scrittura), ma quelle cifre valgono come
+  ordine di grandezza. Da questo giro la misura scalda la scheda con un prompt lungo prima di
+  cronometrare, per togliere ciò che si paga una volta sola.
 - **La RAM di questo PC lavora a 2400 MHz**: con moduli da 3200 o 3600 e il loro profilo (XMP o
   DOCP) attivato nel BIOS, il processore leggerebbe i pesi più in fretta. Conta per tutto ciò che
   passa dalla RAM: i modelli sul processore e gli esperti del 26B che restano fuori dalla scheda.
   La scansione ora lo dice, quando i moduli dichiarano una velocità più alta di quella a cui lavorano.
 
-Due modi quel giorno non sono stati misurati, per due difetti nostri che il giro ha fatto uscire:
+Nel primo giro di quel giorno due modi non erano stati misurati, per due difetti nostri:
 
-- **La cache degli esperti non è partita**: le passavamo `--moe-cache-fit`, un'opzione che la build
-  fissata (v1.2.0, del 16 dicembre) non ha: è del giorno dopo, e l'avevamo letta dai sorgenti più
-  recenti. Ora la misura della cache la dà il piano (`--cpu-moe --moe-cache-mib`), e una prova
+- **La cache degli esperti non era partita**: le passavamo `--moe-cache-fit`, un'opzione che la
+  build fissata (v1.2.0, del 16 dicembre) non ha: è del giorno dopo, e l'avevamo letta dai sorgenti
+  più recenti. Ora la misura della cache la dà il piano (`--cpu-moe --moe-cache-mib`), e una prova
   controlla sul programma vero, su Linux, Windows e macOS, ogni opzione che gli passiamo.
-- **Il nostro motore con il 26B "non ha scritto niente"**: con la richiesta della misura il 26B
+- **Il nostro motore con il 26B "non aveva scritto niente"**: con la richiesta della misura il 26B
   apre prima un breve ragionamento (due token), e la richiesta di riscaldamento, di quattro token
   in tutto, finiva prima che scrivesse qualcosa di visibile; la misura lo prendeva per un errore.
-  Riprodotto sul server di prova e corretto: lì il 26B ora si misura (11,9 token/s in lettura e
-  2,7 in scrittura, con 32 esperti per strato in RAM e gli altri dal disco).
 
 Il registro del modo che non partiva era stato sovrascritto dalla prova successiva: ora ogni prova
 tiene il suo (`log/misura-MODELLO-MODO.log`) e di un modo che non parte si vedono subito le ultime righe.
@@ -312,7 +335,7 @@ misura` su un PC diverso è un dato che oggi non abbiamo.
 
 | | Dove | Esito |
 |---|---|---|
-| Scansione, piano, installazione dei motori, router, misura: 81 prove | server di prova (Linux) e, a ogni modifica, GitHub Actions su Linux, Windows e macOS (`.github/workflows/motori.yml`) | passano su tutti e tre |
+| Scansione, piano, installazione dei motori, router, misura: 82 prove | server di prova (Linux) e, a ogni modifica, GitHub Actions su Linux, Windows e macOS (`.github/workflows/motori.yml`) | passano su tutti e tre |
 | La scansione vera della macchina, su Windows | GitHub Actions (Windows Server, AMD EPYC, nessuna scheda) | legge processore, RAM e moduli, disco, nessuna scheda (quella finta di Microsoft è scartata); ha scambiato "Microsoft Hyper-V Input" per una NPU: corretto |
 | La scansione vera della macchina, su macOS | GitHub Actions (Apple M1 virtuale, 7 GB) | legge processore, RAM, disco e la memoria unificata; llama.cpp ci vede la scheda come `MTL0` |
 | llama.cpp v1.2.0 scaricato, installato e acceso dal router con un modello da 1 MB: impronte, chiave (401 senza), pagina di chat spenta, salto di un modo che non parte, arresto, pulizia di un server rimasto acceso | server di prova; GitHub Actions su Linux, **Windows** (pacchetto Vulkan, acceso in 8,5 s) e **macOS** (pacchetto Metal, 1,2 s) | passa |
@@ -321,8 +344,10 @@ misura` su un PC diverso è un dato che oggi non abbiamo.
 | Una scheda video vera: E4B e 26B con CUDA e con Vulkan, e `medagent motore installa` e `medagent misura` da `medagent.ps1` | Ryzen 7 5800X3D, RTX 4080, Windows 11 | tabella sopra; i comandi nuovi su Windows funzionano |
 | Ogni opzione che passiamo a llama.cpp, controllata sul programma vero | GitHub Actions su Linux, Windows e macOS | passa (aggiunta dopo che un'opzione mancante ha fatto fallire un modo sul PC vero) |
 | Il 26B con il nostro motore dentro la misura | server di prova | passa, dopo la correzione |
-| **La cache degli esperti** del 26B sulla scheda | nessuno: sul PC vero non è partita, ora è corretta | **non misurata** |
+| La cache degli esperti del 26B sulla scheda, e la scheda "ridotta" a 8 GB | lo stesso PC | tabelle sopra: 106 token/s con tutta la scheda, 66 con 8 GB |
 | **Schede AMD e Intel, schede piccole vere, Metal su un Mac vero** | nessuno | **non provato** |
+| **I due modelli accesi insieme sulla scheda** (il router stringe la cache del 26B a ciò che l'E4B lascia) | solo con motori finti | **non misurato** |
+| **Il 26B con la cache e gli esperti letti dal disco** (16 GB di RAM) | nessuno | **non provato** |
 | **Le chiamate agli strumenti del 26B con llama.cpp** | nessuno | **non provato** |
 
 Su macOS i primi tre giri della CI sono falliti per una ragione che non riguarda i motori: su
@@ -372,13 +397,13 @@ da lì che si riparte.
 
 In ordine di quanto ci si aspetta che renda:
 
-1. **Le misure che mancano sul Ryzen**: il 26B con la cache degli esperti contro la ripartizione
-   fissa (66 token/s da battere), il 26B sul processore con i due motori, e la stessa scheda
-   "ridotta" a 8, 6 e 4 GB (`medagent misura --scheda-gb`) per avere un'idea delle schede piccole.
-   Poi i due modelli accesi insieme: con l'E4B sulla scheda al 26B restano circa 10 GB invece di
-   14, e va visto quanto perde rispetto a spegnere l'E4B ogni volta.
+1. **Le misure che mancano sul Ryzen**: i due modelli accesi insieme (con l'E4B sulla scheda al
+   26B resta una cache di circa 5 GB invece di 9,6: dalle due misure fatte dovrebbe stare tra 66 e
+   106 token/s, ma va visto), la scheda "ridotta" a 6 e a 4 GB, e quanta memoria di scheda prende
+   davvero ogni modo (la misura ora la registra): serve a stringere il margine e a dare una cache
+   anche alle schede da 6 GB, a cui oggi il piano non la propone.
 2. **Installazione e misura da sole**, dentro l'installatore, quando la scansione trova una scheda:
-   oggi sono due comandi a mano, apposta, finché nessuna scheda vera è stata provata.
+   oggi sono due comandi a mano. Su una scheda NVIDIA vera ora hanno funzionato tutti e due i giri.
 3. **Scegliere il motore per compito, sul processore.** llama.cpp legge il prompt due volte più in
    fretta, il nostro scrive il 30% più in fretta: una scheda da un documento lungo (`estrai`)
    potrebbe volere l'uno, un referto l'altro. Oppure portare nel nostro motore la lettura veloce.

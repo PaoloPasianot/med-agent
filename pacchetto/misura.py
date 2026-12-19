@@ -78,8 +78,8 @@ I valori contrassegnati con * sono fuori dall'intervallo di riferimento.
 """
 FUORI_NORMA = ("3,92", "11,2", "34,1", "138", "58", "1,48", "47", "5,3", "118", "18", "30")
 IN_NORMA = ("6,84", "87,0", "212", "139", "184", "126", "2,31")
-SISTEMA = ("Sei l'assistente di un medico. Rispondi in italiano. Non inventare dati che non sono nel documento. "
-           "Prova numero {numero}.")
+SISTEMA = ("Prova numero {numero}. Sei l'assistente di un medico. Rispondi in italiano. "
+           "Non inventare dati che non sono nel documento.")
 COMPITO = ("Referto:\n```\n{referto}```\n\nElenca i valori fuori dall'intervallo di riferimento, uno per riga, nel formato "
            "«esame: valore unità». Solo l'elenco, senza commenti.")
 
@@ -92,7 +92,7 @@ def accanto(nome):
 
 
 def messaggi():
-    # Un numero diverso a ogni prova, in testa: nessun motore può riusare la lettura di una prova precedente
+    # Un numero diverso a ogni prova, proprio in testa: nessun motore può riusare la lettura di un'altra prova
     return [{"role": "system", "content": SISTEMA.format(numero=secrets.randbelow(10**9))},
             {"role": "user", "content": COMPITO.format(referto=REFERTO)}]
 
@@ -156,12 +156,16 @@ def tempo_tipico(lettura, scrittura):
     return round(LETTI_TIPICI / lettura + SCRITTI_TIPICI / scrittura, 1)
 
 
-def riscalda(porta, modello, chiave):
-    """Una prima richiesta breve, perché il modello arrivi in memoria prima della misura. Conta solo
-    che il motore risponda: in pochi token può non aver ancora scritto niente che si veda (il 26B
-    apre spesso un ragionamento), e non è un errore."""
+def riscalda(porta, modello, chiave, lungo=False):
+    """Una prima richiesta, perché il modello arrivi in memoria prima della misura. Conta solo che
+    il motore risponda: in pochi token può non aver ancora scritto niente che si veda (il 26B apre
+    spesso un ragionamento), e non è un errore.
+
+    Su una scheda video la prima lettura di un prompt lungo paga cose che si fanno una volta sola
+    (la memoria per un blocco grande): lì il riscaldamento è lungo quanto la prova, e costa meno di
+    un secondo. Sul processore resta breve: una seconda lettura lunga raddoppierebbe l'attesa."""
     try:
-        richiesta(porta, modello, chiave, 8, [{"role": "user", "content": "Rispondi solo: ok"}])
+        richiesta(porta, modello, chiave, 8, None if lungo else [{"role": "user", "content": "Rispondi solo: ok"}])
     except RuntimeError as e:
         if "non ha scritto niente" not in str(e):
             raise
@@ -184,15 +188,22 @@ def prova_modo(router, voce, casa, porta, ctx, modo, max_token, registra):
     di_prova = dict(modo, ragionamento=RAGIONAMENTO_IN_PROVA, ambiente=dict(modo.get("ambiente") or {}, GEMMA4_KV_DIR=None))
     motore = router.Motore(voce, casa, porta, ctx, "", registra, [di_prova])
     registro = os.path.join(casa, "log", f"misura-{voce['id']}-{modo['id']}.log")
+    # Quanta memoria della scheda prende davvero il modo: la libera prima di accenderlo e a modello acceso
+    sulla_scheda = modo["motore"] == "llama" and modo.get("dispositivo") != "cpu"
+    libera_prima = router.motori.memoria_libera(casa, modo.get("device")) if sulla_scheda else None
+    usata = None
     inizio, esito = time.time(), None
     try:
         if not motore.avvia():
             esito = {"ok": False, "errore": motore.errore or "non è partito"}
         else:
             avvio = time.time() - inizio
-            riscalda(motore.porta, motore.id, motore.chiave)
+            riscalda(motore.porta, motore.id, motore.chiave, lungo=sulla_scheda)
             testo, letti, scritti, t_lettura, t_scrittura = richiesta(motore.porta, motore.id, motore.chiave,
                                                                       max_token + RAGIONAMENTO_IN_PROVA + 16)
+            if libera_prima is not None:
+                libera_ora = router.motori.memoria_libera(casa, modo.get("device"))
+                usata = round(libera_prima - libera_ora, 1) if libera_ora is not None else None
     except (OSError, RuntimeError, ValueError) as e:
         esito = {"ok": False, "errore": str(e)}
     finally:
@@ -208,8 +219,11 @@ def prova_modo(router, voce, casa, porta, ctx, modo, max_token, registra):
     lettura = round(letti / t_lettura, 1) if t_lettura > 0 else None
     scrittura = round((scritti - 1) / t_scrittura, 2) if t_scrittura > 0 and scritti > 1 else None
     giusta, perche = giudica(testo)
-    return {"ok": giusta and bool(lettura and scrittura), "errore": perche, "avvio_s": round(avvio, 1), "lettura": lettura,
-            "scrittura": scrittura, "letti": letti, "scritti": scritti, "tipico_s": tempo_tipico(lettura, scrittura)}
+    misurato = {"ok": giusta and bool(lettura and scrittura), "errore": perche, "avvio_s": round(avvio, 1), "lettura": lettura,
+                "scrittura": scrittura, "letti": letti, "scritti": scritti, "tipico_s": tempo_tipico(lettura, scrittura)}
+    if usata is not None:
+        misurato["scheda_usata_gb"] = usata
+    return misurato
 
 
 def ordina(modi):
@@ -291,7 +305,8 @@ def misura(casa, porta=8000, ctx=8192, solo=None, max_token=120, stampa=print, s
             m = modo["misura"]
             if m.get("lettura") and m.get("scrittura"):
                 esito = (f"legge {m['lettura']:g} token/s, scrive {m['scrittura']:g}; accensione {m['avvio_s']:g} s; "
-                         f"un referto tipico in {m['tipico_s']:g} s").replace(".", ",")
+                         f"un referto tipico in {m['tipico_s']:g} s"
+                         + (f"; {m['scheda_usata_gb']:g} GB di scheda" if m.get("scheda_usata_gb") is not None else "")).replace(".", ",")
                 stampa(f"  {modo['id']:18s} {esito}" + ("" if m["ok"] else f" -- SCARTATO: {m['errore']}"))
             else:
                 stampa(f"  {modo['id']:18s} non provato: {m['errore']}")

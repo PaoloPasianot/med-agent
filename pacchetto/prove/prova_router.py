@@ -460,6 +460,20 @@ class Misura(ConCasa):
         with open(os.path.join(self.casa, "log", f"misura-{E4B}-colibri-cpu.log"), encoding="utf-8"):
             pass                                                                 # anche quello del modo riuscito
 
+    def test_la_scheda_che_un_modo_prende(self):
+        # la memoria libera sulla scheda prima di accendere e a modello acceso: la differenza è ciò che il modo usa
+        libere = iter([14.8, 2.2])
+        vera = router.motori.memoria_libera
+        router.motori.memoria_libera = lambda casa, device: next(libere, None)
+        try:
+            risultato, uscita = self.misura_con([self.CUDA, self.NOSTRO])
+        finally:
+            router.motori.memoria_libera = vera
+        modi = {m["id"]: m["misura"] for m in risultato["modelli"][E4B]["modi"]}
+        self.assertEqual(modi["llama-cuda"]["scheda_usata_gb"], 12.6)
+        self.assertNotIn("scheda_usata_gb", modi["colibri-cpu"])
+        self.assertIn("12,6 GB di scheda", uscita)
+
     def test_un_modo_solo(self):
         self.misura_con([dict(self.CUDA, device="CUDA9"), self.NOSTRO], viste=[{"id": "CUDA9", "nome": "s", "totale_gb": 12.0, "libera_gb": 11.0}])
         with open(os.path.join(self.casa, "piano.json"), "rb") as f:

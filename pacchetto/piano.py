@@ -267,16 +267,20 @@ def modi(hw, modello, scheda=None):
                     hw, scheda, modello, id="llama-cuda-cache", esperti="cache", cache_mb=round(cache_gb * 1024), carica=carica,
                     densa_gb=m["densa_gb"], ram_gb=round(min(in_ram, max(budget, 6.0)), 1),
                     vram_gb=round(m["densa_gb"] + cache_gb, 1), vram_min_gb=round(m["densa_gb"] + 1.0, 1), sperimentale=budget < in_ram,
-                    **({"attesa": {"scrittura": [15, 70]}} if budget >= in_ram else {}),   # dal disco: nessuna misura pubblicata
+                    # misurati su una RTX 4080: 66 token/s con una cache di 2,8 GB, 106 con 9,6; una scheda
+                    # più lenta fa meno. Con gli esperti dal disco nessuno l'ha mai misurato: niente stima
+                    **({"attesa": {"scrittura": [round(20 + 30 * cache_gb / m["esperti_gb"]),
+                                                 round(50 + 85 * cache_gb / m["esperti_gb"])]}} if budget >= in_ram else {}),
                     perche=f"sulla scheda ({scheda['nome']}) la parte densa e una cache di {_n(round(cache_gb, 1))} GB "
                            f"con gli esperti più usati, {dove}"))
             if budget >= in_ram - sulla:
-                # più esperti stanno sulla scheda, più si avvicina alla scheda piena: misurati 66 token/s
-                # con tre quarti degli esperti su una RTX 4080; pubblicati 20-35 con i soli esperti in RAM
+                # più esperti stanno sulla scheda, più si avvicina alla scheda piena: misurati su una
+                # RTX 4080 73 token/s con tre quarti degli esperti sulla scheda e 28 con un quarto;
+                # pubblicati 20-35 con i soli esperti in RAM
                 parte = min(sulla / m["esperti_gb"], 1.0)
                 elenco.append(_modo_llama(
                     hw, scheda, modello, ram_gb=round(in_ram - sulla, 1), vram_gb=round(utile, 1), vram_min_gb=m["densa_gb"],
-                    attesa={"scrittura": [round(12 + 30 * parte), round(30 + 50 * parte)]},
+                    attesa={"scrittura": [round(12 + 30 * parte), round(30 + 58 * parte)]},
                     perche=f"sulla scheda ({scheda['nome']}) la parte densa e gli esperti degli strati che ci stanno "
                            f"(circa {sulla:.0f} GB su {_n(m['esperti_gb'])}), gli altri in RAM"))
     elif scheda and scheda["tipo"] == "integrata":

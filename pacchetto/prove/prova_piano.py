@@ -98,7 +98,8 @@ class PianoSuPcDiversi(unittest.TestCase):
         self.assertEqual((clinico[0]["esperti"], clinico[0]["cache_mb"], clinico[0]["vram_gb"], clinico[0]["ram_gb"]),
                          ("cache", 6144, 9.7, 16.5))
         self.assertEqual((clinico[0]["carica"], clinico[0]["vram_min_gb"]), ("none", 4.7))   # 61 GB liberi: esperti in memoria bloccata
-        self.assertEqual(clinico[1]["attesa"]["scrittura"], [28, 56])   # metà degli esperti sulla scheda
+        self.assertEqual(clinico[1]["attesa"]["scrittura"], [28, 60])   # metà degli esperti sulla scheda
+        self.assertEqual(clinico[0]["attesa"]["scrittura"], [32, 85])   # una cache di 6 GB su 14,5 di esperti
         self.assertEqual((clinico[1].get("esperti"), clinico[1]["ram_gb"]), (None, 9.0))   # 7,5 GB di esperti sulla scheda
         self.assertEqual((clinico[2].get("esperti"), clinico[2]["variante"]), (None, "vulkan"))   # con Vulkan niente cache
         self.assertEqual(clinico[3]["cap"], 128)
@@ -168,7 +169,19 @@ class PianoSuPcDiversi(unittest.TestCase):
         self.assertEqual(ids(p, M26B), ["llama-cuda-cache", "llama-cuda", "llama-vulkan", "colibri-cpu"])
         cache, fissa = p["modelli"][M26B]["modi"][:2]
         self.assertEqual((cache["cache_mb"], cache["carica"], cache["vram_gb"]), (9318, "none", 12.8))
-        self.assertEqual(fissa["attesa"]["scrittura"], [34, 67])   # misurati lì 66 token/s
+        self.assertEqual(fissa["attesa"]["scrittura"], [34, 72])
+        self.assertEqual(cache["attesa"]["scrittura"], [39, 103])
+        # la seconda misura, con 14,8 GB liberi: il piano che il PC ha scritto, e ciò che ha misurato sta nelle stime
+        hw["schede"][0]["libera_gb"] = 14.8
+        cache, fissa = piano.piano(hw)["modelli"][M26B]["modi"][:2]
+        self.assertEqual((cache["cache_mb"], cache["carica"], cache["vram_gb"], fissa["ram_gb"]), (9830, "none", 13.3, 5.4))
+        self.assertTrue(cache["attesa"]["scrittura"][0] <= 105.7 <= cache["attesa"]["scrittura"][1], cache["attesa"])   # la cache: 105,7
+        self.assertTrue(fissa["attesa"]["scrittura"][0] <= 73.5 <= fissa["attesa"]["scrittura"][1], fissa["attesa"])    # fissa: 73,5
+        otto = piano.piano(hw, scheda_gb=8)
+        cache, fissa = otto["modelli"][M26B]["modi"][:2]
+        self.assertEqual((otto["scheda"]["margine_mb"], cache["cache_mb"], cache["attesa"]["scrittura"]), (7987, 2867, [26, 66]))
+        self.assertTrue(fissa["attesa"]["scrittura"][0] <= 28.4 <= fissa["attesa"]["scrittura"][1], fissa["attesa"])    # misurati 28,4
+        hw["schede"][0]["libera_gb"] = 14.3
         self.assertIn("reggono 3600 MHz ma lavorano a 2400", " ".join(p["note"]))
         # le stime dell'E4B contengono ciò che si è misurato lì: 127 token/s in scrittura, 6800 in lettura
         veloce = p["modelli"][E4B]["modi"][0]["attesa"]
