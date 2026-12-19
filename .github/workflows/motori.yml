@@ -68,6 +68,22 @@ jobs:
           $PY pacchetto/hardware.py --json
       - name: Il piano per questa macchina
         run: $PY pacchetto/piano.py
+      - name: Il passo dell'installatore su questa macchina (senza una scheda adatta non scarica e non misura)
+        run: $PY pacchetto/misura.py --casa "$RUNNER_TEMP/casa-di-prova" --prepara
+      - name: Gli script PowerShell si leggono senza errori (Windows PowerShell 5.1)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $errori = 0
+          Get-ChildItem pacchetto\windows\*.ps1 | ForEach-Object {
+            $segni = $null; $sbagli = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$segni, [ref]$sbagli)
+            if ($sbagli.Count) {
+              $errori += $sbagli.Count
+              $sbagli | ForEach-Object { Write-Host "$($_.Extent.File):$($_.Extent.StartLineNumber): $($_.Message)" }
+            } else { Write-Host "ok  $($_.Name)" }
+          }
+          if ($errori) { exit 1 }
       - name: Prove della scansione
         run: $PY pacchetto/prove/prova_hardware.py
       - name: Prove del piano e dell'installazione dei motori
