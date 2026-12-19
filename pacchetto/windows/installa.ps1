@@ -291,6 +291,18 @@ try {
     Write-Host "  non riesco a creare l'icona sul desktop: usa il comando medagent finestra" -ForegroundColor Yellow
 }
 
+# Com'è fatto questo PC e come ci possono girare i modelli. Se c'è una scheda video che vale la
+# prova, scarica llama.cpp, il motore che la sa usare, nei soli pacchetti che servono (fino a circa
+# 800 MB con una scheda NVIDIA), poi prova i modelli sul processore e sulla scheda e tiene per ognuno
+# il modo più veloce che risponde giusto (piano.json): qualche minuto, una volta sola finché il PC
+# resta com'è. Senza una scheda adatta non scarica e non misura niente. Con MEDAGENT_SCHEDA=no lo
+# salta. Un errore qui non conta: l'installazione è già riuscita, e i modelli girano sul processore.
+Passo 'Questo PC'
+$vecchia = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+& $Py -I (Join-Path $MedHome 'strumenti\misura.py') --casa $MedHome --porta $Porta --ctx $Ctx --prepara
+if ($LASTEXITCODE -ne 0) { Write-Host "  (la scheda video non è stata messa al lavoro: medagent hardware dice com'è fatto il PC)" }
+$ErrorActionPreference = $vecchia
+
 Passo 'Fatto'
 Write-Host @"
 
@@ -309,15 +321,3 @@ Dal terminale, aprendone uno NUOVO (PowerShell o Prompt dei comandi):
   medagent clinico               la chat con il modello clinico
   medagent ferma                 spegne i modelli e libera la RAM
 "@
-
-# Com'è fatto questo PC e come ci possono girare i modelli. Se c'è una scheda video che vale la
-# prova, scarica llama.cpp, il motore che la sa usare, nei soli pacchetti che servono (fino a circa
-# 800 MB con una scheda NVIDIA), poi prova i modelli sul processore e sulla scheda e tiene per ognuno
-# il modo più veloce che risponde giusto (piano.json): qualche minuto, una volta sola finché il PC
-# resta com'è. Senza una scheda adatta non scarica e non misura niente. Con MEDAGENT_SCHEDA=no lo
-# salta. Un errore qui non conta: l'installazione è già riuscita, e i modelli girano sul processore.
-Passo 'Questo PC'
-$vecchia = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-& $Py -I (Join-Path $MedHome 'strumenti\misura.py') --casa $MedHome --porta $Porta --ctx $Ctx --prepara
-if ($LASTEXITCODE -ne 0) { Write-Host "  (la scheda video non è stata messa al lavoro: medagent hardware dice com'è fatto il PC)" }
-$ErrorActionPreference = $vecchia
