@@ -192,6 +192,26 @@ class Accensione(ConCasa):
             server.shutdown()
             server.server_close()
 
+    def test_una_porta_che_non_si_puo_usare(self):
+        # La porta del motore è presa da un altro programma (o Windows la riserva): il motore va su un'altra
+        r = self.router()
+        veloce = r.trova("veloce")
+        import socket
+        occupata = socket.socket()
+        occupata.bind(("127.0.0.1", 0))
+        occupata.listen(1)
+        try:
+            veloce.porta = occupata.getsockname()[1]
+            self.assertTrue(r.prepara(veloce))
+            self.assertNotEqual(veloce.porta, occupata.getsockname()[1])
+            self.assertEqual(chiedi(veloce.porta, E4B)[0], 200)
+            self.assertIn("non si può usare, il motore va sulla", self.registro())
+            with open(os.path.join(self.casa, "log", f"motore-{E4B}.json")) as f:
+                self.assertEqual(json.load(f)["porta"], veloce.porta)
+        finally:
+            occupata.close()
+        self.assertEqual(router.porta_utilizzabile(70000) > 0, True)   # una porta impossibile: ne dà una vera
+
     def test_un_modo_che_non_parte(self):
         self.piano({E4B: [{"id": "llama-cuda", "motore": "llama", "device": "CUDA9", "ram_gb": 3.0, "vram_gb": 4.3},
                           {"id": "llama-senza", "motore": "llama", "manca": True, "ram_gb": 3.0, "vram_gb": 0.0},
@@ -310,16 +330,26 @@ class Orfani(ConCasa):
             for nome, pid, motore in (("a", orfano.pid, "llama"), ("b", altro.pid, "llama"), ("c", orfano.pid, "colibri")):
                 with open(os.path.join(self.casa, "log", f"motore-{nome}.json"), "w") as f:
                     json.dump({"pid": pid, "motore": motore}, f)
+            # un nostro motore rimasto acceso su una porta che non è la solita: si spegne con il suo comando
+            porta_nostro = porta_libera()
+            nostro = subprocess.Popen([sys.executable, FINTO, "serve", "--port", str(porta_nostro)])
+            for _ in range(50):
+                if router.risponde(porta_nostro):
+                    break
+                time.sleep(0.1)
+            with open(os.path.join(self.casa, "log", "motore-d.json"), "w") as f:
+                json.dump({"pid": nostro.pid, "motore": "colibri", "porta": porta_nostro}, f)
             with open(os.path.join(self.casa, "log", "motore-rotto.json"), "w") as f:
                 f.write("x")
             self.assertTrue(router._e_llama(orfano.pid))
             self.assertFalse(router._e_llama(altro.pid))
             router.ferma_orfani(self.casa)
             orfano.wait(timeout=10)                  # spento
+            nostro.wait(timeout=10)                  # spento anche lui, dal suo comando di arresto
             self.assertIsNone(altro.poll())          # un processo che non è llama-server non si tocca
             self.assertEqual([n for n in os.listdir(os.path.join(self.casa, "log")) if n.startswith("motore-")], [])
         finally:
-            for p in (orfano, altro):
+            for p in (orfano, altro) + ((nostro,) if "nostro" in locals() else ()):
                 if p.poll() is None:
                     p.kill()
                 p.wait()

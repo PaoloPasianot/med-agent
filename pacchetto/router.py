@@ -36,6 +36,7 @@ import importlib.util
 import json
 import os
 import signal
+import socket
 import socketserver
 import subprocess
 import sys
@@ -100,6 +101,22 @@ def modi_di(piano, voce, cap):
     return elenco
 
 
+def porta_utilizzabile(preferita):
+    """La porta preferita se si può aprire, altrimenti una libera data dal sistema. Windows riserva
+    interi intervalli di porte (con Hyper-V, WSL o Docker installati) e un altro programma può
+    aver preso la nostra: la porta di un motore la conosce solo il router, quindi può cambiare."""
+    for porta in (preferita, 0):
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                if os.name != "nt":   # come i server: una porta appena chiusa si può riaprire
+                    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                s.bind(("127.0.0.1", porta))
+                return s.getsockname()[1]
+        except (OSError, OverflowError):
+            continue
+    return preferita
+
+
 def _e_llama(pid):
     """Se il processo con questo numero è un llama-server (il numero può essere passato a un altro)."""
     try:
@@ -133,6 +150,11 @@ def ferma_orfani(casa, registra=None):
             pid = int(dati.get("pid") or 0)
         except (OSError, ValueError, TypeError):
             dati, pid = {}, 0
+        if dati.get("motore") == "colibri" and dati.get("porta") and risponde(int(dati["porta"])):
+            # un nostro motore rimasto acceso su una porta che non è la solita: lo spegne il suo comando
+            if registra:
+                registra(f"spengo un motore rimasto acceso sulla porta {dati['porta']}")
+            _coli_stop(casa, int(dati["porta"]))
         if pid and dati.get("motore") == "llama" and _e_llama(pid):
             if registra:
                 registra(f"spengo un llama-server rimasto acceso (processo {pid})")
@@ -258,6 +280,10 @@ class Motore:
     def _avvia_modo(self, modo, primo=True):
         llama = modo["motore"] == "llama"
         chiave = motori.nuova_chiave() if llama else ""
+        porta = porta_utilizzabile(self.porta)
+        if porta != self.porta:
+            self.registra(f"{self.id}: la porta {self.porta} non si può usare, il motore va sulla {porta}")
+            self.porta = porta
         try:
             comando, ambiente = motori.comando(self.casa, self.id, self.profilo, self.porta, self.ctx, modo, chiave)
         except motori.ErroreMotore as e:
@@ -284,7 +310,7 @@ class Motore:
         self.modo, self.chiave = modo, chiave
         try:
             with open(self._file_processo(), "w", encoding="utf-8") as f:
-                json.dump({"pid": self.proc.pid, "motore": modo["motore"], "modo": modo["id"]}, f)
+                json.dump({"pid": self.proc.pid, "motore": modo["motore"], "modo": modo["id"], "porta": self.porta}, f)
         except OSError:
             pass
         pronto = "/health" if llama else "/v1/models"   # llama-server risponde 200 solo a modello caricato

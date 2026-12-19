@@ -335,7 +335,7 @@ misura` su un PC diverso è un dato che oggi non abbiamo.
 
 | | Dove | Esito |
 |---|---|---|
-| Scansione, piano, installazione dei motori, router, misura: 82 prove | server di prova (Linux) e, a ogni modifica, GitHub Actions su Linux, Windows e macOS (`.github/workflows/motori.yml`) | passano su tutti e tre |
+| Scansione, piano, installazione dei motori, router, misura: 83 prove | server di prova (Linux) e, a ogni modifica, GitHub Actions su Linux, Windows e macOS (`.github/workflows/motori.yml`) | passano su tutti e tre |
 | La scansione vera della macchina, su Windows | GitHub Actions (Windows Server, AMD EPYC, nessuna scheda) | legge processore, RAM e moduli, disco, nessuna scheda (quella finta di Microsoft è scartata); ha scambiato "Microsoft Hyper-V Input" per una NPU: corretto |
 | La scansione vera della macchina, su macOS | GitHub Actions (Apple M1 virtuale, 7 GB) | legge processore, RAM, disco e la memoria unificata; llama.cpp ci vede la scheda come `MTL0` |
 | llama.cpp v1.2.0 scaricato, installato e acceso dal router con un modello da 1 MB: impronte, chiave (401 senza), pagina di chat spenta, salto di un modo che non parte, arresto, pulizia di un server rimasto acceso | server di prova; GitHub Actions su Linux, **Windows** (pacchetto Vulkan, acceso in 8,5 s) e **macOS** (pacchetto Metal, 1,2 s) | passa |
