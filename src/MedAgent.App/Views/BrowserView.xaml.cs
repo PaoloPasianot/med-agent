@@ -33,6 +33,17 @@ public sealed partial class BrowserView : UserControl
         IsHitTestVisible = visible;
         IsEnabled = visible;
         Toolbar.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        // Trasparente non basta per chi usa un lettore di schermo: la spiegazione si leggerebbe da ogni pagina.
+        StartPanel.Visibility = Toolbar.Visibility;
+        if (visible)
+        {
+            Host.RefreshSearchNote();
+            if (Host.HasNoPage)
+            {
+                // Dopo che la pagina si è disposta: una casella ancora nascosta non prende il cursore.
+                DispatcherQueue.TryEnqueue(() => SearchBox.Focus(FocusState.Programmatic));
+            }
+        }
     }
 
     private void OnAddressKeyDown(object sender, KeyRoutedEventArgs e)

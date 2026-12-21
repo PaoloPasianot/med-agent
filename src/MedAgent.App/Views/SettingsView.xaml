@@ -5,32 +5,85 @@
     xmlns:vm="using:MedAgent.Presentation.ViewModels">
 
     <ScrollViewer>
-        <StackPanel
-            MaxWidth="{StaticResource ContentMaxWidth}"
-            Padding="{StaticResource PagePadding}"
-            HorizontalAlignment="Left"
-            Spacing="12">
-            <TextBlock x:Uid="SettingsTitle" Style="{StaticResource TitleTextBlockStyle}" />
+        <StackPanel MaxWidth="944" Padding="{StaticResource PagePadding}" Spacing="8">
+            <TextBlock x:Uid="SettingsTitle" AutomationProperties.HeadingLevel="Level1" Style="{StaticResource TitleTextBlockStyle}" />
 
-            <!-- Permessi -->
-            <TextBlock x:Uid="PermissionsHeader" Margin="0,12,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <!-- Il modello: è la prima cosa che serve sapere, e quella che si tocca più spesso -->
+            <TextBlock
+                x:Uid="ModelHeader"
+                Margin="4,16,0,0"
+                AutomationProperties.HeadingLevel="Level2"
+                Style="{StaticResource BodyStrongTextBlockStyle}" />
             <Border Style="{StaticResource CardBorderStyle}">
-                <StackPanel Spacing="8">
-                    <ToggleSwitch x:Uid="AskAlwaysSwitch" IsOn="{x:Bind ViewModel.AskAlways, Mode=TwoWay}" />
-                    <TextBlock
-                        x:Uid="PermissionsNote"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        TextWrapping="Wrap" />
+                <StackPanel Spacing="12">
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Uid="ModelRunningText" Visibility="{x:Bind Main.IsModelReady, Mode=OneWay}" />
+                        <TextBlock x:Uid="ModelStoppedText" Visibility="{x:Bind Main.IsModelStopped, Mode=OneWay}" />
+                        <TextBlock IsTextSelectionEnabled="True" Style="{StaticResource SecondaryCaptionStyle}">
+                            <Run Text="{x:Bind ViewModel.ModelId, Mode=OneWay}" /><Run Text=" · " /><Run Text="{x:Bind ViewModel.ModelEndpoint}" />
+                        </TextBlock>
+                    </StackPanel>
+                    <Button
+                        x:Uid="StartModelSettingsButton"
+                        Grid.Column="1"
+                        Command="{x:Bind Main.StartModelCommand}"
+                        Visibility="{x:Bind Main.IsModelStopped, Mode=OneWay}" />
+                    <Button
+                        x:Uid="StopModelButton"
+                        Grid.Column="2"
+                        Command="{x:Bind Main.StopModelCommand}"
+                        Visibility="{x:Bind Main.IsModelReady, Mode=OneWay}" />
+                </Grid>
+                <!-- La scelta del modello (FR-212): compare solo se ce n'è più di uno installato -->
+                <StackPanel Spacing="8" Visibility="{x:Bind Main.HasModelChoice, Mode=OneWay}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <ComboBox
+                            x:Uid="ModelChoiceBox"
+                            MinWidth="280"
+                            ItemsSource="{x:Bind Main.Models}"
+                            SelectedItem="{x:Bind Main.SelectedModel, Mode=TwoWay}" />
+                        <Button x:Uid="SwitchModelButton" VerticalAlignment="Bottom" Command="{x:Bind Main.SwitchModelCommand}" />
+                    </StackPanel>
+                    <TextBlock x:Uid="ModelChoiceNote" Style="{StaticResource SecondaryCaptionStyle}" />
+                </StackPanel>
                 </StackPanel>
             </Border>
 
-            <!-- Regole salvate -->
-            <TextBlock x:Uid="RulesHeader" Margin="0,12,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <!-- Permessi e regole salvate -->
+            <TextBlock
+                x:Uid="PermissionsHeader"
+                Margin="4,16,0,0"
+                AutomationProperties.HeadingLevel="Level2"
+                Style="{StaticResource BodyStrongTextBlockStyle}" />
             <Border Style="{StaticResource CardBorderStyle}">
-                <StackPanel Spacing="8">
+                <StackPanel Spacing="12">
+                <Grid ColumnSpacing="24">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Uid="AskAlwaysText" TextWrapping="Wrap" />
+                        <TextBlock x:Uid="PermissionsNote" Style="{StaticResource SecondaryCaptionStyle}" />
+                    </StackPanel>
+                    <ToggleSwitch
+                        x:Uid="AskAlwaysSwitch"
+                        Grid.Column="1"
+                        MinWidth="0"
+                        IsOn="{x:Bind ViewModel.AskAlways, Mode=TwoWay}" />
+                </Grid>
+                <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                <StackPanel Spacing="4">
+                    <TextBlock x:Uid="RulesHeader" />
                     <TextBlock
                         x:Uid="RulesEmpty"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource SecondaryCaptionStyle}"
                         Visibility="{x:Bind ViewModel.HasNoRules, Mode=OneWay}" />
                     <ItemsControl ItemsSource="{x:Bind ViewModel.Rules}">
                         <ItemsControl.ItemTemplate>
@@ -46,77 +99,128 @@
                                         <TextBlock x:Uid="RuleAlways" Visibility="{x:Bind IsAlways}" />
                                         <TextBlock x:Uid="RuleNever" Visibility="{x:Bind IsNever}" />
                                     </StackPanel>
-                                    <Button x:Uid="ForgetButton" Grid.Column="2" Click="OnForgetClick" />
+                                    <Button
+                                        x:Uid="ForgetButton"
+                                        Grid.Column="2"
+                                        Click="OnForgetClick"
+                                        Style="{StaticResource QuietButtonStyle}" />
                                 </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </StackPanel>
-            </Border>
-
-            <!-- Strumenti -->
-            <TextBlock x:Uid="ToolsHeader" Margin="0,12,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
-            <Border Style="{StaticResource CardBorderStyle}">
-                <StackPanel Spacing="8">
-                    <ItemsControl ItemsSource="{x:Bind ViewModel.Tools}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:ToolToggleViewModel">
-                                <ToggleSwitch Header="{x:Bind DisplayName}" IsOn="{x:Bind IsEnabled, Mode=TwoWay}" />
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBlock
-                        x:Uid="ToolsNote"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
 
-            <!-- Controllo del desktop -->
-            <TextBlock x:Uid="DesktopHeader" Margin="0,12,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <!-- Che cosa può usare l'agente: una riga per cosa, la spiegazione sotto il nome -->
+            <TextBlock
+                x:Uid="ToolsHeader"
+                Margin="4,16,0,0"
+                AutomationProperties.HeadingLevel="Level2"
+                Style="{StaticResource BodyStrongTextBlockStyle}" />
             <Border Style="{StaticResource CardBorderStyle}">
-                <StackPanel Spacing="8">
-                    <ToggleSwitch x:Uid="DesktopControlSwitch" IsOn="{x:Bind ViewModel.DesktopControl, Mode=TwoWay}" />
-                    <TextBlock
-                        x:Uid="DesktopNote"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        TextWrapping="Wrap" />
-                </StackPanel>
-            </Border>
-
-            <!-- Browser -->
-            <TextBlock x:Uid="BrowserHeader" Margin="0,12,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
-            <Border Style="{StaticResource CardBorderStyle}">
-                <StackPanel Spacing="8">
-                    <ToggleSwitch x:Uid="BrowserSwitch" IsOn="{x:Bind ViewModel.Browser, Mode=TwoWay}" />
-                    <TextBlock
-                        x:Uid="BrowserNote"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        TextWrapping="Wrap" />
+                <StackPanel Spacing="12">
+                <Grid ColumnSpacing="24">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Uid="BrowserHeader" TextWrapping="Wrap" />
+                        <TextBlock x:Uid="BrowserNote" Style="{StaticResource SecondaryCaptionStyle}" />
+                    </StackPanel>
+                    <ToggleSwitch
+                        x:Uid="BrowserSwitch"
+                        Grid.Column="1"
+                        MinWidth="0"
+                        IsOn="{x:Bind ViewModel.Browser, Mode=TwoWay}" />
+                </Grid>
+                <Grid ColumnSpacing="24">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Uid="SearchEngineHeader" TextWrapping="Wrap" />
+                        <TextBlock x:Uid="SearchEngineNote" Style="{StaticResource SecondaryCaptionStyle}" />
+                    </StackPanel>
+                    <ComboBox
+                        x:Uid="SearchEngineBox"
+                        Grid.Column="1"
+                        MinWidth="160"
+                        VerticalAlignment="Center"
+                        ItemsSource="{x:Bind ViewModel.SearchEngines}"
+                        SelectedItem="{x:Bind ViewModel.SearchEngine, Mode=TwoWay}" />
+                </Grid>
+                <StackPanel Orientation="Horizontal" Spacing="12">
                     <Button x:Uid="ClearBrowserDataButton" Command="{x:Bind ViewModel.ClearBrowserDataCommand}" />
-                    <TextBlock Text="{x:Bind ViewModel.BrowserDataMessage, Mode=OneWay}" TextWrapping="Wrap" />
+                    <TextBlock VerticalAlignment="Center" Text="{x:Bind ViewModel.BrowserDataMessage, Mode=OneWay}" TextWrapping="Wrap" />
+                </StackPanel>
+                <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                <Grid ColumnSpacing="24">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Uid="DesktopHeader" TextWrapping="Wrap" />
+                        <TextBlock x:Uid="DesktopNote" Style="{StaticResource SecondaryCaptionStyle}" />
+                    </StackPanel>
+                    <ToggleSwitch
+                        x:Uid="DesktopControlSwitch"
+                        Grid.Column="1"
+                        MinWidth="0"
+                        IsOn="{x:Bind ViewModel.DesktopControl, Mode=TwoWay}" />
+                </Grid>
+                <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                <Grid ColumnSpacing="24">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Uid="TodoHeader" TextWrapping="Wrap" />
+                        <TextBlock x:Uid="TodoNote" Style="{StaticResource SecondaryCaptionStyle}" />
+                    </StackPanel>
+                    <ToggleSwitch
+                        x:Uid="TodoListSwitch"
+                        Grid.Column="1"
+                        MinWidth="0"
+                        IsOn="{x:Bind ViewModel.TodoList, Mode=TwoWay}" />
+                </Grid>
+                <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Tools}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ToolToggleViewModel">
+                            <Grid ColumnSpacing="24">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock VerticalAlignment="Center" Text="{x:Bind DisplayName}" TextWrapping="Wrap" />
+                                <ToggleSwitch
+                                    x:Uid="ToolSwitch"
+                                    Grid.Column="1"
+                                    MinWidth="0"
+                                    AutomationProperties.Name="{x:Bind DisplayName}"
+                                    IsOn="{x:Bind IsEnabled, Mode=TwoWay}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
                 </StackPanel>
             </Border>
+            <TextBlock x:Uid="ToolsNote" Margin="4,0,0,0" Style="{StaticResource SecondaryCaptionStyle}" />
 
-            <!-- Cose da fare e skill -->
-            <TextBlock x:Uid="TodoHeader" Margin="0,12,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
-            <Border Style="{StaticResource CardBorderStyle}">
+            <!-- Quello che tocca chi installa: chiuso -->
+            <TextBlock
+                x:Uid="AdvancedHeader"
+                Margin="4,16,0,0"
+                AutomationProperties.HeadingLevel="Level2"
+                Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <Expander x:Uid="SkillsExpander" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                 <StackPanel Spacing="8">
-                    <ToggleSwitch x:Uid="TodoListSwitch" IsOn="{x:Bind ViewModel.TodoList, Mode=TwoWay}" />
-                    <TextBlock
-                        x:Uid="TodoNote"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        TextWrapping="Wrap" />
-                </StackPanel>
-            </Border>
-
-            <TextBlock x:Uid="SkillsHeader" Margin="0,12,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
-            <Border Style="{StaticResource CardBorderStyle}">
-                <StackPanel Spacing="8">
-                    <TextBlock
-                        x:Uid="SkillsNote"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        TextWrapping="Wrap" />
+                    <TextBlock x:Uid="SkillsNote" Style="{StaticResource SecondaryTextStyle}" />
                     <TextBlock x:Uid="SkillsEmpty" Visibility="{x:Bind ViewModel.HasNoSkills, Mode=OneWay}" />
                     <ItemsControl ItemsSource="{x:Bind ViewModel.Skills}">
                         <ItemsControl.ItemTemplate>
@@ -132,16 +236,10 @@
                         TextWrapping="Wrap" />
                     <Button x:Uid="OpenSkillsFolderButton" Command="{x:Bind ViewModel.OpenSkillsFolderCommand}" />
                 </StackPanel>
-            </Border>
-
-            <!-- Estensioni -->
-            <TextBlock x:Uid="ExtensionsHeader" Margin="0,12,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
-            <Border Style="{StaticResource CardBorderStyle}">
+            </Expander>
+            <Expander x:Uid="ExtensionsExpander" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                 <StackPanel Spacing="8">
-                    <TextBlock
-                        x:Uid="ExtensionsNote"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        TextWrapping="Wrap" />
+                    <TextBlock x:Uid="ExtensionsNote" Style="{StaticResource SecondaryTextStyle}" />
                     <ItemsControl ItemsSource="{x:Bind ViewModel.Extensions}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:ExtensionItemViewModel">
@@ -179,51 +277,22 @@
                         IsClosable="False"
                         IsOpen="{x:Bind ViewModel.HasExtensionsMessage, Mode=OneWay}"
                         Message="{x:Bind ViewModel.ExtensionsMessage, Mode=OneWay}"
-                        Severity="Informational" />
+                        Severity="Informational"
+                        Visibility="{x:Bind ViewModel.HasExtensionsMessage, Mode=OneWay}" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button x:Uid="AddExtensionButton" Command="{x:Bind ViewModel.AddExtensionCommand}" />
                         <Button x:Uid="SaveExtensionsButton" Command="{x:Bind ViewModel.SaveExtensionsCommand}" Style="{StaticResource AccentButtonStyle}" />
                     </StackPanel>
                 </StackPanel>
-            </Border>
+            </Expander>
 
-            <!-- Modello -->
-            <TextBlock x:Uid="ModelHeader" Margin="0,12,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
-            <Border Style="{StaticResource CardBorderStyle}">
-                <StackPanel Spacing="4">
-                    <TextBlock IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.ModelId, Mode=OneWay}" />
-                    <TextBlock
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        IsTextSelectionEnabled="True"
-                        Text="{x:Bind ViewModel.ModelEndpoint}" />
-                    <StackPanel Margin="0,8,0,0" Orientation="Horizontal" Spacing="8">
-                        <TextBlock x:Uid="ModelRunningText" VerticalAlignment="Center" Visibility="{x:Bind Main.IsModelReady, Mode=OneWay}" />
-                        <TextBlock x:Uid="ModelStoppedText" VerticalAlignment="Center" Visibility="{x:Bind Main.IsModelStopped, Mode=OneWay}" />
-                        <Button x:Uid="StartModelSettingsButton" Command="{x:Bind Main.StartModelCommand}" />
-                        <Button x:Uid="StopModelButton" Command="{x:Bind Main.StopModelCommand}" />
-                    </StackPanel>
-                    <!-- La scelta del modello (FR-212): compare solo se ce n'è più di uno installato -->
-                    <StackPanel Margin="0,12,0,0" Spacing="8" Visibility="{x:Bind Main.HasModelChoice, Mode=OneWay}">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <ComboBox
-                                x:Uid="ModelChoiceBox"
-                                MinWidth="280"
-                                ItemsSource="{x:Bind Main.Models}"
-                                SelectedItem="{x:Bind Main.SelectedModel, Mode=TwoWay}" />
-                            <Button x:Uid="SwitchModelButton" VerticalAlignment="Bottom" Command="{x:Bind Main.SwitchModelCommand}" />
-                        </StackPanel>
-                        <TextBlock
-                            x:Uid="ModelChoiceNote"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            TextWrapping="Wrap" />
-                    </StackPanel>
-                    <TextBlock x:Uid="PrivacyNote" Margin="0,8,0,0" TextWrapping="Wrap" />
-                    <TextBlock
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        IsTextSelectionEnabled="True"
-                        Text="{x:Bind ViewModel.HomeFolder}" />
-                </StackPanel>
-            </Border>
+            <!-- Dove sta tutto -->
+            <TextBlock x:Uid="PrivacyNote" Margin="4,16,0,0" Style="{StaticResource SecondaryCaptionStyle}" />
+            <TextBlock
+                Margin="4,0,0,16"
+                IsTextSelectionEnabled="True"
+                Style="{StaticResource SecondaryCaptionStyle}"
+                Text="{x:Bind ViewModel.HomeFolder}" />
         </StackPanel>
     </ScrollViewer>
 </UserControl>

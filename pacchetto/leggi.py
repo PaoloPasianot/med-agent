@@ -144,7 +144,9 @@ def _pagine_pdf(dati):
             pagine = r.stdout.decode("utf-8", "replace").split("\f")
             return pagine[:-1] if len(pagine) > 1 and not pagine[-1].strip() else pagine
         errore = r.stderr.decode("utf-8", "replace")
-        if "password" in errore.lower():
+        # Non basta "password": il pdftotext di Xpdf (quello di Git per Windows) non legge dall'ingresso, risponde
+        # con le istruzioni, e fra le sue opzioni c'è la password. In quel caso si passa a pypdf.
+        if "incorrect password" in errore.lower():
             raise RuntimeError("il PDF è protetto da password")
     try:
         from pypdf import PdfReader

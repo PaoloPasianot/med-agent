@@ -34,8 +34,8 @@ sono la strada per pilotare il desktop; E per ultimo perché è il più grande: 
   linea, blocchi di codice, elenchi puntati e numerati (anche annidati), citazioni, tabelle. La
   formattazione segue il testo mentre arriva. Un collegamento è mostrato come testo: non si apre
   (principio I). Il testo resta selezionabile.
-- **FR-202** Un pulsante *Allega* fa scegliere uno o più file; i loro percorsi entrano nel messaggio,
-  come con il trascinamento (FR-108).
+- **FR-202** Un pulsante *Allega* fa scegliere uno o più file, che si aggiungono al messaggio come con il
+  trascinamento (FR-108, FR-253).
 - **FR-203** Ogni risposta ha *Copia*, che mette negli appunti il testo com'è stato scritto dal modello.
 - **FR-204** *Rifai* toglie l'ultima risposta (con gli strumenti usati per darla) e richiama il
   modello sulla stessa domanda. Non è disponibile mentre l'agente lavora o aspetta una conferma.
@@ -49,7 +49,8 @@ sono la strada per pilotare il desktop; E per ultimo perché è il più grande: 
 ## 3. Blocco B: il modello
 
 - **FR-210** Dalle impostazioni si avvia e si ferma il modello, e si vede se è acceso.
-- **FR-211** Dopo ogni risposta la chat mostra token scritti e token al secondo.
+- **FR-211** Token scritti e token al secondo dell'ultima risposta si leggono aprendo l'indicatore della
+  memoria, nella casella del messaggio.
 - **FR-212** Se è installato più di un modello, il medico sceglie quale usa la chat.
   - I modelli passano dal router del pacchetto (`strumenti/router.py`), che li tiene dietro un
     indirizzo solo: «veloce» (MedGemma 2 E4B) e, se è installato, «clinico» (MedGemma 2 26B-A4B).
@@ -162,13 +163,47 @@ stesso documento.
 ## 6b. Blocco F: la guida e i nomi
 
 - **FR-250** La pagina *Guida* spiega in otto passi che cosa fa MedAgent e dove: chat, schede, lavori,
-  permessi, browser, richieste pronte, cronologia, che cosa resta sul PC. Ogni passo che ha una
+  permessi, browser, richieste pronte, conversazioni, che cosa resta sul PC. Ogni passo che ha una
   pagina ha il pulsante per aprirla. Al primo avvio la finestra si apre sulla guida; da allora sulla
-  chat, e la guida resta in fondo al menu. Che sia stata vista è scritto in `impostazioni.json`, alla
+  chat, e la guida resta in fondo alla barra laterale. Che sia stata vista è scritto in `impostazioni.json`, alla
   voce `Guide`.
 - **FR-251** Nella finestra le ricette si chiamano *richieste pronte*: in un programma per medici
   «ricetta» vuol dire prescrizione. Restano come sono il formato dei file, la cartella `ricette` e il
   comando `medagent-agente ricetta`, perché ci sono già installazioni che li usano.
+
+## 6c. Blocco G: una finestra più semplice
+
+Chiesto dal medico il 21 dicembre 2026: schermate più pulite, pulsanti e informazioni messi dove
+servono, guardando come fanno Claude e ChatGPT. Da lì vengono quattro idee: si comincia da *Nuova chat* e
+le ultime conversazioni stanno nella barra laterale; tutto quello che riguarda il messaggio sta in una
+casella sola; le azioni su un messaggio stanno sotto quel messaggio; quelle rare o che cancellano stanno
+in un menu «…». Fonti: le guide di Claude e di ChatGPT, e quella di Microsoft per la barra laterale.
+
+- **FR-252** Barra laterale: *Nuova chat* (anche Ctrl+N), *Lavori*, *Schede*, *Richieste pronte*,
+  *Browser*; poi le ultime otto conversazioni e *Tutte le conversazioni*; in fondo *Guida* e
+  *Impostazioni*.
+  - Una conversazione compare appena si manda il primo messaggio, con il suo titolo. Le esecuzioni dei
+    lavori non compaiono tra le ultime: si aprono dalla pagina *Lavori*.
+  - Ogni conversazione ha il menu «…», aperto anche con il tasto destro: *Rinomina*, *Esporta*,
+    *Cancella*. Cancellare quella che sta rispondendo prima la ferma.
+  - Mentre l'agente risponde si può guardare ogni pagina, ma non cambiare conversazione.
+  - A barra chiusa restano le icone delle pagine. Sotto una certa larghezza si chiude da sola.
+  - *Tutte le conversazioni* le divide per periodo (oggi, ieri, ultimi 7 e 30 giorni, prima).
+- **FR-253** Un documento allegato si vede con il suo nome sopra il testo e si può togliere. Al modello
+  arriva il percorso, in coda al messaggio; la chat mostra il nome, anche riaprendo la conversazione. Con
+  il solo documento, la richiesta è di leggerlo.
+- **FR-254** Le azioni stanno dove servono: *Copia* sotto ogni risposta finita, *Rifai* sotto l'ultima,
+  *Modifica* sotto l'ultimo messaggio. Quanto della memoria del modello è occupato lo dice un anello nella
+  casella; oltre il 75% una riga propone *Riassumi*. Ragionamento e strumenti sono righe che si aprono: di
+  uno strumento si legge il nome del file o l'inizio del comando, il resto è nel dettaglio.
+- **FR-255** Gli avvisi stanno dentro la pagina, e solo dove servono. Il modello spento lo dice la casella
+  della chat e, in *Lavori*, *Schede* e *Richieste pronte*, una riga in cima. Una richiesta di permesso ha
+  lo stesso aspetto ovunque: sopra la casella nella chat, in cima alla pagina altrove (funzione 003,
+  FR-318). Lasciata per aprire un'altra conversazione, si ritrova tornando indietro.
+- **FR-256** Ogni pagina ha il titolo a sinistra e le sue azioni a destra, con al massimo un pulsante in
+  evidenza per zona. Nella scheda voci da controllare e avvisi stanno in un riquadro solo. Nei moduli
+  *Salva* e *Annulla* restano sempre in vista. Nelle impostazioni si parte dal modello; skill ed
+  estensioni stanno chiuse sotto *Avanzate*.
 
 ## 7. Fuori anche da questa funzione
 

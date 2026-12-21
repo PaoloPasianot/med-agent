@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using MedAgent.Core.Browser;
 using MedAgent.Core.Permissions;
 
 namespace MedAgent.Core.Configuration;
@@ -74,6 +75,13 @@ public sealed class SettingsWriter
     {
         _options.Tools.Browser = enabled;
         Update(root => Section(root, "Tools")["Browser"] = enabled);
+    }
+
+    /// <summary>Sceglie dove cerca la casella del browser (FR-326).</summary>
+    public void SetSearchEngine(string engine)
+    {
+        _options.Tools.SearchEngine = WebSearch.EngineOrDefault(engine);
+        Update(root => Section(root, "Tools")["SearchEngine"] = _options.Tools.SearchEngine);
     }
 
     /// <summary>Accende o spegne l'elenco delle cose da fare (FR-223); vale dalla prossima conversazione.</summary>

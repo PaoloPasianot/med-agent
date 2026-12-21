@@ -28,6 +28,11 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
     private readonly string _workingDirectory;
     private readonly IDialogService? _dialogs;
     private readonly IClipboardService? _clipboard;
+
+    // Le conversazioni lasciate con una richiesta di permesso aperta: la richiesta vive solo in memoria, e
+    // chi passa a un'altra conversazione deve ritrovarla quando torna.
+    private readonly Dictionary<string, IConversation> _waitingForDoctor = new(StringComparer.Ordinal);
+    private Task _running = Task.CompletedTask;
     private IConversation? _conversation;
     private CancellationTokenSource? _turn;
     private ChatItemViewModel? _answer;
@@ -43,6 +48,17 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
     }
 
     public ObservableCollection<ChatItemViewModel> Items { get; } = [];
+
+    /// <summary>I documenti allegati al messaggio che si sta scrivendo (FR-253).</summary>
+    public ObservableCollection<AttachmentViewModel> Attachments { get; } = [];
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SendCommand))]
+    public partial bool HasAttachments { get; set; }
+
+    /// <summary>La conversazione aperta; vuoto in una chat nuova. Serve alla barra laterale per segnarla (FR-252).</summary>
+    [ObservableProperty]
+    public partial string SessionId { get; set; } = "";
 
     /// <summary>Le cose da fare che l'agente si è scritto per questa conversazione (FR-223).</summary>
     public ObservableCollection<TodoItemViewModel> Todos { get; } = [];
@@ -62,7 +78,15 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(SendCommand), nameof(StopCommand), nameof(NewConversationCommand), nameof(RetryCommand), nameof(SummarizeCommand))]
     [NotifyCanExecuteChangedFor(nameof(RegenerateCommand), nameof(EditLastCommand), nameof(AttachCommand))]
     [NotifyCanExecuteChangedFor(nameof(AllowOnceCommand), nameof(AlwaysAllowCommand), nameof(DenyCommand))]
+    [NotifyPropertyChangedFor(nameof(IsIdle))]
     public partial bool IsBusy { get; set; }
+
+    /// <summary>Nella casella c'è <i>Invia</i>; mentre l'agente lavora al suo posto c'è <i>Stop</i>.</summary>
+    public bool IsIdle => !IsBusy;
+
+    /// <summary>L'agente lavora e per ora non c'è niente che si muove: la chat lo dice (FR-101).</summary>
+    [ObservableProperty]
+    public partial bool IsWaiting { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPendingApproval))]
@@ -84,13 +108,22 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
 
     /// <summary>Token scritti e velocità dell'ultima risposta (FR-211); vuoto finché non ce n'è una.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LastTurnText))]
     public partial string LastTurnInfo { get; set; } = "";
 
-    [ObservableProperty]
-    public partial int UsagePercent { get; set; }
+    public string LastTurnText => LastTurnInfo.Length == 0 ? "" : $"Ultima risposta: {LastTurnInfo}.";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsUsageWarning), nameof(IsUsageCritical))]
+    [NotifyPropertyChangedFor(nameof(UsageText), nameof(HasUsage))]
+    public partial int UsagePercent { get; set; }
+
+    public bool HasUsage => UsagePercent > 0;
+
+    /// <summary>"Memoria della conversazione: 42%".</summary>
+    public string UsageText => $"Memoria della conversazione: {UsagePercent}%";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsUsageWarning), nameof(IsUsageCritical), nameof(IsUsageHigh))]
     public partial UsageLevel UsageLevel { get; set; }
 
     public bool HasPendingApproval => PendingApproval is not null;
@@ -99,7 +132,12 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
 
     public bool IsUsageCritical => UsageLevel == UsageLevel.Critical;
 
+    /// <summary>Oltre il 75% la chat propone di riassumere (FR-254).</summary>
+    public bool IsUsageHigh => UsageLevel != UsageLevel.Normal;
+
     public bool IsEmpty => Items.Count == 0;
+
+    public bool HasConversation => !IsEmpty;
 
     /// <summary>Scatta quando una conversazione è stata salvata: la cronologia si aggiorna.</summary>
     public event EventHandler? ConversationSaved;
@@ -114,7 +152,8 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var conversation = await Task.Run(() => _factory.ResumeAsync(sessionId));
+        KeepIfWaiting();
+        var conversation = _waitingForDoctor.Remove(sessionId, out var waiting) ? waiting : await Task.Run(() => _factory.ResumeAsync(sessionId));
         if (conversation is null)
         {
             AddNotice(NoticeKind.Warning, "Questa conversazione non esiste più.");
@@ -122,6 +161,43 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         }
 
         Show(conversation);
+    }
+
+    /// <summary>
+    /// Chiude la conversazione aperta, fermando la risposta se sta arrivando. Serve prima di cancellarla: un
+    /// turno in corso, finendo, la salverebbe di nuovo.
+    /// </summary>
+    public async Task CloseAsync()
+    {
+        if (IsBusy)
+        {
+            _turn?.Cancel();
+            await _running;
+        }
+
+        PendingApproval = null;
+        NewConversation();
+    }
+
+    /// <summary>Una conversazione cancellata non aspetta più nessuno; <c>null</c> per tutte.</summary>
+    public void Forget(string? sessionId)
+    {
+        if (sessionId is null)
+        {
+            _waitingForDoctor.Clear();
+        }
+        else
+        {
+            _waitingForDoctor.Remove(sessionId);
+        }
+    }
+
+    private void KeepIfWaiting()
+    {
+        if (PendingApproval is not null && _conversation is { } conversation)
+        {
+            _waitingForDoctor[conversation.SessionId] = conversation;
+        }
     }
 
     /// <summary>Avvia una ricetta in una conversazione nuova (FR-103).</summary>
@@ -133,6 +209,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
             return;
         }
 
+        KeepIfWaiting();
         var recipe = rendered.Recipe;
         var conversation = await Task.Run(() => _factory.CreateAsync(new ConversationRequest(
             _workingDirectory, rendered.Instructions, recipe.UseTools, recipe.Temperature, Persist: true, Title: recipe.Title)));
@@ -140,25 +217,55 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         if (rendered.Prompt is { Length: > 0 } prompt)
         {
             Items.Add(new ChatItemViewModel(ChatItemKind.User, prompt.Trim()));
-            OnPropertyChanged(nameof(IsEmpty));
+            NotifyItems();
             await RunAsync(token => conversation.SendAsync(prompt, token));
         }
     }
 
-    /// <summary>Il percorso di un file trascinato sulla chat entra nel messaggio (FR-108).</summary>
+    /// <summary>Un file trascinato sulla chat, o scelto con Allega, si aggiunge al messaggio (FR-108, FR-202).</summary>
     public void AddFilePath(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        var quoted = path.Contains(' ', StringComparison.Ordinal) ? $"\"{path}\"" : path;
-        InputText = InputText.Length == 0 || InputText.EndsWith(' ') ? InputText + quoted : InputText + " " + quoted;
+        if (!Attachments.Any(a => string.Equals(a.Path, path, StringComparison.OrdinalIgnoreCase)))
+        {
+            Attachments.Add(new AttachmentViewModel(path, RemoveAttachment));
+            HasAttachments = true;
+        }
+    }
+
+    private void RemoveAttachment(AttachmentViewModel attachment)
+    {
+        Attachments.Remove(attachment);
+        HasAttachments = Attachments.Count > 0;
+    }
+
+    private void ClearDraft()
+    {
+        InputText = "";
+        Attachments.Clear();
+        HasAttachments = false;
+    }
+
+    /// <summary>La conversazione aperta ha cambiato titolo nella barra laterale o nella cronologia.</summary>
+    public void Rename(string title)
+    {
+        _conversation?.Rename(title);
+        Title = title;
     }
 
     [RelayCommand(CanExecute = nameof(CanSend))]
     private async Task SendAsync()
     {
-        var text = InputText.Trim();
-        InputText = "";
+        var text = UserMessage.Compose(InputText, [.. Attachments.Select(a => a.Path)]);
+        ClearDraft();
         var conversation = _conversation ??= await Task.Run(() => _factory.CreateAsync(new ConversationRequest(_workingDirectory)));
+        SessionId = conversation.SessionId;
+        if (Title.Length == 0)
+        {
+            // La risposta può farsi aspettare: la conversazione ha un nome da subito.
+            Title = ConversationService.MakeTitle(text);
+        }
+
         var replacing = IsEditingLast;
         IsEditingLast = false;
         if (replacing)
@@ -167,7 +274,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         }
 
         Items.Add(new ChatItemViewModel(ChatItemKind.User, text));
-        OnPropertyChanged(nameof(IsEmpty));
+        NotifyItems();
         await RunAsync(replacing ? token => conversation.EditLastAsync(text, token) : token => conversation.SendAsync(text, token));
     }
 
@@ -212,7 +319,13 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
     {
         if (Items.LastOrDefault(i => i.Kind == ChatItemKind.User) is { } last)
         {
+            ClearDraft();
             InputText = last.Text;
+            foreach (var document in last.Documents)
+            {
+                AddFilePath(document.Path);
+            }
+
             IsEditingLast = true;
         }
     }
@@ -221,8 +334,15 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
     private void CancelEdit()
     {
         IsEditingLast = false;
-        InputText = "";
+        ClearDraft();
     }
+
+    /// <summary>
+    /// Rifà l'ultima risposta; se il modello non aveva risposto, lo richiama sullo stesso messaggio. È il
+    /// pulsante sotto l'ultima risposta, o nell'avviso che ne ha preso il posto (FR-254).
+    /// </summary>
+    [RelayCommand]
+    private Task RedoAsync() => CanRetryNow() ? RetryAsync() : CanRework() ? RegenerateAsync() : Task.CompletedTask;
 
     private bool CanRework() => !IsBusy && PendingApproval is null && _conversation is not null && Items.Any(i => i.Kind == ChatItemKind.User);
 
@@ -245,7 +365,43 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         }
     }
 
-    private bool CanSend() => !IsBusy && PendingApproval is null && !string.IsNullOrWhiteSpace(InputText);
+    /// <summary>Correggi e Rifai stanno sotto il messaggio a cui si riferiscono, e solo sull'ultimo (FR-254).</summary>
+    private void MarkLastItems()
+    {
+        var rework = CanRework();
+        var question = rework ? Items.LastOrDefault(i => i.Kind == ChatItemKind.User) : null;
+        var after = question is null ? [] : Items.Skip(Items.IndexOf(question) + 1).ToList();
+        var answer = after.LastOrDefault(i => i is { Kind: ChatItemKind.Assistant } or { Kind: ChatItemKind.Notice, Severity: not NoticeKind.Information })
+            ?? after.LastOrDefault(i => i.Kind == ChatItemKind.Notice);
+        // Copia sta sotto la risposta finita, non sotto ogni frase detta tra uno strumento e l'altro.
+        var last = !IsBusy;
+        foreach (var item in Items.Reverse())
+        {
+            item.CanEdit = ReferenceEquals(item, question);
+            item.CanRedo = ReferenceEquals(item, answer);
+            item.IsFinalAnswer = item.Kind == ChatItemKind.Assistant && last;
+            last = item.Kind switch { ChatItemKind.User => true, ChatItemKind.Assistant => false, _ => last };
+        }
+    }
+
+    private void NotifyItems()
+    {
+        OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(HasConversation));
+        MarkLastItems();
+    }
+
+    partial void OnIsBusyChanged(bool value)
+    {
+        MarkLastItems();
+        ShowWaiting();
+    }
+
+    private void ShowWaiting() => IsWaiting = IsBusy && _answer is null && Items.LastOrDefault() is not { IsRunning: true };
+
+    partial void OnPendingApprovalChanged(ApprovalViewModel? value) => MarkLastItems();
+
+    private bool CanSend() => !IsBusy && PendingApproval is null && (HasAttachments || !string.IsNullOrWhiteSpace(InputText));
 
     [RelayCommand(CanExecute = nameof(IsBusy))]
     private void Stop() => _turn?.Cancel();
@@ -253,7 +409,14 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(IsIdle))]
     private void NewConversation()
     {
+        KeepIfWaiting();
         _conversation = null;
+        SessionId = "";
+        if (IsEditingLast)
+        {
+            ClearDraft();
+        }
+
         Items.Clear();
         ShowTodos([]);
         PendingApproval = null;
@@ -263,10 +426,8 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         Title = "";
         UsagePercent = 0;
         UsageLevel = UsageLevel.Normal;
-        OnPropertyChanged(nameof(IsEmpty));
+        NotifyItems();
     }
-
-    private bool IsIdle() => !IsBusy;
 
     [RelayCommand(CanExecute = nameof(CanRetryNow))]
     private Task RetryAsync() => _conversation is { } conversation ? RunAsync(conversation.RetryAsync) : Task.CompletedTask;
@@ -299,6 +460,13 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
     private void Show(IConversation conversation)
     {
         _conversation = conversation;
+        SessionId = conversation.SessionId;
+        if (IsEditingLast)
+        {
+            IsEditingLast = false;
+            ClearDraft();
+        }
+
         Items.Clear();
         foreach (var item in conversation.GetTranscript())
         {
@@ -306,19 +474,22 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         }
 
         Title = conversation.Title;
-        PendingApproval = null;
+        PendingApproval = conversation.PendingApproval is { } request ? new ApprovalViewModel(request) : null;
         CanRetry = false;
+        LastTurnInfo = "";
         ShowUsage(conversation.Usage);
         ShowTodos(conversation.GetTodos());
-        OnPropertyChanged(nameof(IsEmpty));
+        NotifyItems();
     }
 
-    private async Task RunAsync(Func<CancellationToken, IAsyncEnumerable<AgentEvent>> start, bool reload = false)
+    private Task RunAsync(Func<CancellationToken, IAsyncEnumerable<AgentEvent>> start, bool reload = false) => _running = RunTurnAsync(start, reload);
+
+    private async Task RunTurnAsync(Func<CancellationToken, IAsyncEnumerable<AgentEvent>> start, bool reload)
     {
-        IsBusy = true;
-        CanRetry = false;
         _answer = null;
         _reasoning = null;
+        IsBusy = true;
+        CanRetry = false;
         using var turn = _turn = new CancellationTokenSource();
         try
         {
@@ -347,6 +518,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
 
         RegenerateCommand.NotifyCanExecuteChanged();
         EditLastCommand.NotifyCanExecuteChanged();
+        MarkLastItems();
         ConversationSaved?.Invoke(this, EventArgs.Empty);
     }
 
@@ -355,7 +527,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         switch (item)
         {
             case TextDelta text:
-                _reasoning = null;
+                EndReasoning();
                 if (_answer is null)
                 {
                     Items.Add(_answer = new ChatItemViewModel(ChatItemKind.Assistant));
@@ -367,14 +539,14 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
                 _answer = null;
                 if (_reasoning is null)
                 {
-                    Items.Add(_reasoning = new ChatItemViewModel(ChatItemKind.Reasoning));
+                    Items.Add(_reasoning = new ChatItemViewModel(ChatItemKind.Reasoning) { IsRunning = true });
                 }
 
                 _reasoning.Text += reasoning.Text;
                 break;
             case ToolStarted tool:
                 _answer = null;
-                _reasoning = null;
+                EndReasoning();
                 Items.Add(new ChatItemViewModel(ChatItemKind.Tool, tool.Arguments, tool.DisplayName, tool.CallId) { IsRunning = true });
                 break;
             case ToolCompleted tool:
@@ -414,14 +586,25 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
 
                 break;
         }
+
+        ShowWaiting();
+    }
+
+    private void EndReasoning()
+    {
+        if (_reasoning is { } reasoning)
+        {
+            reasoning.IsRunning = false;
+            _reasoning = null;
+        }
     }
 
     private void AddNotice(NoticeKind kind, string message)
     {
         _answer = null;
-        _reasoning = null;
+        EndReasoning();
         Items.Add(new ChatItemViewModel(ChatItemKind.Notice, message) { Severity = kind });
-        OnPropertyChanged(nameof(IsEmpty));
+        NotifyItems();
     }
 
     private void ShowTodos(IReadOnlyList<MedAgent.Core.Tools.TodoItem> items)

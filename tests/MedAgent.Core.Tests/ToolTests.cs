@@ -1,3 +1,4 @@
+using System.Text.Json;
 using MedAgent.Core.Configuration;
 using MedAgent.Core.Diagnostics;
 using MedAgent.Core.Permissions;
@@ -141,6 +142,39 @@ public sealed class ToolTests
         StringAssert.StartsWith(result, "Nota del lettore: testo ottenuto con l'OCR");
         StringAssert.Contains(result, "Glicemia 92");
         Assert.IsFalse(result.Contains("libreria", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    [Description("Il lettore usa il Python scritto dall'installazione: chi apre MedAgent.exe non ha MEDAGENT_PY, e senza questo nessun PDF si leggeva.")]
+    public async Task Legge_con_il_python_dell_installazione()
+    {
+        var root = Directory.CreateTempSubdirectory("medagent-lettore-").FullName;
+        var paths = new AppPaths(Path.Combine(root, "casa"));
+        Directory.CreateDirectory(paths.ToolsDirectory);
+        var script = Path.Combine(paths.ToolsDirectory, "leggi.py");
+        File.WriteAllText(script, "# finto");
+        var python = Path.Combine(root, OperatingSystem.IsWindows() ? "python.cmd" : "python");
+        File.WriteAllText(python, OperatingSystem.IsWindows()
+            ? "@echo off\r\nchcp 65001 >nul\r\necho %~1 %~2 %~3\r\necho %~4\r\necho %~5\r\n"
+            : "#!/bin/sh\necho \"$1 $2 $3\"\necho \"$4\"\necho \"$5\"\n");
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(python, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        File.WriteAllText(paths.EngineConfigJson, JsonSerializer.Serialize(new { py = python }));
+        var options = MedAgentConfiguration.Load(paths).Tools;
+        Assert.AreEqual(python, options.Python);
+        var document = Path.Combine(root, "referto di prova (2).pdf");
+        File.WriteAllText(document, "x");
+
+        var read = await new ProcessDocumentReader(options, paths).ReadDocumentAsync(document);
+        CollectionAssert.AreEqual((string[])["-X utf8 -I", script, document], read.Text.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
+
+        // Il Python di un'installazione spostata: si torna allo script accanto, che qui non c'è, e lo si dice.
+        options.Python = Path.Combine(root, "non-c-e");
+        var error = await Assert.ThrowsExactlyAsync<DocumentReadException>(() => new ProcessDocumentReader(options, paths).ReadDocumentAsync(document));
+        StringAssert.Contains(error.Message, "non è installato");
     }
 
     [TestMethod]

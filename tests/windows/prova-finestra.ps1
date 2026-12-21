@@ -6,14 +6,16 @@
 #     powershell -File tests\windows\prova-finestra.ps1 -Exe <MedAgent.exe> -OutDir <cartella>
 #
 # Su un PC dove MedAgent è già installato si aggiunge -Port <porta libera>: usa una cartella di prova dentro
-# OutDir invece di quella vera, e non tocca il motore acceso.
+# OutDir invece di quella vera, e non tocca il motore acceso. Se al PC sta lavorando qualcuno si aggiunge
+# -SenzaMouse: salta il pezzo che muove davvero il mouse e batte i tasti (la scrittura nel gestionale di prova).
 #
 # Va lanciato con Windows PowerShell 5.1 (powershell.exe), che ha le librerie di UI Automation.
 param(
     [Parameter(Mandatory = $true)][string]$Exe,
     [string]$OutDir = (Join-Path $env:TEMP 'medagent-finestra'),
     [string]$Python = 'python',
-    [int]$Port = 0
+    [int]$Port = 0,
+    [switch]$SenzaMouse
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'comune.ps1')
@@ -36,7 +38,7 @@ try {
     # Al primo avvio la guida (FR-250): otto passi, e i pulsanti portano alle pagine.
     if ($guideSeen) { Open-Page { $_.Name -eq 'Guida' } 'Guida' }
     foreach ($name in 'Guida', '1. Fai una domanda', '8. Resta tutto su questo PC', 'Apri la chat', 'Apri le schede', 'Apri i lavori',
-        'Apri il browser', 'Apri le richieste pronte', 'Apri la cronologia', 'Apri le impostazioni') {
+        'Apri il browser', 'Apri le richieste pronte', 'Apri le conversazioni', 'Apri le impostazioni') {
         Wait-Name $name | Out-Null
     }
     Assert-Named 'la guida'
@@ -46,7 +48,8 @@ try {
     if (Get-Tree | Where-Object { $_.Name -eq '1. Fai una domanda' }) { throw 'Dopo «Apri la chat» la guida è ancora aperta' }
     if (-not (Get-Content -Raw $settingsFile).Contains('"Guide"')) { throw 'La guida vista non è stata salvata' }
 
-    foreach ($name in 'Chat', 'Lavori', 'Schede', 'Browser', 'Cronologia', 'Richieste pronte', 'Guida', 'Impostazioni', 'Nuova chat', 'Riassumi', 'Rifai', 'Modifica', 'Allega', 'Invia', 'Come posso aiutarti?', 'Il modello è spento') {
+    foreach ($name in 'Nuova chat', 'Lavori', 'Schede', 'Richieste pronte', 'Browser', 'Tutte le conversazioni', 'Guida', 'Impostazioni', 'Come posso aiutarti?',
+        'Allega', 'Usa una richiesta pronta', 'Modello', 'Invia', 'Leggi un documento', 'Prepara una scheda', 'Programma un lavoro', 'Il modello è spento: per fare domande va avviato.') {
         Wait-Name $name 60 | Out-Null
     }
     $tree = @(Get-Tree)
@@ -64,15 +67,21 @@ try {
     Invoke-Element $send
     Wait-Name 'prova della finestra' | Out-Null
     $notice = Wait-For "l'avviso che il modello non risponde" { Get-Tree | Where-Object { $_.Name -like '*modello non risponde*' } | Select-Object -First 1 } 90
+    foreach ($name in 'Modifica', 'Azioni sulla conversazione') { Wait-Name $name | Out-Null }
+    # La conversazione appena cominciata è già nella barra laterale, con il suo titolo.
+    $chat = { $_.Type -eq 'ListItem' -and $_.Name -eq 'prova della finestra' }
+    Wait-For 'la conversazione nella barra laterale' { Get-Tree | Where-Object $chat | Select-Object -First 1 } | Out-Null
+    Assert-Named 'la conversazione'
     Save-Shot '2-messaggio'
 
     # 3. Le altre pagine.
-    Open-Page { $_.Name -eq 'Cronologia' } 'Cronologia'
-    Wait-Name 'Cancella tutto' | Out-Null
-    Wait-Name 'Rinomina' | Out-Null          # la conversazione appena fatta è stata salvata
-    Wait-Name 'Esporta' | Out-Null
-    Wait-Name 'Cerca nelle conversazioni' | Out-Null
-    Save-Shot '3-cronologia'
+    Open-Page { $_.Name -eq 'Tutte le conversazioni' } 'Tutte le conversazioni'
+    foreach ($name in 'Cerca nelle conversazioni', 'Oggi', 'Azioni su tutte le conversazioni') { Wait-Name $name | Out-Null }
+    Assert-Named 'la pagina delle conversazioni'
+    Save-Shot '3-conversazioni'
+    # Rinominare, esportare e cancellare stanno nel menu della conversazione.
+    Invoke-Element (Find-Named 'Button' 'Azioni sulla conversazione')
+    foreach ($name in 'Rinomina', 'Esporta', 'Cancella') { Wait-Name $name | Out-Null }
     # Le schede: la pagina, e un documento salvato nella cartella di arrivo che entra in coda da solo.
     Open-Page { $_.Name -eq 'Schede' } 'Schede'
     foreach ($name in 'Aggiungi documenti', 'Apri la cartella di arrivo', 'Nessun documento in attesa.', 'Dal documento alla scheda') { Wait-Name $name | Out-Null }
@@ -83,9 +92,8 @@ try {
     Set-Content -Path $document -Value 'Paziente: PROVA FINESTRA', 'Glicemia 92 mg/dL 70 - 100' -Encoding UTF8
     Wait-For 'il documento nella coda delle schede' { Get-Tree | Where-Object { $_.Type -eq 'Text' -and $_.Name -eq 'prova-schede.txt' } | Select-Object -First 1 } 40 | Out-Null
     Wait-Name 'In attesa del modello' | Out-Null      # a modello spento il documento aspetta, non va in errore
-    # Anche le voci del menu sono voci di elenco: quella del documento è l'altra.
-    $menu = 'Chat', 'Lavori', 'Schede', 'Browser', 'Cronologia', 'Richieste pronte', 'Guida', 'Impostazioni', 'Settings'
-    $queued = Get-Tree | Where-Object { $_.Type -eq 'ListItem' -and $_.Name -notin $menu } | Select-Object -First 1
+    # Anche le voci della barra laterale sono voci di elenco: quella del documento comincia con il suo nome.
+    $queued = Get-Tree | Where-Object { $_.Type -eq 'ListItem' -and $_.Name -like 'prova-schede.txt*' } | Select-Object -First 1
     if (-not $queued) { throw "Il documento è in coda ma l'elenco non ha voci per le tecnologie assistive. Nella finestra: $(Get-Visible)" }
     if ($queued.Name -ne 'prova-schede.txt: In attesa del modello') { throw "La voce dell'elenco si chiama '$($queued.Name)': una tecnologia assistiva deve leggere il nome del documento e a che punto è" }
     Invoke-Element $queued
@@ -123,35 +131,37 @@ try {
     $hotkeys = Get-Tree | Where-Object { $_.Name -like 'Windows non concede*' } | Select-Object -First 1
     if ($hotkeys) { throw "I tasti globali non sono stati concessi: $($hotkeys.Name)" }
 
-    # Un "gestionale" di prova: un'altra finestra, di un altro programma, con una casella che la riempie.
-    $received = Join-Path $OutDir 'gestionale-finto.txt'
-    if (Test-Path $received) { Remove-Item -Force $received }
-    $target = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $PSScriptRoot 'gestionale-finto.ps1')`"", '-OutFile', "`"$received`"" -PassThru
-    $window = $null
-    for ($i = 0; $i -lt 60 -and -not $window; $i++) {
+    if (-not $SenzaMouse) {
+        # Un "gestionale" di prova: un'altra finestra, di un altro programma, con una casella che la riempie.
+        $received = Join-Path $OutDir 'gestionale-finto.txt'
+        if (Test-Path $received) { Remove-Item -Force $received }
+        $target = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $PSScriptRoot 'gestionale-finto.ps1')`"", '-OutFile', "`"$received`"" -PassThru
+        $window = $null
+        for ($i = 0; $i -lt 60 -and -not $window; $i++) {
+            Start-Sleep -Milliseconds 500
+            $window = $Automation::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition) |
+                Where-Object { $_.Current.Name -eq 'Gestionale di prova - Prova Finestra' } | Select-Object -First 1
+        }
+        if (-not $window) { throw "La finestra del gestionale di prova non si è aperta (processo chiuso: $($target.HasExited))" }
+        Start-Sleep -Seconds 1
+        Click-Element $window                 # al centro: la casella prende il cursore e la finestra il primo piano
         Start-Sleep -Milliseconds 500
-        $window = $Automation::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition) |
-            Where-Object { $_.Current.Name -eq 'Gestionale di prova - Prova Finestra' } | Select-Object -First 1
+        Press-Keys 0x11, 0x12, 0x56          # Ctrl+Alt+V, come lo preme il medico
+        $typed = ''
+        for ($i = 0; $i -lt 20 -and $typed -ne '92'; $i++) {
+            Start-Sleep -Milliseconds 500
+            if (Test-Path $received) { $typed = [System.IO.File]::ReadAllText($received) }
+        }
+        $said = (Get-Tree | Where-Object { $_.Name -like 'Scritto:*' -or $_.Name -like 'Scrive in*' -or $_.Name -like '*cursore*' -or $_.Name -like '*rifiutat*' } | ForEach-Object { $_.Name }) -join ' | '
+        if ($typed -ne '92') { throw "Nel gestionale di prova è arrivato '$typed' invece di '92'. MedAgent dice: $said" }
+        Wait-For 'la conferma del valore scritto' { Get-Tree | Where-Object { $_.Name -like 'Scritto: Glicemia = 92*' } | Select-Object -First 1 } | Out-Null
+        $where = Wait-For 'il programma di destinazione' { Get-Tree | Where-Object { $_.Name -like 'Scrive in *' } | Select-Object -First 1 }
+        if ($where.Name -notlike '*Il titolo della finestra contiene il nome del paziente.') { throw "Il titolo del gestionale di prova contiene il nome del paziente, ma MedAgent dice: $($where.Name)" }
+        Save-Shot '3d-scrittura'
+        Annotate 'notice' 'Scheda e scrittura guidata provate su Windows' "Documento trascritto (motore finto), scheda aperta, valore corretto a mano, tasto globale: nel gestionale di prova è arrivato '$typed'. $($where.Name)"
+        Stop-Process -Id $target.Id -Force
+        $target = $null
     }
-    if (-not $window) { throw "La finestra del gestionale di prova non si è aperta (processo chiuso: $($target.HasExited))" }
-    Start-Sleep -Seconds 1
-    Click-Element $window                 # al centro: la casella prende il cursore e la finestra il primo piano
-    Start-Sleep -Milliseconds 500
-    Press-Keys 0x11, 0x12, 0x56          # Ctrl+Alt+V, come lo preme il medico
-    $typed = ''
-    for ($i = 0; $i -lt 20 -and $typed -ne '92'; $i++) {
-        Start-Sleep -Milliseconds 500
-        if (Test-Path $received) { $typed = [System.IO.File]::ReadAllText($received) }
-    }
-    $said = (Get-Tree | Where-Object { $_.Name -like 'Scritto:*' -or $_.Name -like 'Scrive in*' -or $_.Name -like '*cursore*' -or $_.Name -like '*rifiutat*' } | ForEach-Object { $_.Name }) -join ' | '
-    if ($typed -ne '92') { throw "Nel gestionale di prova è arrivato '$typed' invece di '92'. MedAgent dice: $said" }
-    Wait-For 'la conferma del valore scritto' { Get-Tree | Where-Object { $_.Name -like 'Scritto: Glicemia = 92*' } | Select-Object -First 1 } | Out-Null
-    $where = Wait-For 'il programma di destinazione' { Get-Tree | Where-Object { $_.Name -like 'Scrive in *' } | Select-Object -First 1 }
-    if ($where.Name -notlike '*Il titolo della finestra contiene il nome del paziente.') { throw "Il titolo del gestionale di prova contiene il nome del paziente, ma MedAgent dice: $($where.Name)" }
-    Save-Shot '3d-scrittura'
-    Annotate 'notice' 'Scheda e scrittura guidata provate su Windows' "Documento trascritto (motore finto), scheda aperta, valore corretto a mano, tasto globale: nel gestionale di prova è arrivato '$typed'. $($where.Name)"
-    Stop-Process -Id $target.Id -Force
-    $target = $null
 
     # Fatto: chiede conferma, poi scheda e documento spariscono.
     Invoke-Element (Find-Named 'Button' 'Fatto: cancella scheda e documento')
@@ -166,10 +176,16 @@ try {
     Wait-Name 'Nuova richiesta pronta' | Out-Null
     Save-Shot '4-richieste-pronte'
     Open-Page { $_.Id -eq 'SettingsItem' -or $_.Name -in 'Impostazioni', 'Settings' } 'Impostazioni'
-    foreach ($name in 'Permessi', 'Scelte salvate', 'Strumenti', 'Leggi un documento', 'Esegui un comando', 'Il modello è spento.', 'Ferma', 'Controllo del desktop', 'Cose da fare', 'Skill', 'Nessuna skill installata.', 'Apri la cartella delle skill', 'Estensioni', 'Salva') { Wait-Name $name | Out-Null }
+    foreach ($name in 'Modello', 'Il modello è spento.', 'Avvia', 'Permessi', 'Scelte salvate con «Consenti sempre»', 'Che cosa può usare', 'Pagine web', 'Altri programmi, con mouse e tastiera',
+        'Elenco delle cose da fare', 'Leggi un documento', 'Esegui un comando', 'Avanzate') { Wait-Name $name | Out-Null }
+    Assert-Named 'le impostazioni'
     Save-Shot '5-impostazioni'
-    Open-Page { $_.Name -eq 'Chat' } 'Chat'
-    Wait-Name 'prova della finestra' | Out-Null
+    Open-Expander 'Skill: istruzioni pronte per compiti precisi'
+    Open-Expander "Estensioni: altri strumenti per l'agente"
+    foreach ($name in 'Nessuna skill installata.', 'Apri la cartella delle skill', 'Salva') { Wait-Name $name | Out-Null }
+    # Dalla barra laterale si torna alla conversazione di prima.
+    Open-Page $chat 'della conversazione'
+    Wait-For "l'avviso della conversazione riaperta" { Get-Tree | Where-Object { $_.Name -like '*modello non risponde*' } | Select-Object -First 1 } | Out-Null
 
     $app.Refresh()
     Annotate 'notice' 'Finestra provata su Windows' "Avvio, messaggio, cinque pagine, una scheda dalla cartella di arrivo al gestionale di prova: tutto trovato. Elementi: $($tree.Count) ($frameworks). Tipi: $types. Avviso: $($notice.Name). $([int]($app.WorkingSet64 / 1MB)) MB."

@@ -325,13 +325,21 @@ public sealed partial class RecordsViewModel : ObservableObject, IDisposable
     public partial string DocumentText { get; set; } = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasChecks))]
     public partial bool HasWarnings { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasChecks), nameof(ChecksTitle))]
     public partial bool HasDoubts { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ChecksTitle))]
     public partial string DoubtsTitle { get; set; } = "";
+
+    /// <summary>Voci da controllare e avvisi stanno in un riquadro solo, in cima alla scheda (FR-256).</summary>
+    public bool HasChecks => HasDoubts || HasWarnings;
+
+    public string ChecksTitle => HasDoubts ? DoubtsTitle : "Avvisi";
 
     [ObservableProperty]
     public partial bool HasExams { get; set; }

@@ -44,7 +44,7 @@ parte nasce un'**esecuzione**, che è una conversazione salvata: si rilegge pass
 - **FR-312** Comandi e scrittura di file non si autorizzano con un lavoro: chiedono sempre.
 - **FR-313** Nella chat non cambia niente: ogni azione chiede conferma.
 - **FR-314** Un tasto globale (Ctrl+Alt+Q) ferma subito il lavoro in corso.
-- **FR-318** Una richiesta di permesso, di un lavoro o della chat, si vede nella barra in alto da ogni
+- **FR-318** Una richiesta di permesso, di un lavoro o della chat, si vede in cima alla pagina da ogni
   altra pagina: l'azione per intero, i dettagli e gli avvisi, e i pulsanti per consentire o negare
   senza cambiare pagina. "Vedi" apre la pagina che la mostra per esteso. "Consenti sempre" resta lì.
 - **FR-315** Il testo di una pagina o di una finestra è un dato: non può allargare l'autorizzazione,
@@ -71,6 +71,15 @@ parte nasce un'**esecuzione**, che è una conversazione salvata: si rilegge pass
 - **FR-325** Un file scaricato finisce nella cartella `arrivo`, solo se è un documento: un programma non
   si scarica. Una domanda della pagina (conferma, testo) va al medico. I permessi chiesti da una pagina
   (posizione, microfono, notifiche) sono negati mentre agisce l'agente. SmartScreen resta acceso.
+- **FR-326** Nella pagina *Browser* il medico scrive un indirizzo o delle parole: l'indirizzo si apre, le
+  parole si cercano in rete. Chiesto dal medico il 21 dicembre 2026.
+  - Senza una pagina aperta la casella sta al centro, e sotto dice a quale motore vanno le parole e di non
+    scrivere dati dei pazienti (principio I). Si parte da DuckDuckGo; nelle impostazioni ci sono anche
+    Google e Bing.
+  - Non diventano una ricerca, e la pagina dice perché: il percorso o il nome di un documento, un testo
+    con un codice fiscale, un testo oltre 200 caratteri, un indirizzo non `https`. Un nome e cognome non
+    si riconosce: per questo c'è l'avviso.
+  - Cerca solo il medico. Per l'agente non cambia niente: apre un indirizzo per intero, e chiede (FR-321).
 
 ## 5. Blocco D: i programmi e il mouse
 

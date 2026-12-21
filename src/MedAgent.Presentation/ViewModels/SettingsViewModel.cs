@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MedAgent.Core.Browser;
 using MedAgent.Core.Configuration;
 using MedAgent.Core.Diagnostics;
 using MedAgent.Core.Extensions;
@@ -140,6 +141,12 @@ public sealed partial class SettingsViewModel : ObservableObject
         IBrowserProfile browser,
         IDialogService dialogs)
     {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(paths);
+        // Prima i campi e poi le proprietà: ogni proprietà, cambiando, rilegge _options.
+        _options = options;
+        _writer = writer;
+        _permissions = permissions;
         _browser = browser;
         _dialogs = dialogs;
         _extensionManager = extensionManager;
@@ -147,14 +154,10 @@ public sealed partial class SettingsViewModel : ObservableObject
         _launcher = launcher;
         TodoList = options.Tools.TodoList;
         RefreshSkills();
-        ArgumentNullException.ThrowIfNull(options);
-        ArgumentNullException.ThrowIfNull(paths);
-        _options = options;
-        _writer = writer;
-        _permissions = permissions;
         AskAlways = options.Agent.PermissionMode == PermissionMode.AskAlways;
         DesktopControl = options.Tools.DesktopControl;
         Browser = options.Tools.Browser;
+        SearchEngine = WebSearch.EngineOrDefault(options.Tools.SearchEngine);
         ModelId = options.Model.ModelId;
         ModelEndpoint = options.Model.Endpoint.ToString();
         ContextTokens = options.Model.ContextTokens;
@@ -192,6 +195,12 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool Browser { get; set; }
 
+    /// <summary>Dove cerca la casella del browser (FR-326).</summary>
+    [ObservableProperty]
+    public partial string SearchEngine { get; set; }
+
+    public IReadOnlyList<string> SearchEngines { get; } = WebSearch.Engines;
+
     /// <summary>Com'è andata la cancellazione dei dati di navigazione.</summary>
     [ObservableProperty]
     public partial string BrowserDataMessage { get; set; } = "";
@@ -213,7 +222,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             await _browser.ClearAsync();
             BrowserDataMessage = "Dati di navigazione cancellati.";
         }
-        catch (Core.Browser.BrowserException e)
+        catch (BrowserException e)
         {
             BrowserDataMessage = "Non cancellati: " + e.Message;
         }
@@ -372,6 +381,15 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (_options.Tools.Browser != value)
         {
             _writer.SetBrowser(value);
+        }
+    }
+
+    partial void OnSearchEngineChanged(string value)
+    {
+        // L'elenco, mentre si chiude, può mandare un valore vuoto.
+        if (SearchEngines.Contains(value) && WebSearch.EngineOrDefault(_options.Tools.SearchEngine) != value)
+        {
+            _writer.SetSearchEngine(value);
         }
     }
 

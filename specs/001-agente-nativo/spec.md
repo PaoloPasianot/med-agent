@@ -230,7 +230,8 @@ Il medico scrive una domanda e indica un file; l'agente lo legge e risponde.
 ### Applicazione per Windows
 
 - **FR-100** Una finestra con navigazione laterale: *Chat*, *Cronologia*, *Ricette*, *Impostazioni*.
-  Le *Ricette* oggi si chiamano *Richieste pronte* (funzione 002, FR-251).
+  Le *Ricette* oggi si chiamano *Richieste pronte* (funzione 002, FR-251), e la barra laterale comincia
+  da *Nuova chat* e mostra le ultime conversazioni (FR-252).
   Sfondo, colori e caratteri del sistema; tema chiaro o scuro secondo Windows.
 - **FR-101** Chat: messaggi in arrivo man mano; ragionamento comprimibile; una scheda per ogni
   strumento usato con argomenti e risultato; richieste di conferma dentro la conversazione;
@@ -239,11 +240,12 @@ Il medico scrive una domanda e indica un file; l'agente lo legge e risponde.
 - **FR-103** Ricette: elenco con descrizione; un modulo per i parametri; avvio.
 - **FR-104** Impostazioni: modalità dei permessi, strumenti accesi, regole salvate (con *Dimentica*),
   stato del modello.
-- **FR-105** Se il modello è spento, una barra lo dice e offre *Avvia*.
+- **FR-105** Se il modello è spento, una barra lo dice e offre *Avvia*. Dove sta: funzione 002, FR-255.
 - **FR-106** Tutto è raggiungibile da tastiera; ogni controllo ha un nome per le tecnologie
   assistive; nessun colore fisso.
 - **FR-107** I testi dell'interfaccia stanno in file di risorse, in italiano.
-- **FR-108** Trascinando un file sulla chat il suo percorso entra nel messaggio.
+- **FR-108** Trascinando un file sulla chat il suo percorso entra nel messaggio, come allegato (funzione
+  002, FR-253).
 
 ## 5. Requisiti non funzionali
 

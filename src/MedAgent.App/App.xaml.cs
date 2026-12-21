@@ -41,7 +41,7 @@ public partial class App : Application
         }
 
         var dialogs = new DialogService();
-        var browser = new BrowserHost(paths);
+        var browser = new BrowserHost(paths, options);
         var services = new ServiceCollection();
         services.AddMedAgent(paths, options);
         services.AddSingleton<IDialogService>(dialogs);

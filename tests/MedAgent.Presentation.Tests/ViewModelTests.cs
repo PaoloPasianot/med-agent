@@ -319,17 +319,204 @@ public sealed class ViewModelTests
     }
 
     [TestMethod]
-    [Description("FR-108: il percorso di un file trascinato entra nel messaggio, tra virgolette se ha spazi.")]
+    [Description("FR-108, FR-253: un file trascinato si allega al messaggio e si può togliere; al modello arriva il percorso, la chat mostra il nome, anche dopo aver riaperto la conversazione.")]
     public async Task Trascina_un_file()
     {
         await using var f = new Fixture();
 
-        f.Chat.AddFilePath(@"C:\Referti\esami.pdf");
         f.Chat.InputText = "Riassumi";
+        f.Chat.AddFilePath(@"C:\Referti\esami.pdf");
         f.Chat.AddFilePath(@"C:\Referti\lettera di dimissione.pdf");
+        f.Chat.AddFilePath(@"c:\referti\ESAMI.pdf");
+        CollectionAssert.AreEqual((string[])["esami.pdf", "lettera di dimissione.pdf"], f.Chat.Attachments.Select(a => a.Name).ToArray(), "lo stesso file una volta sola");
+        Assert.AreEqual("Riassumi", f.Chat.InputText, "il testo del medico non si tocca");
 
-        Assert.AreEqual("Riassumi \"C:\\Referti\\lettera di dimissione.pdf\"", f.Chat.InputText);
-        Assert.IsTrue(f.Chat.SendCommand.CanExecute(null));
+        f.Chat.Attachments[0].RemoveCommand.Execute(null);
+        Assert.AreEqual("lettera di dimissione.pdf", f.Chat.Attachments.Single().Name);
+
+        f.Engine.ReplyText("Fatto.");
+        await f.Chat.SendCommand.ExecuteAsync(null);
+        Assert.IsFalse(f.Chat.HasAttachments);
+        StringAssert.Contains(f.Engine.Requests[^1].GetRawText(), "lettera di dimissione.pdf");
+        var question = f.Chat.Items[0];
+        Assert.AreEqual("Riassumi", question.Text);
+        Assert.AreEqual(@"C:\Referti\lettera di dimissione.pdf", question.Documents.Single().Path);
+        Assert.AreEqual("Riassumi", f.Chat.Title, "il percorso non finisce nel titolo");
+
+        var id = f.Chat.SessionId;
+        f.Main.NewChatCommand.Execute(null);
+        await f.Chat.LoadSessionAsync(id);
+        Assert.AreEqual("Riassumi", f.Chat.Items[0].Text);
+        Assert.AreEqual("lettera di dimissione.pdf", f.Chat.Items[0].Documents.Single().Name);
+    }
+
+    [TestMethod]
+    [Description("FR-253: con il solo documento la richiesta è quella ovvia; un messaggio senza allegati resta com'è, anche se parla di documenti.")]
+    [DataRow("", new[] { "a.pdf" }, "Leggi questo documento.")]
+    [DataRow("  ", new[] { "a.pdf", "b.pdf" }, "Leggi questi documenti.")]
+    [DataRow("Confronta\ni due", new[] { "a.pdf", "b.pdf" }, "Confronta\ni due")]
+    [DataRow("Documento: che cos'è?\nDimmelo", new string[0], "Documento: che cos'è?\nDimmelo")]
+    public void Messaggio_con_documenti(string text, string[] documents, string expected)
+    {
+        var (read, found) = UserMessage.Split(UserMessage.Compose(text, documents));
+
+        Assert.AreEqual(expected, read);
+        CollectionAssert.AreEqual(documents, found.ToArray());
+    }
+
+    [TestMethod]
+    [Description("FR-101: la riga di uno strumento dice il nome del file o l'inizio del comando; i parametri scritti per il modello stanno solo nel dettaglio.")]
+    public void Riga_di_uno_strumento()
+    {
+        static string Row(string tool, string text) =>
+            new ChatItemViewModel(ChatItemKind.Tool, text, MedAgent.Core.Diagnostics.Texts.ToolDisplayName(tool)).Summary;
+
+        var folder = Path.Combine(Path.GetTempPath(), "arrivo");
+        Assert.AreEqual("esami.pdf", Row("read_document", Path.Combine(folder, "esami.pdf")));
+        Assert.AreEqual("arrivo", Row("list_directory", folder + Path.DirectorySeparatorChar));
+        Assert.AreEqual("dir", Row("shell", "dir\necho fatto"));
+        var command = Path.Combine(folder, "converti.exe") + " esami.pdf";
+        Assert.AreEqual(command, Row("shell", command), "di un comando non si taglia niente");
+        Assert.AreEqual("", Row("browser_act", "{\"id\":5}"));
+        Assert.AreEqual("", Row("todo_write", "- [x] Leggere\n- [ ] Scrivere"));
+    }
+
+    [TestMethod]
+    [Description("FR-252: la barra laterale mostra la conversazione appena comincia, con il suo titolo; poi le ultime; rinominare e cancellare da lì vale anche per la chat aperta.")]
+    public async Task Conversazioni_nella_barra()
+    {
+        await using var f = new Fixture();
+        await f.Main.RefreshRecentChatsCommand.ExecuteAsync(null);
+        Assert.IsEmpty(f.Main.RecentChats);
+        Assert.IsNull(f.Main.CurrentChat);
+
+        f.Engine.ReplyHanging("Sto scrivendo");
+        f.Chat.InputText = "Prima conversazione";
+        var sending = f.Chat.SendCommand.ExecuteAsync(null);
+        await Until(() => f.Chat.Items.Count == 2);
+        Assert.AreEqual("Prima conversazione", f.Main.CurrentChat?.Title, "si vede mentre la risposta sta ancora arrivando");
+        var opened = f.Chat.SessionId;
+        f.Main.NewChatCommand.Execute(null);
+        Assert.AreEqual(opened, f.Chat.SessionId, "con la risposta in corso la conversazione resta quella");
+        f.Chat.StopCommand.Execute(null);
+        await sending;
+
+        f.Main.NewChatCommand.Execute(null);
+        Assert.IsNull(f.Main.CurrentChat);
+        f.Engine.ReplyText("Seconda risposta.");
+        f.Chat.InputText = "Seconda conversazione";
+        await f.Chat.SendCommand.ExecuteAsync(null);
+        await Until(() => f.Main.RecentChats.Count == 2);
+        CollectionAssert.AreEqual((string[])["Seconda conversazione", "Prima conversazione"], f.Main.RecentChats.Select(s => s.Title).ToArray());
+
+        f.Main.CurrentPage = AppPage.Records;
+        f.Dialogs.PromptAnswer = "Rossi, controllo";
+        await f.History.RenameCommand.ExecuteAsync(f.Main.CurrentChat);
+        Assert.AreEqual("Rossi, controllo", f.Chat.Title);
+        await Until(() => f.Main.CurrentChat?.Title == "Rossi, controllo");
+
+        await f.Main.OpenChatCommand.ExecuteAsync(f.Main.RecentChats[1]);
+        Assert.AreEqual(opened, f.Chat.SessionId);
+        Assert.AreEqual(AppPage.Chat, f.Main.CurrentPage);
+
+        await f.History.DeleteCommand.ExecuteAsync(f.Main.CurrentChat);
+        Assert.IsTrue(f.Chat.IsEmpty, "la chat che si cancella si chiude");
+        await Until(() => f.Main.RecentChats.Count == 1);
+        Assert.AreEqual("Rossi, controllo", f.Main.RecentChats.Single().Title);
+    }
+
+    [TestMethod]
+    [Description("FR-252: cancellare la conversazione che sta rispondendo la ferma, e non torna sul disco.")]
+    public async Task Cancella_durante_una_risposta()
+    {
+        await using var f = new Fixture();
+        f.Engine.ReplyHanging("Sto scrivendo");
+        f.Chat.InputText = "da cancellare";
+        var sending = f.Chat.SendCommand.ExecuteAsync(null);
+        await Until(() => f.Chat.Items.Count == 2);
+
+        await f.History.DeleteCommand.ExecuteAsync(f.Main.CurrentChat);
+        await sending;
+
+        Assert.IsFalse(f.Chat.IsBusy);
+        Assert.IsTrue(f.Chat.IsEmpty);
+        Assert.IsEmpty(await f.Get<ISessionStore>().ListAsync());
+        await Until(() => f.Main.RecentChats.Count == 0);
+    }
+
+    [TestMethod]
+    [Description("FR-255, FR-022: una richiesta di permesso lasciata per aprire un'altra conversazione si ritrova tornando indietro.")]
+    public async Task Il_permesso_si_ritrova()
+    {
+        await using var f = new Fixture();
+        f.Engine.ReplyToolCall("write_file", System.Text.Json.JsonSerializer.Serialize(new { path = Path.Combine(f.Work, "nota.txt"), content = "ciao" }));
+        f.Chat.InputText = "scrivi";
+        await f.Chat.SendCommand.ExecuteAsync(null);
+        Assert.IsTrue(f.Chat.HasPendingApproval);
+        var id = f.Chat.SessionId;
+
+        f.Main.NewChatCommand.Execute(null);
+        Assert.IsFalse(f.Chat.HasPendingApproval);
+        await f.Chat.LoadSessionAsync(id);
+        Assert.IsTrue(f.Chat.HasPendingApproval);
+
+        f.Engine.ReplyText("Scritto.");
+        await f.Chat.AllowOnceCommand.ExecuteAsync(null);
+        Assert.AreEqual("ciao", File.ReadAllText(Path.Combine(f.Work, "nota.txt")));
+        Assert.AreEqual("Scritto.", f.Chat.Items[^1].Text);
+    }
+
+    [TestMethod]
+    [Description("FR-254: Copia sta sotto ogni risposta finita; Correggi e Rifai solo sull'ultimo scambio, e non mentre l'agente lavora.")]
+    public async Task Azioni_sotto_i_messaggi()
+    {
+        await using var f = new Fixture();
+        f.Engine.ReplyText("Prima.").ReplyText("Seconda.").ReplyText("Seconda rifatta.");
+        foreach (var question in (string[])["uno", "due"])
+        {
+            f.Chat.InputText = question;
+            await f.Chat.SendCommand.ExecuteAsync(null);
+        }
+
+        CollectionAssert.AreEqual((bool[])[false, false, true, false], f.Chat.Items.Select(i => i.CanEdit).ToArray());
+        CollectionAssert.AreEqual((bool[])[false, false, false, true], f.Chat.Items.Select(i => i.CanRedo).ToArray());
+        CollectionAssert.AreEqual((bool[])[false, true, false, true], f.Chat.Items.Select(i => i.IsFinalAnswer).ToArray());
+
+        await f.Chat.RedoCommand.ExecuteAsync(null);
+        Assert.AreEqual("Seconda rifatta.", f.Chat.Items[^1].Text);
+
+        f.Engine.ReplyHanging("Sto scrivendo");
+        f.Chat.InputText = "tre";
+        var sending = f.Chat.SendCommand.ExecuteAsync(null);
+        await Until(() => f.Chat.Items.Count == 6);
+        Assert.IsFalse(f.Chat.Items.Any(i => i.CanEdit || i.CanRedo));
+        Assert.IsFalse(f.Chat.Items[^1].IsFinalAnswer, "la risposta non è finita");
+        f.Chat.StopCommand.Execute(null);
+        await sending;
+    }
+
+    [TestMethod]
+    [Description("FR-252: le conversazioni si dividono per periodo.")]
+    [DataRow(0, "Oggi")]
+    [DataRow(1, "Ieri")]
+    [DataRow(2, "Ultimi 7 giorni")]
+    [DataRow(7, "Ultimi 7 giorni")]
+    [DataRow(8, "Ultimi 30 giorni")]
+    [DataRow(31, "Prima")]
+    public void Periodi_delle_conversazioni(int daysAgo, string expected)
+    {
+        var now = new DateTime(2026, 12, 21, 0, 5, 0);
+        Assert.AreEqual(expected, SessionGroupViewModel.TitleFor(now.Date.AddDays(-daysAgo).AddHours(23), now));
+    }
+
+    private static async Task Until(Func<bool> condition)
+    {
+        for (var i = 0; i < 200 && !condition(); i++)
+        {
+            await Task.Delay(20);
+        }
+
+        Assert.IsTrue(condition(), "la condizione attesa non è arrivata in quattro secondi");
     }
 
     [TestMethod]
@@ -474,7 +661,7 @@ public sealed class ViewModelTests
     }
 
     [TestMethod]
-    [Description("FR-202 … FR-205: Allega mette i percorsi nel messaggio; Copia mette la risposta negli appunti; Rifai e Modifica sostituiscono l'ultima risposta e l'ultimo messaggio.")]
+    [Description("FR-202 … FR-205: Allega aggiunge i documenti al messaggio; Copia mette la risposta negli appunti; Rifai e Modifica sostituiscono l'ultima risposta e l'ultimo messaggio.")]
     public async Task Allega_copia_rifai_modifica()
     {
         await using var f = new Fixture();
@@ -482,7 +669,10 @@ public sealed class ViewModelTests
         f.Dialogs.FilesAnswer = [@"C:\Referti\esami.pdf", @"C:\Referti\lettera di dimissione.pdf"];
         f.Chat.InputText = "Confronta";
         await f.Chat.AttachCommand.ExecuteAsync(null);
-        Assert.AreEqual("Confronta C:\\Referti\\esami.pdf \"C:\\Referti\\lettera di dimissione.pdf\"", f.Chat.InputText);
+        CollectionAssert.AreEqual((string[])["esami.pdf", "lettera di dimissione.pdf"], f.Chat.Attachments.Select(a => a.Name).ToArray());
+        Assert.AreEqual("Confronta", f.Chat.InputText);
+        f.Chat.CancelEditCommand.Execute(null);
+        Assert.IsFalse(f.Chat.HasAttachments);
 
         f.Engine.ReplyText("Prima **risposta**.").ReplyText("Risposta rifatta.").ReplyText("Risposta alla domanda corretta.");
         f.Chat.InputText = "domanda con un erore";
@@ -736,6 +926,11 @@ public sealed class ViewModelTests
         Assert.IsTrue(f.Options.Tools.TodoList);
         Assert.IsTrue(MedAgentConfiguration.Load(f.Paths).Tools.TodoList, "la scelta è salvata");
 
+        // Con l'elenco già acceso la finestra deve riaprirsi: prima qui c'era un errore, e l'applicazione si chiudeva all'avvio.
+        var reopened = new SettingsViewModel(
+            f.Options, f.Get<SettingsWriter>(), f.Get<PermissionStore>(), f.Paths, f.Get<MedAgent.Core.Extensions.ExtensionManager>(), catalog, f.Launcher, f.Browser, f.Dialogs);
+        Assert.IsTrue(reopened.TodoList);
+
         settings.OpenSkillsFolderCommand.Execute(null);
         Assert.IsTrue(Directory.Exists(settings.SkillsFolder), "la cartella nasce quando serve");
         CollectionAssert.AreEqual((string[])[settings.SkillsFolder], f.Launcher.Opened);
@@ -747,6 +942,21 @@ public sealed class ViewModelTests
 
         Assert.IsTrue(settings.HasSkills);
         CollectionAssert.AreEqual((string[])["referto-breve: Scrive un referto breve."], settings.Skills.ToArray());
+    }
+
+    [TestMethod]
+    [Description("FR-326: il motore di ricerca si sceglie dalle impostazioni e si ritrova; il valore vuoto che l'elenco manda chiudendosi non cambia niente.")]
+    public async Task Motore_di_ricerca()
+    {
+        await using var f = new Fixture();
+        Assert.AreEqual("DuckDuckGo", f.Settings.SearchEngine);
+
+        f.Settings.SearchEngine = "Google";
+        Assert.AreEqual("Google", f.Options.Tools.SearchEngine);
+        Assert.AreEqual("Google", MedAgentConfiguration.Load(f.Paths).Tools.SearchEngine, "la scelta è salvata");
+
+        f.Settings.SearchEngine = null!;
+        Assert.AreEqual("Google", f.Options.Tools.SearchEngine);
     }
 
     [TestMethod]
@@ -791,9 +1001,11 @@ public sealed class ViewModelTests
         await f.Chat.SendCommand.ExecuteAsync(null);
         Assert.AreEqual("clinico", f.Engine.Requests[^1].GetProperty("model").GetString(), "dalla domanda successiva la chat chiede il clinico");
 
-        main.SelectedModel = "veloce";
-        main.SwitchModelCommand.Execute(null);
+        // Dal menu della casella basta una scelta sola, e il nome in uso si legge lì.
+        Assert.AreEqual("Clinico", main.ModelLabel);
+        main.UseModelCommand.Execute("veloce");
         Assert.AreEqual("veloce", main.CurrentModel);
+        Assert.AreEqual("Veloce", main.ModelLabel);
         Assert.AreEqual("veloce", f.Options.Model.ModelId);
     }
 
@@ -809,6 +1021,13 @@ public sealed class ViewModelTests
         await main.RefreshModelStatusCommand.ExecuteAsync(null);
         Assert.IsTrue(main.ShowModelStopped);
         Assert.IsTrue(main.StartModelCommand.CanExecute(null));
+
+        // FR-255: nella chat lo dice la casella; in cima alla pagina solo dove senza modello non si va avanti.
+        foreach (var (page, shown) in ((AppPage, bool)[])[(AppPage.Chat, false), (AppPage.Works, true), (AppPage.Records, true), (AppPage.Recipes, true), (AppPage.Guide, false), (AppPage.Settings, false)])
+        {
+            main.CurrentPage = page;
+            Assert.AreEqual(shown, main.ShowModelStoppedBar, page.ToString());
+        }
 
         host.StartFailure = new InvalidOperationException("Il modello non è partito (dettagli in server.log).");
         await main.StartModelCommand.ExecuteAsync(null);

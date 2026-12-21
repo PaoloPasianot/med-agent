@@ -23,6 +23,9 @@ public interface IConversation
 
     string WorkingDirectory { get; }
 
+    /// <summary>Cambia il titolo della conversazione aperta: il prossimo salvataggio non deve rimettere quello di prima.</summary>
+    void Rename(string title);
+
     /// <summary>La richiesta in attesa della risposta del medico, se c'è.</summary>
     ApprovalRequest? PendingApproval { get; }
 
@@ -102,6 +105,12 @@ public sealed class ConversationService : IConversation
 
     public string WorkingDirectory => _info.WorkingDirectory;
 
+    public void Rename(string title)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(title);
+        _info = _info with { Title = title.Trim() };
+    }
+
     public ApprovalRequest? PendingApproval { get; private set; }
 
     public ContextUsage Usage { get; private set; }
@@ -173,8 +182,10 @@ public sealed class ConversationService : IConversation
         }
     }
 
-    internal static string MakeTitle(string text)
+    /// <summary>Il titolo di una conversazione dal suo primo messaggio.</summary>
+    public static string MakeTitle(string text)
     {
+        ArgumentNullException.ThrowIfNull(text);
         var line = text.Trim().Split('\n', 2)[0].Trim();
         if (line.Length <= MaxTitleLength)
         {

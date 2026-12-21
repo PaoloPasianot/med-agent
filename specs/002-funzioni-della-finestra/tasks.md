@@ -125,3 +125,23 @@
   W: `prova-finestra.ps1` (al primo avvio la guida, «Apri la chat», la voce salvata).
 - [x] **T45** Le ricette si chiamano richieste pronte. FR-251. `App/Strings/it-IT/Resources.resw`,
   `Core/Recipes/RecipeCatalog.cs` (messaggi). W: `prova-finestra.ps1`.
+- [x] **T46** Barra laterale con le conversazioni. FR-252. `App/MainWindow.xaml`,
+  `App/Services/RecentChatItem.cs`, `App/Views/HistoryView.xaml`, `Presentation/ViewModels/MainViewModel.cs`
+  (`RecentChats`), `HistoryViewModel.cs` (`Groups`, `Closing`).
+  P: `Conversazioni_nella_barra`, `Cancella_durante_una_risposta`, `Periodi_delle_conversazioni`.
+  W: `prova-finestra.ps1` (la conversazione nella barra, il suo menu, il ritorno alla chat).
+- [x] **T47** Allegati. FR-253. `Presentation/ViewModels/AttachmentViewModel.cs`, `App/Views/ChatView.xaml`.
+  P: `Trascina_un_file`, `Messaggio_con_documenti`, `Allega_copia_rifai_modifica`.
+  *Trascinare davvero un file sulla finestra e sceglierlo con* Allega *non è provato da uno script.*
+- [x] **T48** Azioni sotto i messaggi, memoria, righe degli strumenti. FR-254.
+  P: `Azioni_sotto_i_messaggi`, `Riga_di_uno_strumento`.
+- [x] **T49** Avvisi e permessi dentro la pagina. FR-255. `App/Views/ApprovalCard.xaml`.
+  P: `Stato_del_modello`, `Il_permesso_si_ritrova`. W: `prova-lavori.ps1`.
+- [x] **T50** Le altre pagine. FR-256. `App/Views/*.xaml`, `App/App.xaml` (stili comuni).
+  W: `prova-finestra.ps1`, `prova-lavori.ps1` (ogni controllo ha un nome in ogni pagina).
+- [x] **T51** Con le cose da fare accese (FR-223) l'applicazione non si riapriva: `SettingsViewModel` usava
+  le impostazioni prima di averle. P: `Impostazioni_skill_e_cose_da_fare`.
+- [x] **T52** Aprendo `MedAgent.exe` da solo nessun PDF si leggeva: `leggi.cmd` cerca Python in `MEDAGENT_PY`, che
+  c'è solo partendo dal comando `medagent`. Ora il lettore usa il Python scritto in `medagent.json`.
+  `Core/Tools/DocumentReader.cs`. C: `Legge_con_il_python_dell_installazione`. In più `leggi.py` non dice più
+  «protetto da password» quando nel PATH c'è il `pdftotext` di Xpdf: `prova.py`, `test_pdf`.

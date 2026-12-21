@@ -79,11 +79,23 @@ function Open-Page([scriptblock]$match, [string]$what) {
     Invoke-Element $item
 }
 
+# Apre una riga che si espande (per esempio le impostazioni avanzate).
+function Open-Expander([string]$name) {
+    $item = Wait-For "la riga '$name'" {
+        Get-Tree | Where-Object { $_.Name -eq $name } | Where-Object {
+            $p = $null
+            $_.Element.TryGetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern, [ref]$p)
+        } | Select-Object -First 1
+    }
+    $item.Element.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+}
+
 # Mouse e tastiera veri, per la scrittura guidata: il clic dà il fuoco, il tasto globale lo preme "il medico".
 Add-Type -Namespace MedAgentProva -Name Ingresso -MemberDefinition @'
 [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, System.UIntPtr extra);
 [System.Runtime.InteropServices.DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, System.UIntPtr extra);
+[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool PrintWindow(System.IntPtr window, System.IntPtr context, uint flags);
 '@
 
 function Click-Element($element) {
@@ -104,13 +116,16 @@ function Find-Named([string]$type, [string]$name) {
     Wait-For "$type '$name'" { Get-Tree | Where-Object { $_.Type -eq $type -and $_.Name -eq $name } | Select-Object -First 1 }
 }
 
+# L'immagine è della sola finestra di MedAgent: se il medico ne ha un'altra davanti, quella non si fotografa.
 function Save-Shot([string]$name) {
     Start-Sleep -Milliseconds 500        # l'albero cambia un attimo prima dell'immagine
     try {
         $r = $Automation::FromHandle($script:app.MainWindowHandle).Current.BoundingRectangle
         $bitmap = New-Object System.Drawing.Bitmap ([int]$r.Width), ([int]$r.Height)
         $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-        $graphics.CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $bitmap.Size)
+        $context = $graphics.GetHdc()
+        [MedAgentProva.Ingresso]::PrintWindow($script:app.MainWindowHandle, $context, 2) | Out-Null
+        $graphics.ReleaseHdc($context)
         $bitmap.Save((Join-Path $OutDir "$name.png"))
         $graphics.Dispose(); $bitmap.Dispose()
     } catch { Write-Host "Immagine $name non salvata: $($_.Exception.Message)" }

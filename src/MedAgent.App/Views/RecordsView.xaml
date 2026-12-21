@@ -24,45 +24,57 @@
                         TextWrapping="Wrap"
                         Visibility="{x:Bind NeedsAttention}" />
                 </StackPanel>
-                <Button x:Uid="CopyStatementButton" Grid.Column="1" VerticalAlignment="Center" Command="{x:Bind CopyCommand}" />
+                <Button
+                    x:Uid="CopyStatementButton"
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Command="{x:Bind CopyCommand}"
+                    Style="{StaticResource IconButtonStyle}">
+                    <FontIcon FontSize="14" Glyph="&#xE8C8;" />
+                </Button>
             </Grid>
         </DataTemplate>
     </UserControl.Resources>
 
-    <Grid Padding="{StaticResource PagePadding}" RowSpacing="12">
+    <Grid Padding="{StaticResource PagePadding}" RowSpacing="16">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <TextBlock x:Uid="RecordsTitle" Style="{StaticResource TitleTextBlockStyle}" />
-
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
-            <Button x:Uid="AddDocumentsButton" Command="{x:Bind ViewModel.AddDocumentsCommand}" Style="{StaticResource AccentButtonStyle}" />
-            <Button x:Uid="OpenInboxButton" Command="{x:Bind ViewModel.OpenInboxCommand}" />
-        </StackPanel>
-
-        <StackPanel Grid.Row="2">
-            <InfoBar
-                x:Uid="RecordErrorBar"
-                IsClosable="False"
-                IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
-                Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
-                Severity="Error" />
-            <InfoBar
-                x:Uid="HotkeyWarningBar"
-                IsClosable="False"
-                IsOpen="{x:Bind ViewModel.HasHotkeyWarning, Mode=OneWay}"
-                Message="{x:Bind ViewModel.HotkeyWarning, Mode=OneWay}"
-                Severity="Warning" />
-        </StackPanel>
-
-        <Grid Grid.Row="3" ColumnSpacing="24">
+        <Grid ColumnSpacing="8">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="320" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Uid="RecordsTitle" Style="{StaticResource TitleTextBlockStyle}" />
+            <Button
+                x:Uid="OpenInboxButton"
+                Grid.Column="1"
+                Command="{x:Bind ViewModel.OpenInboxCommand}"
+                Style="{StaticResource QuietButtonStyle}" />
+            <Button
+                x:Uid="AddDocumentsButton"
+                Grid.Column="2"
+                Command="{x:Bind ViewModel.AddDocumentsCommand}"
+                Style="{StaticResource AccentButtonStyle}" />
+        </Grid>
+
+        <InfoBar
+            x:Uid="RecordErrorBar"
+            Grid.Row="1"
+            IsClosable="False"
+            IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+            Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+            Severity="Error"
+            Visibility="{x:Bind ViewModel.HasError, Mode=OneWay}" />
+
+        <Grid Grid.Row="2" ColumnSpacing="32">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*" MaxWidth="320" />
+                <ColumnDefinition Width="5*" />
             </Grid.ColumnDefinitions>
 
             <!-- I documenti in coda -->
@@ -80,10 +92,7 @@
                     <DataTemplate x:DataType="vm:RecordItemViewModel">
                         <StackPanel Padding="0,8,0,8" Spacing="4">
                             <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Name}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Text="{x:Bind Detail, Mode=OneWay}"
-                                TextWrapping="Wrap" />
+                            <TextBlock Style="{StaticResource SecondaryCaptionStyle}" Text="{x:Bind Detail, Mode=OneWay}" />
                             <ProgressBar x:Uid="ReadingProgress" IsIndeterminate="True" Visibility="{x:Bind IsReading, Mode=OneWay}" />
                         </StackPanel>
                     </DataTemplate>
@@ -140,19 +149,19 @@
             </StackPanel>
 
             <!-- La scheda da rileggere -->
-            <ScrollViewer Grid.Column="1" Visibility="{x:Bind ViewModel.ShowRecord, Mode=OneWay}">
-                <StackPanel
-                    MaxWidth="{StaticResource ContentMaxWidth}"
-                    Padding="0,0,16,0"
-                    HorizontalAlignment="Left"
-                    Spacing="12">
-                    <InfoBar
-                        x:Uid="RecordReviewBar"
-                        IsClosable="False"
-                        IsOpen="True"
-                        Severity="Informational" />
-
-                    <Border Style="{StaticResource CardBorderStyle}">
+            <Grid Grid.Column="1" RowSpacing="8" Visibility="{x:Bind ViewModel.ShowRecord, Mode=OneWay}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <ScrollViewer>
+                <StackPanel MaxWidth="{StaticResource ContentMaxWidth}" Padding="0,0,16,0" Spacing="16">
+                    <!-- Di chi è, e che cosa va controllato prima di fidarsi -->
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
                         <StackPanel Spacing="4">
                             <TextBlock
                                 IsTextSelectionEnabled="True"
@@ -160,42 +169,39 @@
                                 Text="{x:Bind ViewModel.PatientLine, Mode=OneWay}"
                                 TextWrapping="Wrap" />
                             <TextBlock IsTextSelectionEnabled="True" Text="{x:Bind ViewModel.FiscalCodeLine, Mode=OneWay}" TextWrapping="Wrap" />
-                            <TextBlock
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Text="{x:Bind ViewModel.DocumentLine, Mode=OneWay}"
-                                TextWrapping="Wrap" />
-                            <CheckBox x:Uid="PatientCheckedBox" Margin="0,8,0,0" IsChecked="{x:Bind ViewModel.PatientChecked, Mode=TwoWay}" />
+                            <TextBlock Style="{StaticResource SecondaryTextStyle}" Text="{x:Bind ViewModel.DocumentLine, Mode=OneWay}" />
+                            <TextBlock x:Uid="RecordReviewNote" Style="{StaticResource SecondaryTextStyle}" />
                         </StackPanel>
-                    </Border>
+                        <Button
+                            x:Uid="OpenDocumentFromRecordButton"
+                            Grid.Column="1"
+                            VerticalAlignment="Top"
+                            Command="{x:Bind ViewModel.OpenDocumentCommand}" />
+                    </Grid>
 
                     <InfoBar
-                        x:Uid="RecordWarningsBar"
                         IsClosable="False"
-                        IsOpen="{x:Bind ViewModel.HasWarnings, Mode=OneWay}"
-                        Severity="Warning">
-                        <InfoBar.Content>
-                            <ItemsControl Margin="0,0,0,12" ItemsSource="{x:Bind ViewModel.Warnings}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="x:String">
-                                        <TextBlock Text="{x:Bind}" TextWrapping="Wrap" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </InfoBar.Content>
-                    </InfoBar>
-                    <InfoBar
-                        IsClosable="False"
-                        IsOpen="{x:Bind ViewModel.HasDoubts, Mode=OneWay}"
+                        IsOpen="{x:Bind ViewModel.HasChecks, Mode=OneWay}"
                         Severity="Warning"
-                        Title="{x:Bind ViewModel.DoubtsTitle, Mode=OneWay}">
+                        Title="{x:Bind ViewModel.ChecksTitle, Mode=OneWay}"
+                        Visibility="{x:Bind ViewModel.HasChecks, Mode=OneWay}">
                         <InfoBar.Content>
-                            <ItemsControl Margin="0,0,0,12" ItemsSource="{x:Bind ViewModel.Doubts}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="x:String">
-                                        <TextBlock Text="{x:Bind}" TextWrapping="Wrap" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                            <StackPanel Margin="0,0,0,12" Spacing="4">
+                                <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Doubts}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <TextBlock Text="{x:Bind}" TextWrapping="Wrap" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <ItemsControl IsTabStop="False" ItemsSource="{x:Bind ViewModel.Warnings}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <TextBlock Text="{x:Bind}" TextWrapping="Wrap" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
                         </InfoBar.Content>
                     </InfoBar>
 
@@ -213,7 +219,11 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <TextBlock x:Uid="ExamsHeader" VerticalAlignment="Center" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                            <Button x:Uid="CopyChosenButton" Grid.Column="1" Command="{x:Bind ViewModel.CopyChosenCommand}" />
+                            <Button
+                                x:Uid="CopyChosenButton"
+                                Grid.Column="1"
+                                Command="{x:Bind ViewModel.CopyChosenCommand}"
+                                Style="{StaticResource QuietButtonStyle}" />
                         </Grid>
                         <TextBlock
                             x:Uid="ExamsNote"
@@ -237,10 +247,7 @@
                                                 IsChecked="{x:Bind Chosen, Mode=TwoWay}" />
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                                 <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind Name}" TextWrapping="Wrap" />
-                                                <TextBlock
-                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                    Text="{x:Bind Reference, Mode=OneWay}"
-                                                    TextWrapping="Wrap" />
+                                                <TextBlock Style="{StaticResource SecondaryCaptionStyle}" Text="{x:Bind Reference, Mode=OneWay}" />
                                                 <TextBlock
                                                     Foreground="{ThemeResource SystemFillColorCautionBrush}"
                                                     Text="{x:Bind CheckText, Mode=OneWay}"
@@ -249,6 +256,7 @@
                                                 <TextBlock
                                                     x:Uid="ExamOutOfRange"
                                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                    TextWrapping="Wrap"
                                                     Visibility="{x:Bind OutOfRange, Mode=OneWay}" />
                                                 <TextBlock
                                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
@@ -272,13 +280,17 @@
                                             <StackPanel
                                                 Grid.Column="3"
                                                 VerticalAlignment="Center"
-                                                Orientation="Horizontal"
-                                                Spacing="8">
-                                                <Button x:Uid="CopyValueButton" Command="{x:Bind CopyCommand}" />
+                                                Orientation="Horizontal">
+                                                <Button x:Uid="CopyValueButton" Command="{x:Bind CopyCommand}" Style="{StaticResource IconButtonStyle}">
+                                                    <FontIcon FontSize="14" Glyph="&#xE8C8;" />
+                                                </Button>
                                                 <Button
                                                     x:Uid="WriteFromHereButton"
                                                     Command="{x:Bind WriteFromHereCommand}"
-                                                    Visibility="{x:Bind CanWriteFromHere, Mode=OneWay}" />
+                                                    Style="{StaticResource IconButtonStyle}"
+                                                    Visibility="{x:Bind CanWriteFromHere, Mode=OneWay}">
+                                                    <FontIcon FontSize="14" Glyph="&#xE765;" />
+                                                </Button>
                                             </StackPanel>
                                         </Grid>
                                     </DataTemplate>
@@ -319,12 +331,6 @@
                         x:Uid="RecordSkippedNote"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         TextWrapping="Wrap" />
-                    <InfoBar
-                        IsClosable="False"
-                        IsOpen="{x:Bind ViewModel.HasStatus, Mode=OneWay}"
-                        Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
-                        Severity="Success" />
-
                     <!-- Scrivere nel gestionale -->
                     <TextBlock x:Uid="TypingHeader" Margin="0,12,0,0" Style="{StaticResource BodyStrongTextBlockStyle}" />
                     <Border Style="{StaticResource CardBorderStyle}">
@@ -339,33 +345,45 @@
                                     MinWidth="320"
                                     IsEditable="True"
                                     ItemsSource="{x:Bind ViewModel.SuggestedTemplates}"
+                                    SizeChanged="OnTemplateBoxSizeChanged"
                                     Text="{x:Bind ViewModel.TypingTemplate, Mode=TwoWay}" />
                                 <TextBlock
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                     Text="{x:Bind ViewModel.TemplatePreview, Mode=OneWay}"
                                     TextWrapping="Wrap" />
                                 <TextBlock Text="{x:Bind ViewModel.TypingHelp}" TextWrapping="Wrap" />
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <Button
-                                        x:Uid="StartTypingButton"
-                                        Command="{x:Bind ViewModel.StartTypingCommand}"
-                                        Style="{StaticResource AccentButtonStyle}" />
+                                <InfoBar
+                                    x:Uid="HotkeyWarningBar"
+                                    IsClosable="False"
+                                    IsOpen="{x:Bind ViewModel.HasHotkeyWarning, Mode=OneWay}"
+                                    Message="{x:Bind ViewModel.HotkeyWarning, Mode=OneWay}"
+                                    Severity="Warning"
+                                    Visibility="{x:Bind ViewModel.HasHotkeyWarning, Mode=OneWay}" />
+                                <CheckBox x:Uid="PatientCheckedBox" IsChecked="{x:Bind ViewModel.PatientChecked, Mode=TwoWay}" />
+                                <Button
+                                    x:Uid="StartTypingButton"
+                                    Command="{x:Bind ViewModel.StartTypingCommand}"
+                                    Style="{StaticResource AccentButtonStyle}"
+                                    Visibility="{x:Bind ViewModel.CanStartTyping, Mode=OneWay}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind ViewModel.IsTyping, Mode=OneWay}">
                                     <Button x:Uid="StopTypingButton" Command="{x:Bind ViewModel.StopTypingCommand}" />
-                                    <Button x:Uid="SkipTypingButton" Command="{x:Bind ViewModel.SkipCommand}" />
-                                    <Button x:Uid="BackTypingButton" Command="{x:Bind ViewModel.BackCommand}" />
-                                    <Button x:Uid="ChangeProgramButton" Command="{x:Bind ViewModel.ChangeProgramCommand}" />
+                                    <Button x:Uid="SkipTypingButton" Command="{x:Bind ViewModel.SkipCommand}" Style="{StaticResource QuietButtonStyle}" />
+                                    <Button x:Uid="BackTypingButton" Command="{x:Bind ViewModel.BackCommand}" Style="{StaticResource QuietButtonStyle}" />
+                                    <Button x:Uid="ChangeProgramButton" Command="{x:Bind ViewModel.ChangeProgramCommand}" Style="{StaticResource QuietButtonStyle}" />
                                 </StackPanel>
                                 <InfoBar
                                     IsClosable="False"
                                     IsOpen="{x:Bind ViewModel.ShowTypingInfo, Mode=OneWay}"
                                     Message="{x:Bind ViewModel.TypingMessage, Mode=OneWay}"
-                                    Severity="Informational" />
+                                    Severity="Informational"
+                                    Visibility="{x:Bind ViewModel.ShowTypingInfo, Mode=OneWay}" />
                                 <InfoBar
                                     x:Uid="TypingRefusedBar"
                                     IsClosable="False"
                                     IsOpen="{x:Bind ViewModel.ShowTypingRefusal, Mode=OneWay}"
                                     Message="{x:Bind ViewModel.TypingMessage, Mode=OneWay}"
-                                    Severity="Warning" />
+                                    Severity="Warning"
+                                    Visibility="{x:Bind ViewModel.ShowTypingRefusal, Mode=OneWay}" />
                                 <StackPanel Spacing="4" Visibility="{x:Bind ViewModel.IsTyping, Mode=OneWay}">
                                     <TextBlock
                                         Style="{StaticResource BodyStrongTextBlockStyle}"
@@ -376,7 +394,8 @@
                                         x:Uid="TitleMismatchBar"
                                         IsClosable="False"
                                         IsOpen="{x:Bind ViewModel.TitleMismatch, Mode=OneWay}"
-                                        Severity="Error" />
+                                        Severity="Error"
+                                        Visibility="{x:Bind ViewModel.TitleMismatch, Mode=OneWay}" />
                                 </StackPanel>
                             </StackPanel>
                         </StackPanel>
@@ -384,18 +403,23 @@
 
                     <!-- Il documento -->
                     <Expander x:Uid="DocumentTextExpander" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-                        <StackPanel Spacing="12">
-                            <Button x:Uid="OpenDocumentFromRecordButton" Command="{x:Bind ViewModel.OpenDocumentCommand}" />
-                            <TextBlock Style="{StaticResource MonospaceTextStyle}" Text="{x:Bind ViewModel.DocumentText, Mode=OneWay}" />
-                        </StackPanel>
+                        <TextBlock Style="{StaticResource MonospaceTextStyle}" Text="{x:Bind ViewModel.DocumentText, Mode=OneWay}" />
                     </Expander>
 
                     <StackPanel Margin="0,12,0,24" Orientation="Horizontal" Spacing="8">
                         <Button x:Uid="DoneDeleteButton" Command="{x:Bind ViewModel.DoneAndDeleteCommand}" />
-                        <Button x:Uid="DoneKeepButton" Command="{x:Bind ViewModel.DoneAndKeepCommand}" />
+                        <Button x:Uid="DoneKeepButton" Command="{x:Bind ViewModel.DoneAndKeepCommand}" Style="{StaticResource QuietButtonStyle}" />
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>
+            <InfoBar
+                Grid.Row="1"
+                IsClosable="False"
+                IsOpen="{x:Bind ViewModel.HasStatus, Mode=OneWay}"
+                Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
+                Severity="Success"
+                Visibility="{x:Bind ViewModel.HasStatus, Mode=OneWay}" />
+            </Grid>
         </Grid>
     </Grid>
 </UserControl>

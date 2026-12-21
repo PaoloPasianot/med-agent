@@ -125,7 +125,7 @@ public sealed partial class RecipesViewModel : ObservableObject
     public ObservableCollection<RecipeParameterViewModel> Parameters { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelection))]
+    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(ShowPlaceholder))]
     [NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(EditSelectedCommand), nameof(DeleteSelectedCommand))]
     public partial RecipeItemViewModel? SelectedRecipe { get; set; }
 
@@ -134,9 +134,13 @@ public sealed partial class RecipesViewModel : ObservableObject
     public partial string ErrorMessage { get; set; } = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowPlaceholder))]
     public partial bool IsEmpty { get; set; } = true;
 
     public bool HasSelection => SelectedRecipe is { IsValid: true };
+
+    /// <summary>C'è un elenco ma non si è ancora scelto niente: la pagina dice che cosa fare.</summary>
+    public bool ShowPlaceholder => !IsEmpty && !HasSelection;
 
     /// <summary>L'editor è aperto (FR-230).</summary>
     [ObservableProperty]

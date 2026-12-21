@@ -1,3 +1,4 @@
+using MedAgent.Core.Browser;
 using MedAgent.Core.Permissions;
 
 namespace MedAgent.Core.Configuration;
@@ -159,6 +160,12 @@ public sealed class ToolOptions
 
     /// <summary>Il comando che legge un documento; vuoto: <c>strumenti/leggi</c> nella cartella di MedAgent.</summary>
     public string? DocumentReaderCommand { get; set; }
+
+    /// <summary>Il Python dell'installazione, che esegue <c>leggi.py</c>. Lo dice <c>medagent.json</c> o <c>medagent.conf</c>.</summary>
+    public string? Python { get; set; }
+
+    /// <summary>Dove cerca la casella del browser (FR-326): uno dei nomi di <see cref="WebSearch"/>.</summary>
+    public string SearchEngine { get; set; } = WebSearch.DefaultEngine;
 }
 
 /// <summary>Un server MCP locale (FR-070).</summary>
