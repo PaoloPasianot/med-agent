@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -42,6 +43,7 @@ public sealed partial class BrowserHost : ObservableObject, IBrowserHost, IBrows
     };
 
     private readonly AppPaths _paths;
+    private readonly MedAgentOptions _options;
     private readonly ResourceLoader _resources = new();
     private readonly List<Page> _pages = [];
     private readonly List<string> _notices = [];
@@ -55,7 +57,11 @@ public sealed partial class BrowserHost : ObservableObject, IBrowserHost, IBrows
     private int _downloadCount;
     private volatile Uri? _address;
 
-    public BrowserHost(AppPaths paths) => _paths = paths;
+    public BrowserHost(AppPaths paths, MedAgentOptions options)
+    {
+        _paths = paths;
+        _options = options;
+    }
 
     /// <summary>Una pagina, o una finestra aperta da una pagina.</summary>
     private sealed class Page(WebView2 view, Uri? opener)
@@ -117,6 +123,14 @@ public sealed partial class BrowserHost : ObservableObject, IBrowserHost, IBrows
     [ObservableProperty]
     public partial bool IsLoading { get; set; }
 
+    /// <summary>Dove vanno le parole che si cercano: si legge sotto la casella, prima di scrivere (FR-326).</summary>
+    [ObservableProperty]
+    public partial string SearchNote { get; set; } = "";
+
+    /// <summary>Il motore si sceglie nelle impostazioni: si rilegge ogni volta che la pagina si mostra.</summary>
+    public void RefreshSearchNote() => SearchNote = string.Format(
+        CultureInfo.CurrentCulture, _resources.GetString("BrowserSearchNote"), WebSearch.EngineOrDefault(_options.Tools.SearchEngine));
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMessage))]
     public partial string Message { get; set; } = "";
@@ -136,9 +150,10 @@ public sealed partial class BrowserHost : ObservableObject, IBrowserHost, IBrows
     [RelayCommand(CanExecute = nameof(CanGo))]
     private async Task GoAsync()
     {
-        if (BrowserTools.ParseAddress(AddressText) is not { } address)
+        var entry = WebSearch.Resolve(AddressText, _options.Tools.SearchEngine);
+        if (entry.Address is not { } address)
         {
-            Message = "Serve un indirizzo, come www.sito.it. MedAgent non cerca in rete quello che scrivi qui.";
+            Message = entry.Refusal;
             return;
         }
 

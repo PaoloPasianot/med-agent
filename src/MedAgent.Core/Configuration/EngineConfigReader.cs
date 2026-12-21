@@ -73,6 +73,7 @@ public static class EngineConfigReader
         Copy("modello_id", "Model:ModelId");
 
         Copy("modello_id", "Model:RecordsModelId");
+        Copy("py", "Tools:Python");
         if (!values.TryGetValue("py", out var python) || python.Length == 0)
         {
             return result;

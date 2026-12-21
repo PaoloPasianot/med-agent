@@ -22,7 +22,7 @@ public sealed class ModelCatalog
     public const string Clinical = "clinico";
 
     // Gli stessi di CATALOGO in pacchetto/router.py.
-    internal const string FastModel = "medgemma-2-e4b";
+    public const string FastModel = "medgemma-2-e4b";
     public const string ClinicalModel = "medgemma-2-26b";
 
     private readonly AppPaths _paths;

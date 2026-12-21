@@ -3,14 +3,14 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <Grid Padding="{StaticResource PagePadding}">
+    <Grid Padding="16,12,16,16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <StackPanel x:Name="Toolbar" Margin="0,0,0,12" Spacing="8">
-            <Grid ColumnSpacing="8">
+        <StackPanel x:Name="Toolbar" Margin="0,0,0,8" Spacing="8">
+            <Grid ColumnSpacing="4" Visibility="{x:Bind Host.HasPage, Mode=OneWay}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
@@ -19,14 +19,14 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Button x:Uid="BrowserBackButton" Command="{x:Bind Host.BackCommand}">
-                    <SymbolIcon Symbol="Back" />
+                <Button x:Uid="BrowserBackButton" Command="{x:Bind Host.BackCommand}" Style="{StaticResource IconButtonStyle}">
+                    <FontIcon FontSize="16" Glyph="&#xE72B;" />
                 </Button>
-                <Button x:Uid="BrowserForwardButton" Grid.Column="1" Command="{x:Bind Host.ForwardCommand}">
-                    <SymbolIcon Symbol="Forward" />
+                <Button x:Uid="BrowserForwardButton" Grid.Column="1" Command="{x:Bind Host.ForwardCommand}" Style="{StaticResource IconButtonStyle}">
+                    <FontIcon FontSize="16" Glyph="&#xE72A;" />
                 </Button>
-                <Button x:Uid="BrowserReloadButton" Grid.Column="2" Command="{x:Bind Host.ReloadCommand}">
-                    <SymbolIcon Symbol="Refresh" />
+                <Button x:Uid="BrowserReloadButton" Grid.Column="2" Command="{x:Bind Host.ReloadCommand}" Style="{StaticResource IconButtonStyle}">
+                    <FontIcon FontSize="16" Glyph="&#xE72C;" />
                 </Button>
                 <TextBox
                     x:Uid="BrowserAddressBox"
@@ -34,7 +34,13 @@
                     IsSpellCheckEnabled="False"
                     KeyDown="OnAddressKeyDown"
                     Text="{x:Bind Host.AddressText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                <Button x:Uid="BrowserGoButton" Grid.Column="4" Command="{x:Bind Host.GoCommand}" />
+                <Button
+                    x:Uid="BrowserGoButton"
+                    Grid.Column="4"
+                    Command="{x:Bind Host.GoCommand}"
+                    Style="{StaticResource IconButtonStyle}">
+                    <FontIcon FontSize="16" Glyph="&#xEBE7;" />
+                </Button>
                 <Button
                     x:Uid="BrowserCloseWindowButton"
                     Grid.Column="5"
@@ -48,7 +54,8 @@
             <InfoBar
                 IsOpen="{x:Bind Host.HasMessage, Mode=TwoWay}"
                 Message="{x:Bind Host.Message, Mode=OneWay}"
-                Severity="Informational" />
+                Severity="Informational"
+                Visibility="{x:Bind Host.HasMessage, Mode=OneWay}" />
         </StackPanel>
 
         <!-- Le pagine: una, e sopra le finestre che ha aperto -->
@@ -56,19 +63,49 @@
             Grid.Row="1"
             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
             BorderThickness="1"
-            CornerRadius="{ThemeResource ControlCornerRadius}">
+            CornerRadius="{ThemeResource OverlayCornerRadius}">
             <Grid x:Name="Stage" />
         </Border>
-        <TextBlock
-            x:Name="EmptyText"
-            x:Uid="BrowserEmpty"
-            Grid.Row="1"
-            MaxWidth="560"
-            Margin="24"
-            HorizontalAlignment="Center"
-            VerticalAlignment="Center"
-            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-            TextWrapping="Wrap"
-            Visibility="{x:Bind Host.HasNoPage, Mode=OneWay}" />
+        <!-- Senza una pagina aperta si comincia da qui, come nella chat: una casella al centro (FR-326) -->
+        <Grid x:Name="StartPanel" Grid.Row="1">
+            <StackPanel
+                MaxWidth="640"
+                Margin="24"
+                VerticalAlignment="Center"
+                Spacing="16"
+                Visibility="{x:Bind Host.HasNoPage, Mode=OneWay}">
+                <TextBlock
+                    x:Uid="BrowserStartTitle"
+                    HorizontalAlignment="Center"
+                    AutomationProperties.HeadingLevel="Level1"
+                    Style="{StaticResource TitleTextBlockStyle}" />
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox
+                        x:Name="SearchBox"
+                        x:Uid="BrowserSearchBox"
+                        IsSpellCheckEnabled="False"
+                        KeyDown="OnAddressKeyDown"
+                        Text="{x:Bind Host.AddressText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <Button
+                        x:Uid="BrowserSearchButton"
+                        Grid.Column="1"
+                        Command="{x:Bind Host.GoCommand}"
+                        Style="{StaticResource AccentButtonStyle}" />
+                </Grid>
+                <TextBlock
+                    HorizontalTextAlignment="Center"
+                    Style="{StaticResource SecondaryCaptionStyle}"
+                    Text="{x:Bind Host.SearchNote, Mode=OneWay}" />
+                <TextBlock
+                    x:Uid="BrowserEmpty"
+                    Margin="0,16,0,0"
+                    HorizontalTextAlignment="Center"
+                    Style="{StaticResource SecondaryTextStyle}" />
+            </StackPanel>
+        </Grid>
     </Grid>
 </UserControl>

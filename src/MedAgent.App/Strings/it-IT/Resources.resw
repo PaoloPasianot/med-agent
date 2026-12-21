@@ -25,7 +25,7 @@
     <value>Il modello è spento</value>
   </data>
   <data name="ModelStoppedBar.Message" xml:space="preserve">
-    <value>Per fare domande va avviato.</value>
+    <value>Per andare avanti va avviato.</value>
   </data>
   <data name="StartModelButton.Content" xml:space="preserve">
     <value>Avvia</value>
@@ -45,23 +45,11 @@
   <data name="Navigation.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Pagine di MedAgent</value>
   </data>
-  <data name="NavChat.Content" xml:space="preserve">
-    <value>Chat</value>
-  </data>
   <data name="NavHistory.Content" xml:space="preserve">
-    <value>Cronologia</value>
+    <value>Tutte le conversazioni</value>
   </data>
   <data name="NavRecipes.Content" xml:space="preserve">
-    <value>Ricette</value>
-  </data>
-  <data name="ReasoningExpander.Header" xml:space="preserve">
-    <value>Ragionamento</value>
-  </data>
-  <data name="ToolFailedBar.Title" xml:space="preserve">
-    <value>Non eseguito, o non riuscito</value>
-  </data>
-  <data name="ContextLabel.Text" xml:space="preserve">
-    <value>Contesto</value>
+    <value>Richieste pronte</value>
   </data>
   <data name="ContextGauge.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Contesto del modello occupato dalla conversazione</value>
@@ -72,38 +60,23 @@
   <data name="SummarizeButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>Il modello riassume la conversazione per fare spazio</value>
   </data>
-  <data name="NewChatButton.Content" xml:space="preserve">
-    <value>Nuova chat</value>
-  </data>
   <data name="MessageList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Conversazione</value>
   </data>
   <data name="EmptyTitle.Text" xml:space="preserve">
     <value>Come posso aiutarti?</value>
   </data>
-  <data name="EmptyBody.Text" xml:space="preserve">
-    <value>Scrivi una domanda, oppure trascina qui un documento e chiedimi di leggerlo: referti, esami, lettere di dimissione.</value>
-  </data>
   <data name="EmptyCaution.Text" xml:space="preserve">
-    <value>Lavoro solo su questo PC. Posso sbagliare: controlla sempre sul documento. Le decisioni sono tue.</value>
-  </data>
-  <data name="ApprovalCard.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Richiesta di conferma</value>
-  </data>
-  <data name="ApprovalTitle.Text" xml:space="preserve">
-    <value>MedAgent chiede il permesso di:</value>
-  </data>
-  <data name="AllowOnceButton.Content" xml:space="preserve">
-    <value>Consenti</value>
+    <value>MedAgent può sbagliare: controlla sempre sul documento. Le decisioni sono tue. Lavora solo su questo PC.</value>
   </data>
   <data name="AlwaysAllowButton.Content" xml:space="preserve">
     <value>Consenti sempre</value>
   </data>
   <data name="DenyButton.Content" xml:space="preserve">
-    <value>Rifiuta</value>
+    <value>Nega</value>
   </data>
   <data name="InputBox.PlaceholderText" xml:space="preserve">
-    <value>Scrivi un messaggio. Invio per mandare, Maiusc+Invio per andare a capo.</value>
+    <value>Fai una domanda, o trascina qui un documento</value>
   </data>
   <data name="InputBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Messaggio</value>
@@ -111,47 +84,32 @@
   <data name="RetryButton.Content" xml:space="preserve">
     <value>Riprova</value>
   </data>
-  <data name="StopButton.Content" xml:space="preserve">
-    <value>Stop</value>
-  </data>
-  <data name="SendButton.Content" xml:space="preserve">
-    <value>Invia</value>
-  </data>
   <data name="HistoryTitle.Text" xml:space="preserve">
-    <value>Cronologia</value>
-  </data>
-  <data name="DeleteAllButton.Content" xml:space="preserve">
-    <value>Cancella tutto</value>
+    <value>Conversazioni</value>
   </data>
   <data name="HistoryEmpty.Text" xml:space="preserve">
-    <value>Nessuna conversazione salvata.</value>
+    <value>Nessuna conversazione da mostrare.</value>
   </data>
   <data name="SessionList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Conversazioni salvate</value>
   </data>
-  <data name="RenameButton.Content" xml:space="preserve">
-    <value>Rinomina</value>
-  </data>
-  <data name="DeleteButton.Content" xml:space="preserve">
-    <value>Cancella</value>
-  </data>
   <data name="RecipesTitle.Text" xml:space="preserve">
-    <value>Ricette</value>
+    <value>Richieste pronte</value>
   </data>
   <data name="RecipesEmpty.Text" xml:space="preserve">
-    <value>Nessuna ricetta nella cartella ricette di MedAgent.</value>
+    <value>Nessuna richiesta pronta. Scrivi una volta sola le domande che fai spesso, con i campi da riempire: poi basta sceglierle.</value>
   </data>
   <data name="RecipeList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Ricette</value>
+    <value>Richieste pronte</value>
   </data>
   <data name="BrowseButton.Content" xml:space="preserve">
     <value>Sfoglia…</value>
   </data>
   <data name="RecipeErrorBar.Title" xml:space="preserve">
-    <value>La ricetta non può partire</value>
+    <value>La richiesta pronta non può partire</value>
   </data>
   <data name="RunRecipeButton.Content" xml:space="preserve">
-    <value>Avvia la ricetta</value>
+    <value>Avvia la richiesta</value>
   </data>
   <data name="SettingsTitle.Text" xml:space="preserve">
     <value>Impostazioni</value>
@@ -159,20 +117,11 @@
   <data name="PermissionsHeader.Text" xml:space="preserve">
     <value>Permessi</value>
   </data>
-  <data name="AskAlwaysSwitch.Header" xml:space="preserve">
-    <value>Chiedi conferma anche per leggere documenti e cartelle</value>
-  </data>
-  <data name="AskAlwaysSwitch.OnContent" xml:space="preserve">
-    <value>Chiedi sempre</value>
-  </data>
-  <data name="AskAlwaysSwitch.OffContent" xml:space="preserve">
-    <value>Chiedi solo per le modifiche</value>
-  </data>
   <data name="PermissionsNote.Text" xml:space="preserve">
-    <value>Per modificare un file o eseguire un comando MedAgent chiede sempre. Un comando non si può autorizzare una volta per tutte. Vale dalla prossima conversazione.</value>
+    <value>Per modificare un file o eseguire un comando MedAgent chiede sempre. Vale dalla prossima conversazione.</value>
   </data>
   <data name="RulesHeader.Text" xml:space="preserve">
-    <value>Scelte salvate</value>
+    <value>Scelte salvate con «Consenti sempre»</value>
   </data>
   <data name="RulesEmpty.Text" xml:space="preserve">
     <value>Nessuna scelta salvata.</value>
@@ -187,16 +136,16 @@
     <value>Dimentica</value>
   </data>
   <data name="ToolsHeader.Text" xml:space="preserve">
-    <value>Strumenti</value>
+    <value>Che cosa può usare</value>
   </data>
   <data name="ToolsNote.Text" xml:space="preserve">
-    <value>Vale dalla prossima conversazione.</value>
+    <value>Le modifiche valgono dalla prossima conversazione.</value>
   </data>
   <data name="ModelHeader.Text" xml:space="preserve">
     <value>Modello</value>
   </data>
   <data name="PrivacyNote.Text" xml:space="preserve">
-    <value>Il modello gira su questo PC e le conversazioni restano in questa cartella:</value>
+    <value>Il modello gira su questo PC. Le conversazioni e le impostazioni restano in questa cartella:</value>
   </data>
   <data name="DialogCancel" xml:space="preserve">
     <value>Annulla</value>
@@ -204,20 +153,11 @@
   <data name="DialogOk" xml:space="preserve">
     <value>OK</value>
   </data>
-  <data name="NavChat.AccessKey" xml:space="preserve">
-    <value>C</value>
-  </data>
   <data name="NavHistory.AccessKey" xml:space="preserve">
     <value>O</value>
   </data>
   <data name="NavRecipes.AccessKey" xml:space="preserve">
     <value>R</value>
-  </data>
-  <data name="NewChatButton.AccessKey" xml:space="preserve">
-    <value>N</value>
-  </data>
-  <data name="NewChatButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>Nuova chat (Ctrl+N)</value>
   </data>
   <data name="SummarizeButton.AccessKey" xml:space="preserve">
     <value>U</value>
@@ -234,50 +174,26 @@
   <data name="RetryButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>Richiama il modello sull'ultimo messaggio</value>
   </data>
-  <data name="CopyButton.Content" xml:space="preserve">
-    <value>Copia</value>
-  </data>
   <data name="CopyButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>Copia la risposta negli appunti</value>
-  </data>
-  <data name="EditLastButton.Content" xml:space="preserve">
-    <value>Modifica</value>
+    <value>Copia la risposta</value>
   </data>
   <data name="EditLastButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>Correggi il tuo ultimo messaggio</value>
-  </data>
-  <data name="RegenerateButton.Content" xml:space="preserve">
-    <value>Rifai</value>
+    <value>Correggi questo messaggio</value>
   </data>
   <data name="RegenerateButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>Rifà l'ultima risposta</value>
-  </data>
-  <data name="EditingBar.Title" xml:space="preserve">
-    <value>Stai correggendo l'ultimo messaggio</value>
-  </data>
-  <data name="EditingBar.Message" xml:space="preserve">
-    <value>All'invio sostituisce il messaggio e la sua risposta.</value>
+    <value>Rifai la risposta</value>
   </data>
   <data name="CancelEditButton.Content" xml:space="preserve">
     <value>Annulla</value>
   </data>
-  <data name="AttachButton.Content" xml:space="preserve">
-    <value>Allega</value>
-  </data>
   <data name="AttachButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>Scegli uno o più documenti</value>
+    <value>Allega documenti</value>
   </data>
   <data name="SearchBox.PlaceholderText" xml:space="preserve">
     <value>Cerca nelle conversazioni</value>
   </data>
   <data name="SearchBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Cerca nelle conversazioni</value>
-  </data>
-  <data name="ExportButton.Content" xml:space="preserve">
-    <value>Esporta</value>
-  </data>
-  <data name="ExportButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>Salva la conversazione in un file</value>
   </data>
   <data name="ModelRunningText.Text" xml:space="preserve">
     <value>Il modello è acceso.</value>
@@ -293,9 +209,6 @@
   </data>
   <data name="StopModelButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>Ferma il modello e libera la memoria del PC</value>
-  </data>
-  <data name="ExtensionsHeader.Text" xml:space="preserve">
-    <value>Estensioni</value>
   </data>
   <data name="ExtensionsNote.Text" xml:space="preserve">
     <value>Un'estensione è un programma già installato su questo PC che dà all'agente altri strumenti. Parte con la telemetria spenta e senza rete. Leggere non chiede conferma; ogni altra azione sì.</value>
@@ -331,16 +244,10 @@
     <value>Salva</value>
   </data>
   <data name="NewRecipeButton.Content" xml:space="preserve">
-    <value>Nuova ricetta</value>
+    <value>Nuova richiesta pronta</value>
   </data>
   <data name="NewFromConversationButton.Content" xml:space="preserve">
     <value>Dalla conversazione aperta</value>
-  </data>
-  <data name="EditRecipeButton.Content" xml:space="preserve">
-    <value>Modifica</value>
-  </data>
-  <data name="DeleteRecipeButton.Content" xml:space="preserve">
-    <value>Cancella</value>
   </data>
   <data name="EditTitleBox.Header" xml:space="preserve">
     <value>Titolo</value>
@@ -349,7 +256,7 @@
     <value>Che cosa fa</value>
   </data>
   <data name="EditVariablesNote.Text" xml:space="preserve">
-    <value>Dove va un valore scrivi il suo nome tra doppie graffe, per esempio {{ referto }}: diventa un parametro da riempire quando la ricetta parte.</value>
+    <value>Dove va un valore scrivi il suo nome tra doppie graffe, per esempio {{ referto }}: diventa un parametro da riempire quando la richiesta parte.</value>
   </data>
   <data name="EditInstructionsBox.Header" xml:space="preserve">
     <value>Istruzioni per l'agente (facoltative)</value>
@@ -361,16 +268,16 @@
     <value>Che cosa chiedere al medico</value>
   </data>
   <data name="ParameterIsFileSwitch.Header" xml:space="preserve">
-    <value>È un documento: nella ricetta entra il suo testo</value>
+    <value>È un documento: nella richiesta entra il suo testo</value>
   </data>
   <data name="ParameterDefaultBox.Header" xml:space="preserve">
     <value>Valore se non indicato (vuoto: obbligatorio)</value>
   </data>
   <data name="EditUseToolsSwitch.Header" xml:space="preserve">
-    <value>La ricetta può usare gli strumenti dell'agente</value>
+    <value>La richiesta può usare gli strumenti dell'agente</value>
   </data>
   <data name="EditorErrorBar.Title" xml:space="preserve">
-    <value>La ricetta non si può salvare</value>
+    <value>La richiesta pronta non si può salvare</value>
   </data>
   <data name="SaveRecipeButton.Content" xml:space="preserve">
     <value>Salva</value>
@@ -379,13 +286,10 @@
     <value>Annulla</value>
   </data>
   <data name="DesktopHeader.Text" xml:space="preserve">
-    <value>Controllo del desktop</value>
-  </data>
-  <data name="DesktopControlSwitch.Header" xml:space="preserve">
-    <value>L'agente può vedere e usare gli altri programmi</value>
+    <value>Altri programmi, con mouse e tastiera</value>
   </data>
   <data name="DesktopNote.Text" xml:space="preserve">
-    <value>L'agente vede le finestre aperte e i loro controlli, e può fare clic, scrivere e premere tasti. Guardare non chiede conferma. Ogni azione chiede conferma e dice su quale controllo di quale finestra; non si può autorizzare una volta per tutte. È lento: il modello ragiona prima di ogni azione. Vale dalla prossima conversazione.</value>
+    <value>L'agente vede le finestre aperte senza chiedere; ogni clic e ogni testo chiede conferma e dice in quale finestra. È lento: il modello ragiona prima di ogni azione.</value>
   </data>
   <data name="NavRecords.Content" xml:space="preserve">
     <value>Schede</value>
@@ -430,7 +334,7 @@
     <value>Dal documento alla scheda</value>
   </data>
   <data name="RecordsHowText.Text" xml:space="preserve">
-    <value>Salva o stampa in PDF un documento nella cartella di arrivo, oppure sceglilo con «Aggiungi documenti». MedAgent lo legge e ne prepara la scheda: paziente, esami, diagnosi, terapie. Tu la rileggi, correggi quel che serve e la scrivi nel gestionale. La cartella di arrivo è questa:</value>
+    <value>Salva o stampa in PDF un documento nella cartella di arrivo, oppure sceglilo con «Aggiungi documenti». MedAgent ne prepara la scheda con paziente, esami, diagnosi e terapie: la rileggi, la correggi e la scrivi nel gestionale. La cartella di arrivo è questa:</value>
   </data>
   <data name="RecordsWaitingNote.Text" xml:space="preserve">
     <value>Di solito uno o due minuti per documento. Il modello legge un documento alla volta e solo quando è acceso; puoi fare altro e tornare dopo.</value>
@@ -444,17 +348,8 @@
   <data name="OpenDocumentButton.Content" xml:space="preserve">
     <value>Apri il documento</value>
   </data>
-  <data name="RecordReviewBar.Title" xml:space="preserve">
-    <value>Trascrizione automatica: da rileggere prima di usarla</value>
-  </data>
-  <data name="RecordReviewBar.Message" xml:space="preserve">
-    <value>Ogni voce è stata ricercata nel testo del documento: quelle non ritrovate sono segnate.</value>
-  </data>
   <data name="PatientCheckedBox.Content" xml:space="preserve">
     <value>Ho controllato: nel gestionale è aperto questo paziente</value>
-  </data>
-  <data name="RecordWarningsBar.Title" xml:space="preserve">
-    <value>Avvisi</value>
   </data>
   <data name="RecordEmptyNote.Text" xml:space="preserve">
     <value>Nel documento non ho trovato esami, diagnosi, terapie o consigli.</value>
@@ -477,14 +372,8 @@
   <data name="ExamWritten.Text" xml:space="preserve">
     <value>Scritto nel gestionale</value>
   </data>
-  <data name="CopyValueButton.Content" xml:space="preserve">
-    <value>Copia</value>
-  </data>
   <data name="CopyValueButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>Copia il risultato negli appunti</value>
-  </data>
-  <data name="WriteFromHereButton.Content" xml:space="preserve">
-    <value>Scrivi da qui</value>
   </data>
   <data name="WriteFromHereButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>Il prossimo valore scritto nel gestionale sarà questo</value>
@@ -503,9 +392,6 @@
   </data>
   <data name="TherapySuspended.Text" xml:space="preserve">
     <value>SOSPESA: non è una terapia in corso</value>
-  </data>
-  <data name="CopyStatementButton.Content" xml:space="preserve">
-    <value>Copia</value>
   </data>
   <data name="CopyStatementButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>Copia questa voce negli appunti</value>
@@ -571,19 +457,13 @@
     <value>Cose da fare</value>
   </data>
   <data name="TodoHeader.Text" xml:space="preserve">
-    <value>Cose da fare</value>
-  </data>
-  <data name="TodoListSwitch.Header" xml:space="preserve">
-    <value>L'agente tiene un elenco delle cose da fare</value>
+    <value>Elenco delle cose da fare</value>
   </data>
   <data name="TodoNote.Text" xml:space="preserve">
-    <value>Per un compito in più passi l'agente si scrive un elenco e lo aggiorna man mano; lo vedi accanto alla chat. Allunga un poco le istruzioni che il modello legge a ogni domanda. Vale dalla prossima conversazione.</value>
-  </data>
-  <data name="SkillsHeader.Text" xml:space="preserve">
-    <value>Skill</value>
+    <value>Per un compito in più passi l'agente si scrive un elenco e lo aggiorna; lo vedi sopra la casella della chat.</value>
   </data>
   <data name="SkillsNote.Text" xml:space="preserve">
-    <value>Una skill è un'istruzione pronta per un compito preciso: una cartella con dentro un file SKILL.md. Il modello ne vede l'elenco e carica quella che serve. Gli script di una skill non vengono eseguiti. Valgono dalla prossima conversazione.</value>
+    <value>Una skill è una cartella con dentro un file SKILL.md. Il modello ne vede l'elenco e carica quella che serve; i suoi script non vengono eseguiti. Valgono dalla prossima conversazione.</value>
   </data>
   <data name="SkillsEmpty.Text" xml:space="preserve">
     <value>Nessuna skill installata.</value>
@@ -601,7 +481,7 @@
     <value>Dalla prossima domanda la chat usa il modello scelto</value>
   </data>
   <data name="ModelChoiceNote.Text" xml:space="preserve">
-    <value>«veloce» (MedGemma 2 E4B) è per le domande di tutti i giorni; «clinico» (MedGemma 2 26B) è più accurato e molto più lento. Il cambio non ferma niente e vale dalla prossima domanda, finché MedAgent resta aperto; dopo il cambio la prima risposta può farsi aspettare qualche minuto, mentre il modello viene caricato. Le schede usano sempre il veloce.</value>
+    <value>«veloce» (MedGemma 2 E4B) è per le domande di tutti i giorni; «clinico» (MedGemma 2 26B) è più accurato e molto più lento. Il cambio vale dalla prossima domanda, che può farsi aspettare qualche minuto. Le schede usano sempre il veloce.</value>
   </data>
   <data name="NavWorks.Content" xml:space="preserve">
     <value>Lavori</value>
@@ -621,18 +501,6 @@
   <data name="NavBrowser.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>Le pagine web che MedAgent può usare</value>
   </data>
-  <data name="WorkWaitingBar.Title" xml:space="preserve">
-    <value>Un lavoro chiede il permesso di:</value>
-  </data>
-  <data name="ShowWorkButton.Content" xml:space="preserve">
-    <value>Vedi</value>
-  </data>
-  <data name="ChatWaitingBar.Title" xml:space="preserve">
-    <value>La chat chiede il permesso di:</value>
-  </data>
-  <data name="ShowChatButton.Content" xml:space="preserve">
-    <value>Vedi</value>
-  </data>
   <data name="WorkRunningBar.Title" xml:space="preserve">
     <value>Un lavoro sta usando il PC: mouse e tastiera possono muoversi da soli</value>
   </data>
@@ -649,7 +517,7 @@
     <value>I lavori sono bloccati: manca il modello clinico</value>
   </data>
   <data name="WorksBlockedBar.Message" xml:space="preserve">
-    <value>Il modello veloce, da solo, può scrivere un dato sbagliato e dire di aver finito. Per far partire i lavori, anche quelli a orario, installa il modello clinico con «INSTALLA.bat 26b»: occupa altri 17 GB. Quelli già scritti restano.</value>
+    <value>I lavori si scrivono ma non partono: il modello veloce, da solo, può scrivere un dato sbagliato e dire di aver finito. Il modello clinico si installa con «INSTALLA.bat 26b» e occupa altri 17 GB.</value>
   </data>
   <data name="WorksOtherWindowBar.Title" xml:space="preserve">
     <value>MedAgent è aperto due volte</value>
@@ -657,32 +525,14 @@
   <data name="WorksOtherWindowBar.Message" xml:space="preserve">
     <value>I lavori partono dall'altra finestra, non da questa. Chiudi una delle due.</value>
   </data>
-  <data name="WorkApprovalCard.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Un lavoro chiede conferma</value>
-  </data>
-  <data name="WorkApprovalTitle.Text" xml:space="preserve">
-    <value>Il lavoro è fermo: questa azione la decidi tu</value>
-  </data>
-  <data name="WorkAllowButton.Content" xml:space="preserve">
-    <value>Consenti</value>
-  </data>
-  <data name="WorkDenyButton.Content" xml:space="preserve">
-    <value>Nega</value>
-  </data>
   <data name="NewWorkButton.Content" xml:space="preserve">
     <value>Nuovo lavoro</value>
   </data>
   <data name="RunWorkButton.Content" xml:space="preserve">
     <value>Esegui adesso</value>
   </data>
-  <data name="EditWorkButton.Content" xml:space="preserve">
-    <value>Modifica</value>
-  </data>
-  <data name="DeleteWorkButton.Content" xml:space="preserve">
-    <value>Cancella</value>
-  </data>
   <data name="WorksEmpty.Text" xml:space="preserve">
-    <value>Un lavoro è un'attività che descrivi con parole tue e che MedAgent esegue, subito o a un'ora stabilita: per esempio aprire il portale del laboratorio, leggere gli esami arrivati e riportarli nel gestionale. Può usare le pagine web e i programmi di questo PC con mouse e tastiera. Scegli tu in quali può agire da solo.</value>
+    <value>Un lavoro è un'attività che descrivi con parole tue e che MedAgent esegue, subito o a un'ora stabilita: per esempio aprire il portale del laboratorio, leggere gli esami arrivati e riportarli nel gestionale. Scegli tu in quali programmi e siti può agire da solo.</value>
   </data>
   <data name="WorkList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Lavori salvati</value>
@@ -787,10 +637,7 @@
     <value>Indirizzo della pagina</value>
   </data>
   <data name="BrowserAddressBox.PlaceholderText" xml:space="preserve">
-    <value>www.sito.it</value>
-  </data>
-  <data name="BrowserGoButton.Content" xml:space="preserve">
-    <value>Vai</value>
+    <value>Cerca, o scrivi un indirizzo</value>
   </data>
   <data name="BrowserCloseWindowButton.Content" xml:space="preserve">
     <value>Chiudi questa finestra</value>
@@ -799,18 +646,423 @@
     <value>La pagina si sta aprendo</value>
   </data>
   <data name="BrowserEmpty.Text" xml:space="preserve">
-    <value>Qui si aprono le pagine che MedAgent può leggere e usare. Entra tu nei siti con il tuo accesso: MedAgent non vede e non scrive le password. I documenti scaricati vanno nella cartella di arrivo.</value>
+    <value>Qui si aprono anche le pagine che MedAgent legge e usa. L'accesso ai siti lo fai tu: MedAgent non vede e non scrive le password. I documenti scaricati vanno nella cartella di arrivo.</value>
   </data>
   <data name="BrowserHeader.Text" xml:space="preserve">
-    <value>Browser</value>
-  </data>
-  <data name="BrowserSwitch.Header" xml:space="preserve">
-    <value>L'agente può usare le pagine web</value>
+    <value>Pagine web</value>
   </data>
   <data name="BrowserNote.Text" xml:space="preserve">
-    <value>Nella chat ogni azione su una pagina chiede conferma; in un lavoro vale l'elenco dei siti che hai scritto. Il browser di MedAgent è separato da Edge e Chrome: i tuoi accessi restano su questo PC. La scelta vale dalla prossima conversazione.</value>
+    <value>Nella chat ogni azione su una pagina chiede conferma; in un lavoro vale l'elenco dei siti che hai scritto. Il browser di MedAgent è separato da Edge e Chrome.</value>
   </data>
   <data name="ClearBrowserDataButton.Content" xml:space="preserve">
     <value>Cancella i dati di navigazione</value>
+  </data>
+  <data name="NavRecipes.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Le domande che fai spesso, con i campi da riempire</value>
+  </data>
+  <data name="NavGuide.Content" xml:space="preserve">
+    <value>Guida</value>
+  </data>
+  <data name="NavGuide.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Come si usa MedAgent</value>
+  </data>
+  <data name="GuideTitle.Text" xml:space="preserve">
+    <value>Guida</value>
+  </data>
+  <data name="GuideIntro.Text" xml:space="preserve">
+    <value>MedAgent è un assistente che lavora su questo PC. Ecco che cosa fa, un passo alla volta.</value>
+  </data>
+  <data name="GuideChatTitle.Text" xml:space="preserve">
+    <value>1. Fai una domanda</value>
+  </data>
+  <data name="GuideChatText.Text" xml:space="preserve">
+    <value>Scrivi, oppure trascina nella chat un referto, un esame o una lettera e chiedi di leggerlo. Il modello può sbagliare: controlla sempre sul documento.</value>
+  </data>
+  <data name="GuideChatButton.Content" xml:space="preserve">
+    <value>Apri la chat</value>
+  </data>
+  <data name="GuideRecordsTitle.Text" xml:space="preserve">
+    <value>2. Dal documento alla scheda</value>
+  </data>
+  <data name="GuideRecordsText.Text" xml:space="preserve">
+    <value>I documenti salvati nella cartella di arrivo diventano schede con paziente, esami, diagnosi e terapie. Le voci da controllare sono in alto; la scheda si corregge, si copia e si scrive nel gestionale.</value>
+  </data>
+  <data name="GuideRecordsButton.Content" xml:space="preserve">
+    <value>Apri le schede</value>
+  </data>
+  <data name="GuideWorksTitle.Text" xml:space="preserve">
+    <value>3. Fai fare un lavoro</value>
+  </data>
+  <data name="GuideWorksText.Text" xml:space="preserve">
+    <value>Descrivi un compito con parole tue: MedAgent lo esegue con le pagine web e i programmi che elenchi, subito o a un'ora stabilita. Per inviare, firmare, emettere ricette, cancellare o pagare si ferma e chiede a te. Ctrl+Alt+Q lo ferma da qualunque programma. Serve il modello clinico.</value>
+  </data>
+  <data name="GuideWorksButton.Content" xml:space="preserve">
+    <value>Apri i lavori</value>
+  </data>
+  <data name="GuidePermissionTitle.Text" xml:space="preserve">
+    <value>4. Il permesso lo dai tu</value>
+  </data>
+  <data name="GuidePermissionText.Text" xml:space="preserve">
+    <value>Prima di un'azione che chiede il tuo permesso MedAgent la scrive per intero e aspetta: Consenti o Nega. La richiesta compare sopra la casella della chat e, se sei su un'altra pagina, in cima a quella.</value>
+  </data>
+  <data name="GuideBrowserTitle.Text" xml:space="preserve">
+    <value>5. Le pagine web</value>
+  </data>
+  <data name="GuideBrowserText.Text" xml:space="preserve">
+    <value>Nella pagina Browser cerchi in rete, apri i siti e vedi le pagine che MedAgent usa. L'accesso ai portali lo fai tu: MedAgent non vede e non scrive le password.</value>
+  </data>
+  <data name="GuideBrowserButton.Content" xml:space="preserve">
+    <value>Apri il browser</value>
+  </data>
+  <data name="GuideRecipesTitle.Text" xml:space="preserve">
+    <value>6. Richieste pronte</value>
+  </data>
+  <data name="GuideRecipesText.Text" xml:space="preserve">
+    <value>Le domande che fai spesso, scritte una volta con i campi da riempire, come «Analizza referto». Le trovi anche accanto alla casella della chat; una conversazione riuscita si salva dal suo menu «…».</value>
+  </data>
+  <data name="GuideRecipesButton.Content" xml:space="preserve">
+    <value>Apri le richieste pronte</value>
+  </data>
+  <data name="GuideHistoryTitle.Text" xml:space="preserve">
+    <value>7. Riprendi una conversazione</value>
+  </data>
+  <data name="GuideHistoryText.Text" xml:space="preserve">
+    <value>Le ultime conversazioni sono nella barra a sinistra, le altre in «Tutte le conversazioni». Con il pulsante «…» si rinominano, si esportano e si cancellano.</value>
+  </data>
+  <data name="GuideHistoryButton.Content" xml:space="preserve">
+    <value>Apri le conversazioni</value>
+  </data>
+  <data name="GuidePrivacyTitle.Text" xml:space="preserve">
+    <value>8. Resta tutto su questo PC</value>
+  </data>
+  <data name="GuidePrivacyText.Text" xml:space="preserve">
+    <value>Domande, documenti e conversazioni non escono dal PC. In rete vanno solo le pagine web del Browser, le parole che ci cerchi e quello che tu permetti di scriverci. Il modello, i permessi e gli strumenti si scelgono nelle Impostazioni.</value>
+  </data>
+  <data name="GuidePrivacyButton.Content" xml:space="preserve">
+    <value>Apri le impostazioni</value>
+  </data>
+  <data name="GuideFooter.Text" xml:space="preserve">
+    <value>La guida si riapre quando vuoi dalla voce Guida, in fondo alla barra a sinistra.</value>
+  </data>
+  <data name="NavNewChat.Content" xml:space="preserve">
+    <value>Nuova chat</value>
+  </data>
+  <data name="NavNewChat.AccessKey" xml:space="preserve">
+    <value>N</value>
+  </data>
+  <data name="NavNewChat.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Nuova chat (Ctrl+N)</value>
+  </data>
+  <data name="NavRecent.Content" xml:space="preserve">
+    <value>Conversazioni</value>
+  </data>
+  <data name="NavHistory.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Cerca, rinomina, esporta e cancella</value>
+  </data>
+  <data name="ChatActions" xml:space="preserve">
+    <value>Altro</value>
+  </data>
+  <data name="ChatRename" xml:space="preserve">
+    <value>Rinomina</value>
+  </data>
+  <data name="ChatExport" xml:space="preserve">
+    <value>Esporta</value>
+  </data>
+  <data name="ChatDelete" xml:space="preserve">
+    <value>Cancella</value>
+  </data>
+  <data name="ChatSummarize" xml:space="preserve">
+    <value>Riassumi per fare spazio</value>
+  </data>
+  <data name="ChatSaveRecipe" xml:space="preserve">
+    <value>Salva come richiesta pronta</value>
+  </data>
+  <data name="ChatMenuButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Azioni sulla conversazione</value>
+  </data>
+  <data name="ChatMenuButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Altro</value>
+  </data>
+  <data name="WorkApproval.Heading" xml:space="preserve">
+    <value>Un lavoro chiede il permesso di:</value>
+  </data>
+  <data name="ChatApproval.Heading" xml:space="preserve">
+    <value>La chat chiede il permesso di:</value>
+  </data>
+  <data name="OwnApproval.Heading" xml:space="preserve">
+    <value>MedAgent chiede il permesso di:</value>
+  </data>
+  <data name="OwnWorkApproval.Heading" xml:space="preserve">
+    <value>Il lavoro è fermo: questa azione la decidi tu</value>
+  </data>
+  <data name="AllowButton.Content" xml:space="preserve">
+    <value>Consenti</value>
+  </data>
+  <data name="ShowRequestButton.Content" xml:space="preserve">
+    <value>Vedi</value>
+  </data>
+  <data name="ToolFailedIcon.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Non eseguito, o non riuscito</value>
+  </data>
+  <data name="ToolFailedIcon.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Non eseguito, o non riuscito</value>
+  </data>
+  <data name="ToolFailedText.Text" xml:space="preserve">
+    <value>Non eseguito, o non riuscito.</value>
+  </data>
+  <data name="WaitingText.Text" xml:space="preserve">
+    <value>Sta lavorando…</value>
+  </data>
+  <data name="ChatModelStopped.Text" xml:space="preserve">
+    <value>Il modello è spento: per fare domande va avviato.</value>
+  </data>
+  <data name="ChatModelStarting.Text" xml:space="preserve">
+    <value>Avvio del modello. Dopo l'accensione del PC la prima volta può volerci qualche minuto.</value>
+  </data>
+  <data name="UsageHighText.Text" xml:space="preserve">
+    <value>La conversazione ha quasi riempito la memoria del modello. Riassumila per continuare, o cominciane una nuova.</value>
+  </data>
+  <data name="EditingText.Text" xml:space="preserve">
+    <value>Stai correggendo l'ultimo messaggio: all'invio sostituisce quello di prima e la sua risposta.</value>
+  </data>
+  <data name="TodosExpander.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Cose da fare</value>
+  </data>
+  <data name="AttachmentList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Documenti allegati</value>
+  </data>
+  <data name="ChatRecipesButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Usa una richiesta pronta</value>
+  </data>
+  <data name="ChatRecipesButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Usa una richiesta pronta</value>
+  </data>
+  <data name="RecipesManage" xml:space="preserve">
+    <value>Tutte le richieste pronte</value>
+  </data>
+  <data name="UsageButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Memoria della conversazione</value>
+  </data>
+  <data name="UsageButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Memoria della conversazione</value>
+  </data>
+  <data name="UsageNote.Text" xml:space="preserve">
+    <value>Quanto occupa la conversazione di quello che il modello riesce a tenere a mente. Se si riempie, riassumila.</value>
+  </data>
+  <data name="ModelButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Modello</value>
+  </data>
+  <data name="ModelButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Scegli, avvia o ferma il modello</value>
+  </data>
+  <data name="ModelFast" xml:space="preserve">
+    <value>Veloce: per le domande di tutti i giorni</value>
+  </data>
+  <data name="ModelClinical" xml:space="preserve">
+    <value>Clinico: più accurato, molto più lento</value>
+  </data>
+  <data name="ModelStart" xml:space="preserve">
+    <value>Avvia il modello</value>
+  </data>
+  <data name="ModelStop" xml:space="preserve">
+    <value>Ferma il modello e libera la memoria</value>
+  </data>
+  <data name="ModelSettings" xml:space="preserve">
+    <value>Impostazioni</value>
+  </data>
+  <data name="SuggestRead.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Leggi un documento</value>
+  </data>
+  <data name="SuggestReadText.Text" xml:space="preserve">
+    <value>Leggi un documento</value>
+  </data>
+  <data name="SuggestRecord.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Prepara una scheda</value>
+  </data>
+  <data name="SuggestRecordText.Text" xml:space="preserve">
+    <value>Prepara una scheda</value>
+  </data>
+  <data name="SuggestWork.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Programma un lavoro</value>
+  </data>
+  <data name="SuggestWorkText.Text" xml:space="preserve">
+    <value>Programma un lavoro</value>
+  </data>
+  <data name="SuggestRecipe.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Richieste pronte</value>
+  </data>
+  <data name="SuggestRecipeText.Text" xml:space="preserve">
+    <value>Richieste pronte</value>
+  </data>
+  <data name="CopyButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Copia</value>
+  </data>
+  <data name="EditLastButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Modifica</value>
+  </data>
+  <data name="RegenerateButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Rifai</value>
+  </data>
+  <data name="AttachButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Allega</value>
+  </data>
+  <data name="SendButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Invia</value>
+  </data>
+  <data name="StopButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="HistoryMenuButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Azioni su tutte le conversazioni</value>
+  </data>
+  <data name="HistoryMenuButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Altro</value>
+  </data>
+  <data name="DeleteAllItem.Text" xml:space="preserve">
+    <value>Cancella tutto</value>
+  </data>
+  <data name="SessionMenuButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Azioni sulla conversazione</value>
+  </data>
+  <data name="SessionMenuButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Altro</value>
+  </data>
+  <data name="RenameItem.Text" xml:space="preserve">
+    <value>Rinomina</value>
+  </data>
+  <data name="ExportItem.Text" xml:space="preserve">
+    <value>Esporta</value>
+  </data>
+  <data name="DeleteItem.Text" xml:space="preserve">
+    <value>Cancella</value>
+  </data>
+  <data name="RecipesChoose.Text" xml:space="preserve">
+    <value>Scegli una richiesta dall'elenco.</value>
+  </data>
+  <data name="EditRecipeButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Modifica</value>
+  </data>
+  <data name="EditRecipeButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Modifica</value>
+  </data>
+  <data name="DeleteRecipeButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Cancella</value>
+  </data>
+  <data name="DeleteRecipeButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Cancella</value>
+  </data>
+  <data name="BrowserGoButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Vai</value>
+  </data>
+  <data name="BrowserGoButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Vai</value>
+  </data>
+  <data name="RecordReviewNote.Text" xml:space="preserve">
+    <value>Trascrizione automatica: da rileggere prima di usarla</value>
+  </data>
+  <data name="CopyValueButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Copia</value>
+  </data>
+  <data name="WriteFromHereButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Scrivi da qui</value>
+  </data>
+  <data name="CopyStatementButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Copia</value>
+  </data>
+  <data name="EditWorkButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Modifica</value>
+  </data>
+  <data name="EditWorkButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Modifica</value>
+  </data>
+  <data name="DeleteWorkButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Cancella</value>
+  </data>
+  <data name="DeleteWorkButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Cancella</value>
+  </data>
+  <data name="WorkLimitsExpander.Header" xml:space="preserve">
+    <value>Limiti di tempo e di passi</value>
+  </data>
+  <data name="AskAlwaysSwitch.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Chiedi conferma anche per leggere documenti e cartelle</value>
+  </data>
+  <data name="BrowserSwitch.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Pagine web</value>
+  </data>
+  <data name="DesktopControlSwitch.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Altri programmi, con mouse e tastiera</value>
+  </data>
+  <data name="TodoListSwitch.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Elenco delle cose da fare</value>
+  </data>
+  <data name="AskAlwaysSwitch.OnContent" xml:space="preserve">
+    <value></value>
+  </data>
+  <data name="AskAlwaysSwitch.OffContent" xml:space="preserve">
+    <value></value>
+  </data>
+  <data name="BrowserSwitch.OnContent" xml:space="preserve">
+    <value></value>
+  </data>
+  <data name="BrowserSwitch.OffContent" xml:space="preserve">
+    <value></value>
+  </data>
+  <data name="DesktopControlSwitch.OnContent" xml:space="preserve">
+    <value></value>
+  </data>
+  <data name="DesktopControlSwitch.OffContent" xml:space="preserve">
+    <value></value>
+  </data>
+  <data name="TodoListSwitch.OnContent" xml:space="preserve">
+    <value></value>
+  </data>
+  <data name="TodoListSwitch.OffContent" xml:space="preserve">
+    <value></value>
+  </data>
+  <data name="ToolSwitch.OnContent" xml:space="preserve">
+    <value></value>
+  </data>
+  <data name="ToolSwitch.OffContent" xml:space="preserve">
+    <value></value>
+  </data>
+  <data name="AskAlwaysText.Text" xml:space="preserve">
+    <value>Chiedi conferma anche per leggere documenti e cartelle</value>
+  </data>
+  <data name="AdvancedHeader.Text" xml:space="preserve">
+    <value>Avanzate</value>
+  </data>
+  <data name="SkillsExpander.Header" xml:space="preserve">
+    <value>Skill: istruzioni pronte per compiti precisi</value>
+  </data>
+  <data name="ExtensionsExpander.Header" xml:space="preserve">
+    <value>Estensioni: altri strumenti per l'agente</value>
+  </data>
+  <data name="ModelInUse" xml:space="preserve">
+    <value>, in uso</value>
+  </data>
+  <data name="BrowserStartTitle.Text" xml:space="preserve">
+    <value>Cerca in rete</value>
+  </data>
+  <data name="BrowserSearchBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Cerca o scrivi un indirizzo</value>
+  </data>
+  <data name="BrowserSearchBox.PlaceholderText" xml:space="preserve">
+    <value>Cerca, o scrivi un indirizzo come www.sito.it</value>
+  </data>
+  <data name="BrowserSearchNote" xml:space="preserve">
+    <value>Quello che cerchi va a {0}: non scrivere nomi o dati dei pazienti.</value>
+  </data>
+  <data name="SearchEngineHeader.Text" xml:space="preserve">
+    <value>Motore di ricerca</value>
+  </data>
+  <data name="SearchEngineNote.Text" xml:space="preserve">
+    <value>Riceve le parole che cerchi nella pagina Browser. DuckDuckGo non costruisce un profilo di chi cerca.</value>
+  </data>
+  <data name="SearchEngineBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Motore di ricerca</value>
+  </data>
+  <data name="BrowserSearchButton.Content" xml:space="preserve">
+    <value>Cerca</value>
   </data>
 </root>

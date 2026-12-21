@@ -52,9 +52,9 @@ internal sealed class CliApp
                 .RunOnceAsync(conversation, parse.GetRequiredValue(question), cancellation);
         }));
 
-        var recipeName = new Argument<string>("nome") { Description = "Il nome della ricetta." };
+        var recipeName = new Argument<string>("nome") { Description = "Il nome della richiesta pronta." };
         var recipeValues = new Argument<string[]>("parametri") { Description = "Parametri come chiave=valore.", Arity = ArgumentArity.ZeroOrMore };
-        var recipe = new Command("ricetta", "Esegue una ricetta della cartella ricette.") { recipeName, recipeValues };
+        var recipe = new Command("ricetta", "Esegue una richiesta pronta della cartella ricette.") { recipeName, recipeValues };
         recipe.SetAction((parse, cancellation) => WithServicesAsync(
             services => RunRecipeAsync(services, parse.GetRequiredValue(recipeName), parse.GetValue(recipeValues) ?? [], cancellation)));
 

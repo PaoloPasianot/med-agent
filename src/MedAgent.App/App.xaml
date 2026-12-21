@@ -9,15 +9,53 @@
             </ResourceDictionary.MergedDictionaries>
 
             <!-- Spaziature a multipli di 4, come vuole Fluent Design. -->
-            <Thickness x:Key="PagePadding">24,16,24,16</Thickness>
+            <Thickness x:Key="PagePadding">32,20,32,20</Thickness>
             <x:Double x:Key="ContentMaxWidth">880</x:Double>
+            <!-- La colonna della conversazione: righe corte, che si leggono senza muovere la testa. -->
+            <x:Double x:Key="ChatMaxWidth">760</x:Double>
+            <CornerRadius x:Key="ComposerCornerRadius">12</CornerRadius>
 
             <Style x:Key="CardBorderStyle" TargetType="Border">
                 <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
                 <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
                 <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
+                <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
                 <Setter Property="Padding" Value="16,12,16,12" />
+            </Style>
+
+            <!-- I pulsanti di servizio: senza riquadro finché non ci si passa sopra, così l'occhio va all'azione principale. -->
+            <Style x:Key="QuietButtonStyle" BasedOn="{StaticResource SubtleButtonStyle}" TargetType="Button">
+                <Setter Property="Padding" Value="8,4,8,4" />
+                <Setter Property="MinHeight" Value="32" />
+            </Style>
+            <Style x:Key="IconButtonStyle" BasedOn="{StaticResource QuietButtonStyle}" TargetType="Button">
+                <Setter Property="Width" Value="32" />
+                <Setter Property="Height" Value="32" />
+                <Setter Property="Padding" Value="0" />
+            </Style>
+
+            <!-- Un inizio proposto a chat vuota: una pastiglia, non un pulsante d'azione. -->
+            <Style x:Key="SuggestionButtonStyle" BasedOn="{StaticResource QuietButtonStyle}" TargetType="Button">
+                <Setter Property="Margin" Value="4,0,4,0" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="BorderBrush" Value="{ThemeResource ControlStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="16" />
+            </Style>
+            <!-- Un avviso breve sopra la casella del messaggio: una riga e, se serve, un pulsante. -->
+            <Style x:Key="StripStyle" TargetType="Border">
+                <Setter Property="Background" Value="{ThemeResource ControlAltFillColorTertiaryBrush}" />
+                <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
+                <Setter Property="Padding" Value="16,8,8,8" />
+            </Style>
+
+            <Style x:Key="SecondaryTextStyle" BasedOn="{StaticResource BodyTextBlockStyle}" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+            <Style x:Key="SecondaryCaptionStyle" BasedOn="{StaticResource CaptionTextBlockStyle}" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
             </Style>
 
             <Style x:Key="MonospaceTextStyle" BasedOn="{StaticResource BodyTextBlockStyle}" TargetType="TextBlock">

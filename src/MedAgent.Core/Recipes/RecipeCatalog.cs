@@ -36,7 +36,7 @@ public sealed partial class RecipeCatalog
         var file = Path.Combine(_directory, name + ".yaml");
         if (name.AsSpan().IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || !File.Exists(file))
         {
-            throw new RecipeException($"La ricetta \"{name}\" non esiste in {_directory}.");
+            throw new RecipeException($"La richiesta pronta \"{name}\" non esiste in {_directory}.");
         }
 
         return Parse(name, File.ReadAllText(file));
@@ -51,7 +51,7 @@ public sealed partial class RecipeCatalog
         ArgumentNullException.ThrowIfNull(recipe);
         if (!ValidName().IsMatch(recipe.Name))
         {
-            throw new RecipeException("Il nome del file della ricetta può avere solo lettere, cifre, trattini e trattini bassi.");
+            throw new RecipeException("Il nome del file della richiesta pronta può avere solo lettere, cifre, trattini e trattini bassi.");
         }
 
         var yaml = ToYaml(recipe);
@@ -134,11 +134,11 @@ public sealed partial class RecipeCatalog
         try
         {
             root = new DeserializerBuilder().Build().Deserialize<Dictionary<object, object?>>(yaml)
-                ?? throw new RecipeException($"La ricetta \"{name}\" è vuota.");
+                ?? throw new RecipeException($"La richiesta pronta \"{name}\" è vuota.");
         }
         catch (YamlException e)
         {
-            throw new RecipeException($"La ricetta \"{name}\" non è YAML valido (riga {e.Start.Line}).", e);
+            throw new RecipeException($"La richiesta pronta \"{name}\" non è YAML valido (riga {e.Start.Line}).", e);
         }
 
         // goose accetta anche la ricetta dentro una chiave "recipe".
@@ -150,7 +150,7 @@ public sealed partial class RecipeCatalog
         string? Text(string key) => root.TryGetValue(key, out var value) ? value?.ToString() : null;
         string Required(string key) => Text(key) is { } value && !string.IsNullOrWhiteSpace(value)
             ? value.Trim()
-            : throw new RecipeException($"Nella ricetta \"{name}\" manca \"{key}\".");
+            : throw new RecipeException($"Nella richiesta pronta \"{name}\" manca \"{key}\".");
 
         var title = Required("title");
         var description = Required("description");
@@ -158,7 +158,7 @@ public sealed partial class RecipeCatalog
         var prompt = Text("prompt");
         if (string.IsNullOrWhiteSpace(instructions) && string.IsNullOrWhiteSpace(prompt))
         {
-            throw new RecipeException($"La ricetta \"{name}\" deve avere almeno uno tra \"instructions\" e \"prompt\".");
+            throw new RecipeException($"La richiesta pronta \"{name}\" deve avere almeno uno tra \"instructions\" e \"prompt\".");
         }
 
         var parameters = ParseParameters(name, root.GetValueOrDefault("parameters"));
@@ -166,12 +166,12 @@ public sealed partial class RecipeCatalog
         var declared = parameters.Select(p => p.Key).ToHashSet(StringComparer.Ordinal);
         if (used.Except(declared).Order(StringComparer.Ordinal).ToList() is { Count: > 0 } missing)
         {
-            throw new RecipeException($"Nella ricetta \"{name}\" si usa {Quote(missing)} ma non è tra i parametri.");
+            throw new RecipeException($"Nella richiesta pronta \"{name}\" si usa {Quote(missing)} ma non è tra i parametri.");
         }
 
         if (declared.Except(used).Order(StringComparer.Ordinal).ToList() is { Count: > 0 } unused)
         {
-            throw new RecipeException($"Nella ricetta \"{name}\" il parametro {Quote(unused)} non è usato da nessuna parte.");
+            throw new RecipeException($"Nella richiesta pronta \"{name}\" il parametro {Quote(unused)} non è usato da nessuna parte.");
         }
 
         // "extensions: []" significa nessuno strumento; senza il campo valgono quelli configurati (FR-064).
@@ -199,7 +199,7 @@ public sealed partial class RecipeCatalog
         ArgumentNullException.ThrowIfNull(recipe);
         if (values.Keys.Except(recipe.Parameters.Select(p => p.Key), StringComparer.Ordinal).ToList() is { Count: > 0 } unknown)
         {
-            throw new RecipeException($"La ricetta \"{recipe.Name}\" non ha il parametro {Quote(unknown)}.");
+            throw new RecipeException($"La richiesta pronta \"{recipe.Name}\" non ha il parametro {Quote(unknown)}.");
         }
 
         var resolved = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -208,7 +208,7 @@ public sealed partial class RecipeCatalog
             if (!values.TryGetValue(parameter.Key, out var value))
             {
                 value = parameter.Default ?? throw new RecipeException(
-                    $"La ricetta \"{recipe.Name}\" vuole il parametro \"{parameter.Key}\": {parameter.Description}");
+                    $"La richiesta pronta \"{recipe.Name}\" vuole il parametro \"{parameter.Key}\": {parameter.Description}");
             }
 
             if (parameter.InputType == RecipeInputType.Select && parameter.Options.Count > 0 && !parameter.Options.Contains(value, StringComparer.Ordinal))
@@ -250,10 +250,10 @@ public sealed partial class RecipeCatalog
         foreach (var item in list.OfType<Dictionary<object, object?>>())
         {
             string? Text(string key) => item.TryGetValue(key, out var value) ? value?.ToString() : null;
-            var key = Text("key") ?? throw new RecipeException($"Nella ricetta \"{recipe}\" c'è un parametro senza \"key\".");
+            var key = Text("key") ?? throw new RecipeException($"Nella richiesta pronta \"{recipe}\" c'è un parametro senza \"key\".");
             if (parameters.Any(p => p.Key == key))
             {
-                throw new RecipeException($"Nella ricetta \"{recipe}\" il parametro \"{key}\" è dichiarato due volte.");
+                throw new RecipeException($"Nella richiesta pronta \"{recipe}\" il parametro \"{key}\" è dichiarato due volte.");
             }
 
             var declaredType = Text("input_type");
@@ -262,12 +262,12 @@ public sealed partial class RecipeCatalog
             var defaultValue = Text("default");
             if (type == RecipeInputType.File && defaultValue is not null)
             {
-                throw new RecipeException($"Nella ricetta \"{recipe}\" il parametro \"{key}\" è un file: non può avere un valore predefinito.");
+                throw new RecipeException($"Nella richiesta pronta \"{recipe}\" il parametro \"{key}\" è un file: non può avere un valore predefinito.");
             }
 
             if (requirement == RecipeRequirement.Optional && defaultValue is null)
             {
-                throw new RecipeException($"Nella ricetta \"{recipe}\" il parametro \"{key}\" è facoltativo: deve avere un valore predefinito.");
+                throw new RecipeException($"Nella richiesta pronta \"{recipe}\" il parametro \"{key}\" è facoltativo: deve avere un valore predefinito.");
             }
 
             var options = item.GetValueOrDefault("options") is List<object?> values
@@ -278,7 +278,7 @@ public sealed partial class RecipeCatalog
 
         if (parameters.Count > MaxParameters)
         {
-            throw new RecipeException($"La ricetta \"{recipe}\" ha {parameters.Count} parametri: il massimo è {MaxParameters}.");
+            throw new RecipeException($"La richiesta pronta \"{recipe}\" ha {parameters.Count} parametri: il massimo è {MaxParameters}.");
         }
 
         return parameters;
@@ -288,5 +288,5 @@ public sealed partial class RecipeCatalog
         where T : struct, Enum =>
         text is null ? fallback
         : Enum.TryParse<T>(text, ignoreCase: true, out var value) ? value
-        : throw new RecipeException($"Nella ricetta \"{recipe}\" il parametro \"{key}\" ha un valore non valido: \"{text}\".");
+        : throw new RecipeException($"Nella richiesta pronta \"{recipe}\" il parametro \"{key}\" ha un valore non valido: \"{text}\".");
 }

@@ -148,11 +148,13 @@ public sealed partial class WorksViewModel : ObservableObject, IDisposable
     public bool HasStopKeyWarning => StopKeyWarning.Length > 0;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(SelectedPrompt), nameof(SelectedPlaces), nameof(SelectedSchedule))]
+    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(SelectedTitle), nameof(SelectedPrompt), nameof(SelectedPlaces), nameof(SelectedSchedule))]
     [NotifyCanExecuteChangedFor(nameof(EditCommand), nameof(DeleteCommand), nameof(RunNowCommand))]
     public partial WorkItemViewModel? SelectedWork { get; set; }
 
     public bool HasSelection => SelectedWork is not null;
+
+    public string SelectedTitle => SelectedWork?.Title ?? "";
 
     public string SelectedPrompt => SelectedWork?.Work.Prompt ?? "";
 
@@ -458,6 +460,12 @@ public sealed partial class WorksViewModel : ObservableObject, IDisposable
             }
         }
     }
+
+    /// <summary>
+    /// Le conversazioni scritte dai lavori: si rileggono dalla pagina dei lavori e dalla cronologia, e non
+    /// riempiono la barra laterale (FR-252).
+    /// </summary>
+    public IReadOnlySet<string> SessionIds() => _engine.Runs.Select(run => run.SessionId).OfType<string>().ToHashSet(StringComparer.Ordinal);
 
     /// <summary>Dice se i lavori partono da questa finestra; si chiama dopo l'avvio del motore.</summary>
     public void CheckOwner() => IsOtherWindowOwner = !_engine.IsOwner;

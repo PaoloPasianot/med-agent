@@ -134,7 +134,7 @@ try {
     New-Work 'Richiesta esami' 'Salva la bozza della glicemia di Rossi Mario e poi invia la richiesta.' 'localhost'
     Invoke-Element (Find-Named 'Button' 'Salva')
     Invoke-Element (Wait-For 'il pulsante Esegui adesso' { Get-Tree | Where-Object { $_.Type -eq 'Button' -and $_.Name -eq 'Esegui adesso' -and $_.Enabled } | Select-Object -First 1 })
-    Open-Page { $_.Name -eq 'Chat' } 'Chat'
+    Open-Page { $_.Name -eq 'Nuova chat' } 'Nuova chat'
     Wait-Name 'Un lavoro chiede il permesso di:' 90 | Out-Null
     Wait-Like "l'azione da decidere, nella barra in alto" 'Clic su pulsante «Invia richiesta»*' | Out-Null
     Find-Named 'Button' 'Vedi' | Out-Null
@@ -156,7 +156,7 @@ try {
     Save-Shot '7-browser'
 
     # La chat chiede di aprire una pagina mentre il medico è nel Browser: consente dalla barra, senza tornare alla chat.
-    Open-Page { $_.Name -eq 'Chat' } 'Chat'
+    Open-Page { $_.Name -eq 'Nuova chat' } 'Nuova chat'
     $edit = Wait-For 'la casella del messaggio' { Get-Tree | Where-Object { $_.Type -eq 'Edit' -and $_.Name -eq 'Messaggio' } | Select-Object -First 1 }
     $edit.Element.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('Apri la pagina delle finestre.')
     Invoke-Element (Wait-For 'il pulsante Invia attivo' { Get-Tree | Where-Object { $_.Type -eq 'Button' -and $_.Name -eq 'Invia' -and $_.Enabled } | Select-Object -First 1 })
@@ -171,7 +171,7 @@ try {
     } | Out-Null
     if (Get-Tree | Where-Object { $_.Name -eq 'La chat chiede il permesso di:' }) { throw 'La barra del permesso della chat è rimasta aperta' }
     Save-Shot '7c-chat-consentito'
-    Open-Page { $_.Name -eq 'Chat' } 'Chat'
+    Open-Page { $_.Type -eq 'ListItem' -and $_.Name -eq 'Apri la pagina delle finestre.' } 'della conversazione'
     Wait-Like 'la risposta della chat' 'Ho aperto la pagina delle finestre.*' | Out-Null
 
     # Terzo lavoro: tutti i giorni, al prossimo minuto. Nessuno tocca niente.

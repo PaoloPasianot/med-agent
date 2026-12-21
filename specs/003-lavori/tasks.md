@@ -55,4 +55,7 @@ P = `Presentation.Tests`, D = `Desktop.Tests`, W = `tests/windows`.*
   `Presentation/ViewModels/MainViewModel.cs` (`ShowChatWaiting`).
   P: `La_richiesta_della_chat_si_vede_da_ogni_pagina`, `Esegue_un_lavoro_e_chiama_il_medico`.
   W: `prova-lavori.ps1` (consente dalla barra restando nella chat, poi nel Browser per la chat).
+- [x] **T65** La ricerca nella pagina Browser. FR-326. `Core/Browser/WebSearch.cs`, `App/Views/BrowserView.xaml`,
+  `App/Services/BrowserHost.cs`. C: `WebSearchTests`. P: `Motore_di_ricerca`.
+  *Una ricerca vera su DuckDuckGo è stata provata a mano nell'applicazione; Google e Bing no.*
 - [ ] **T62** `prova-lavori.ps1` nel flusso di lavoro su GitHub: oggi si lancia a mano.

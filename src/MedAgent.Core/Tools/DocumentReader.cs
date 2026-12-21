@@ -55,12 +55,26 @@ public sealed class ProcessDocumentReader : IDocumentReader
     private static readonly string[] ImageExtensions = [".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp", ".gif", ".webp"];
 
     private readonly string _command;
+    private readonly string[] _arguments = [];
 
     public ProcessDocumentReader(ToolOptions options, AppPaths paths)
     {
-        _command = !string.IsNullOrWhiteSpace(options.DocumentReaderCommand)
-            ? options.DocumentReaderCommand
-            : Path.Combine(paths.ToolsDirectory, OperatingSystem.IsWindows() ? "leggi.cmd" : "leggi");
+        var script = Path.Combine(paths.ToolsDirectory, "leggi.py");
+        if (!string.IsNullOrWhiteSpace(options.DocumentReaderCommand))
+        {
+            _command = options.DocumentReaderCommand;
+        }
+        else if (File.Exists(script) && File.Exists(options.Python))
+        {
+            // Direttamente, senza leggi.cmd: quello cerca Python in MEDAGENT_PY, che c'è solo se MedAgent parte
+            // dal comando medagent; e cmd.exe leggerebbe come comandi certi caratteri del nome di un documento.
+            _command = options.Python;
+            _arguments = ["-X", "utf8", "-I", script];
+        }
+        else
+        {
+            _command = Path.Combine(paths.ToolsDirectory, OperatingSystem.IsWindows() ? "leggi.cmd" : "leggi");
+        }
     }
 
     public async Task<DocumentContent> ReadDocumentAsync(string path, CancellationToken cancellationToken = default)
@@ -84,6 +98,11 @@ public sealed class ProcessDocumentReader : IDocumentReader
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8,
         };
+        foreach (var argument in _arguments)
+        {
+            start.ArgumentList.Add(argument);
+        }
+
         start.ArgumentList.Add(path);
         start.Environment["PYTHONIOENCODING"] = "utf-8";
 

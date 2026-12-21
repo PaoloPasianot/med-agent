@@ -8,147 +8,138 @@
         <MicaBackdrop />
     </Window.SystemBackdrop>
 
-    <Grid x:Name="RootGrid">
+    <Grid x:Name="RootGrid" KeyboardAcceleratorPlacementMode="Hidden">
+        <Grid.KeyboardAccelerators>
+            <KeyboardAccelerator Key="N" Invoked="OnNewChatKey" Modifiers="Control" />
+        </Grid.KeyboardAccelerators>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <TitleBar x:Name="AppTitleBar" x:Uid="AppTitleBar" Grid.Row="0" />
+        <TitleBar
+            x:Name="AppTitleBar"
+            x:Uid="AppTitleBar"
+            IsPaneToggleButtonVisible="True"
+            PaneToggleRequested="OnPaneToggleRequested" />
 
-        <StackPanel Grid.Row="1" Margin="16,0,16,0">
-            <InfoBar
-                x:Name="ConfigurationErrorBar"
-                x:Uid="ConfigurationErrorBar"
-                IsClosable="False"
-                IsOpen="False"
-                Severity="Error" />
-            <InfoBar
-                x:Uid="ModelStoppedBar"
-                IsClosable="False"
-                IsOpen="{x:Bind ViewModel.ShowModelStopped, Mode=OneWay}"
-                Severity="Warning">
-                <InfoBar.ActionButton>
-                    <Button
-                        x:Uid="StartModelButton"
-                        Command="{x:Bind ViewModel.StartModelCommand}"
-                        Visibility="{x:Bind ViewModel.CanStartModel}" />
-                </InfoBar.ActionButton>
-            </InfoBar>
-            <InfoBar
-                x:Uid="ModelStartingBar"
-                IsClosable="False"
-                IsOpen="{x:Bind ViewModel.IsModelStarting, Mode=OneWay}"
-                Severity="Informational">
-                <InfoBar.Content>
-                    <ProgressBar x:Uid="ModelStartingProgress" Margin="0,0,0,12" IsIndeterminate="True" />
-                </InfoBar.Content>
-            </InfoBar>
-            <InfoBar
-                x:Uid="ModelErrorBar"
-                IsClosable="False"
-                IsOpen="{x:Bind ViewModel.HasModelError, Mode=OneWay}"
-                Message="{x:Bind ViewModel.ModelError, Mode=OneWay}"
-                Severity="Error" />
-            <!-- Il permesso si dà da qui, da qualunque pagina: l'azione è scritta per intero, con i dettagli e gli avvisi. -->
-            <InfoBar
-                x:Uid="WorkWaitingBar"
-                IsClosable="False"
-                IsOpen="{x:Bind ViewModel.ShowWorkWaiting, Mode=OneWay}"
-                Message="{x:Bind ViewModel.Works.PendingApproval.Summary, Mode=OneWay}"
-                Severity="Warning">
-                <InfoBar.Content>
-                    <StackPanel Margin="0,0,0,12" Spacing="8">
-                        <TextBlock
-                            IsTextSelectionEnabled="True"
-                            MaxLines="6"
-                            Style="{StaticResource MonospaceTextStyle}"
-                            Text="{x:Bind ViewModel.Works.PendingApproval.Details, Mode=OneWay}"
-                            TextWrapping="Wrap"
-                            Visibility="{x:Bind ViewModel.Works.PendingApproval.HasDetails, Mode=OneWay}" />
-                        <ItemsControl ItemsSource="{x:Bind ViewModel.Works.PendingApproval.Warnings, Mode=OneWay}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="x:String">
-                                    <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind}" TextWrapping="Wrap" />
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button x:Uid="WorkAllowButton" Command="{x:Bind ViewModel.Works.AllowCommand}" Style="{StaticResource AccentButtonStyle}" />
-                            <Button x:Uid="WorkDenyButton" Command="{x:Bind ViewModel.Works.DenyCommand}" />
-                            <Button x:Uid="ShowWorkButton" Command="{x:Bind ViewModel.ShowWorksCommand}" />
-                        </StackPanel>
-                    </StackPanel>
-                </InfoBar.Content>
-            </InfoBar>
-            <InfoBar
-                x:Uid="ChatWaitingBar"
-                IsClosable="False"
-                IsOpen="{x:Bind ViewModel.ShowChatWaiting, Mode=OneWay}"
-                Message="{x:Bind ViewModel.Chat.PendingApproval.Summary, Mode=OneWay}"
-                Severity="Warning">
-                <InfoBar.Content>
-                    <StackPanel Margin="0,0,0,12" Spacing="8">
-                        <TextBlock
-                            IsTextSelectionEnabled="True"
-                            MaxLines="6"
-                            Style="{StaticResource MonospaceTextStyle}"
-                            Text="{x:Bind ViewModel.Chat.PendingApproval.Details, Mode=OneWay}"
-                            TextWrapping="Wrap"
-                            Visibility="{x:Bind ViewModel.Chat.PendingApproval.HasDetails, Mode=OneWay}" />
-                        <ItemsControl ItemsSource="{x:Bind ViewModel.Chat.PendingApproval.Warnings, Mode=OneWay}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="x:String">
-                                    <TextBlock Style="{StaticResource BodyStrongTextBlockStyle}" Text="{x:Bind}" TextWrapping="Wrap" />
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button x:Uid="AllowOnceButton" Command="{x:Bind ViewModel.Chat.AllowOnceCommand}" Style="{StaticResource AccentButtonStyle}" />
-                            <Button x:Uid="DenyButton" Command="{x:Bind ViewModel.Chat.DenyCommand}" />
-                            <Button x:Uid="ShowChatButton" Command="{x:Bind ViewModel.ShowChatCommand}" />
-                        </StackPanel>
-                    </StackPanel>
-                </InfoBar.Content>
-            </InfoBar>
-            <InfoBar
-                x:Uid="WorkRunningBar"
-                IsClosable="False"
-                IsOpen="{x:Bind ViewModel.ShowWorkRunning, Mode=OneWay}"
-                Message="{x:Bind ViewModel.Works.RunningText, Mode=OneWay}"
-                Severity="Informational">
-                <InfoBar.ActionButton>
-                    <Button x:Uid="StopWorkButton" Command="{x:Bind ViewModel.Works.StopCommand}" />
-                </InfoBar.ActionButton>
-            </InfoBar>
-        </StackPanel>
-
+        <!-- La barra laterale (FR-252): si comincia da «Nuova chat»; poi le pagine; poi le ultime
+             conversazioni, che la finestra mette tra il titolo e «Tutte le conversazioni». -->
         <NavigationView
             x:Name="Navigation"
             x:Uid="Navigation"
-            Grid.Row="2"
+            Grid.Row="1"
+            ExpandedModeThresholdWidth="860"
             IsBackButtonVisible="Collapsed"
+            IsPaneToggleButtonVisible="False"
             IsSettingsVisible="True"
-            OpenPaneLength="220"
+            OpenPaneLength="260"
+            PaneClosing="OnPaneClosing"
+            PaneOpening="OnPaneOpening"
             SelectionChanged="OnNavigationSelectionChanged">
             <NavigationView.MenuItems>
-                <NavigationViewItem x:Name="ChatItem" x:Uid="NavChat" Icon="Message" Tag="Chat" />
+                <NavigationViewItem x:Name="NewChatItem" x:Uid="NavNewChat" Icon="Edit" />
                 <NavigationViewItem x:Name="WorksItem" x:Uid="NavWorks" Icon="Calendar" Tag="Works" />
                 <NavigationViewItem x:Name="RecordsItem" x:Uid="NavRecords" Icon="Document" Tag="Records" />
-                <NavigationViewItem x:Name="BrowserItem" x:Uid="NavBrowser" Icon="World" Tag="Browser" />
-                <NavigationViewItem x:Name="HistoryItem" x:Uid="NavHistory" Icon="Clock" Tag="History" />
                 <NavigationViewItem x:Name="RecipesItem" x:Uid="NavRecipes" Icon="Library" Tag="Recipes" />
+                <NavigationViewItem x:Name="BrowserItem" x:Uid="NavBrowser" Icon="World" Tag="Browser" />
+                <NavigationViewItemHeader x:Name="RecentHeader" x:Uid="NavRecent" />
+                <NavigationViewItem x:Name="HistoryItem" x:Uid="NavHistory" Icon="Clock" Tag="History" />
             </NavigationView.MenuItems>
+            <NavigationView.FooterMenuItems>
+                <NavigationViewItem x:Name="GuideItem" x:Uid="NavGuide" Icon="Help" Tag="Guide" />
+            </NavigationView.FooterMenuItems>
+
             <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Quello che non può aspettare, sopra la pagina e non sopra tutta la finestra (FR-255). Nella chat
+                     le stesse cose le dice la casella del messaggio. -->
+                <StackPanel x:Name="Notices" Margin="32,0,32,0">
+                    <InfoBar
+                        x:Name="ConfigurationErrorBar"
+                        x:Uid="ConfigurationErrorBar"
+                        Margin="0,12,0,0"
+                        IsClosable="True"
+                        IsOpen="False"
+                        Severity="Error"
+                        Visibility="Collapsed" />
+                    <InfoBar
+                        x:Uid="ModelStoppedBar"
+                        Margin="0,12,0,0"
+                        IsClosable="False"
+                        IsOpen="{x:Bind ViewModel.ShowModelStoppedBar, Mode=OneWay}"
+                        Severity="Informational"
+                        Visibility="{x:Bind ViewModel.ShowModelStoppedBar, Mode=OneWay}">
+                        <InfoBar.ActionButton>
+                            <Button
+                                x:Uid="StartModelButton"
+                                Command="{x:Bind ViewModel.StartModelCommand}"
+                                Visibility="{x:Bind ViewModel.CanStartModel}" />
+                        </InfoBar.ActionButton>
+                    </InfoBar>
+                    <InfoBar
+                        x:Uid="ModelStartingBar"
+                        Margin="0,12,0,0"
+                        IsClosable="False"
+                        IsOpen="{x:Bind ViewModel.ShowModelStartingBar, Mode=OneWay}"
+                        Severity="Informational"
+                        Visibility="{x:Bind ViewModel.ShowModelStartingBar, Mode=OneWay}">
+                        <InfoBar.Content>
+                            <ProgressBar x:Uid="ModelStartingProgress" Margin="0,0,0,12" IsIndeterminate="True" />
+                        </InfoBar.Content>
+                    </InfoBar>
+                    <InfoBar
+                        x:Uid="ModelErrorBar"
+                        Margin="0,12,0,0"
+                        IsClosable="False"
+                        IsOpen="{x:Bind ViewModel.HasModelError, Mode=OneWay}"
+                        Message="{x:Bind ViewModel.ModelError, Mode=OneWay}"
+                        Severity="Error"
+                        Visibility="{x:Bind ViewModel.HasModelError, Mode=OneWay}" />
+                    <InfoBar
+                        x:Uid="WorkRunningBar"
+                        Margin="0,12,0,0"
+                        IsClosable="False"
+                        IsOpen="{x:Bind ViewModel.ShowWorkRunning, Mode=OneWay}"
+                        Message="{x:Bind ViewModel.Works.RunningText, Mode=OneWay}"
+                        Severity="Informational"
+                        Visibility="{x:Bind ViewModel.ShowWorkRunning, Mode=OneWay}">
+                        <InfoBar.ActionButton>
+                            <Button x:Uid="StopWorkButton" Command="{x:Bind ViewModel.Works.StopCommand}" />
+                        </InfoBar.ActionButton>
+                    </InfoBar>
+                    <!-- Il permesso si dà da qui, da qualunque pagina (FR-318). -->
+                    <views:ApprovalCard
+                        x:Uid="WorkApproval"
+                        Margin="0,12,0,0"
+                        AllowCommand="{x:Bind ViewModel.Works.AllowCommand}"
+                        Approval="{x:Bind ViewModel.Works.PendingApproval, Mode=OneWay}"
+                        DenyCommand="{x:Bind ViewModel.Works.DenyCommand}"
+                        ShowCommand="{x:Bind ViewModel.ShowWorksCommand}"
+                        Visibility="{x:Bind ViewModel.ShowWorkWaiting, Mode=OneWay}" />
+                    <views:ApprovalCard
+                        x:Uid="ChatApproval"
+                        Margin="0,12,0,0"
+                        AllowCommand="{x:Bind ViewModel.Chat.AllowOnceCommand}"
+                        Approval="{x:Bind ViewModel.Chat.PendingApproval, Mode=OneWay}"
+                        DenyCommand="{x:Bind ViewModel.Chat.DenyCommand}"
+                        ShowCommand="{x:Bind ViewModel.ShowChatCommand}"
+                        Visibility="{x:Bind ViewModel.ShowChatWaiting, Mode=OneWay}" />
+                </StackPanel>
+
                 <!-- Sotto le altre e mai chiusa: l'agente la usa anche mentre il medico guarda un'altra pagina -->
-                <views:BrowserView x:Name="BrowserPage" />
-                <views:ChatView x:Name="ChatPage" />
-                <views:WorksView x:Name="WorksPage" Visibility="Collapsed" />
-                <views:RecordsView x:Name="RecordsPage" Visibility="Collapsed" />
-                <views:HistoryView x:Name="HistoryPage" Visibility="Collapsed" />
-                <views:RecipesView x:Name="RecipesPage" Visibility="Collapsed" />
-                <views:SettingsView x:Name="SettingsPage" Visibility="Collapsed" />
+                <views:BrowserView x:Name="BrowserPage" Grid.Row="1" />
+                <views:ChatView x:Name="ChatPage" Grid.Row="1" />
+                <views:WorksView x:Name="WorksPage" Grid.Row="1" Visibility="Collapsed" />
+                <views:RecordsView x:Name="RecordsPage" Grid.Row="1" Visibility="Collapsed" />
+                <views:HistoryView x:Name="HistoryPage" Grid.Row="1" Visibility="Collapsed" />
+                <views:RecipesView x:Name="RecipesPage" Grid.Row="1" Visibility="Collapsed" />
+                <views:SettingsView x:Name="SettingsPage" Grid.Row="1" Visibility="Collapsed" />
+                <views:GuideView x:Name="GuidePage" Grid.Row="1" Visibility="Collapsed" />
             </Grid>
         </NavigationView>
     </Grid>

@@ -81,6 +81,8 @@ Da sapere:
 - Mentre lavora usa il mouse e la tastiera: il PC va lasciato libero. **Ctrl+Alt+Q** ferma tutto.
 - MedAgent deve essere aperto e il PC acceso e sbloccato. Un'ora passata a MedAgent chiuso risulta
   *saltata*: non si recupera da sola.
+- Nella pagina *Browser* si può anche cercare in rete. Le parole vanno al motore scelto nelle *Impostazioni*
+  (di partenza DuckDuckGo): niente nomi o dati dei pazienti.
 - Password e codici li scrive il medico. Il browser è quello dentro MedAgent: l'accesso a un sito si
   fa lì una volta, e resta fino alla scadenza decisa dal sito.
 - **Serve il modello clinico** (`INSTALLA.bat 26b`, 17 GB in più). Senza, i lavori si scrivono ma non
@@ -115,7 +117,7 @@ nel gestionale e nel registro, non quello che il modello racconta.
 L'agente può vedere le finestre aperte e usarle: fare clic, scrivere in una casella, premere tasti.
 È dentro MedAgent e usa l'accessibilità di Windows, cioè gli stessi nomi e controlli che legge un
 lettore di schermo: **non c'è niente da installare**. È acceso per impostazione predefinita; si
-spegne in *Impostazioni*, *Controllo del desktop*.
+spegne in *Impostazioni*, *Altri programmi, con mouse e tastiera*.
 
 Come si usa: si chiede in chat, per esempio "apri la finestra di Millewin e dimmi che cosa vedi" o
 "scrivi Rossi nella casella Cognome". L'agente procede a passi:
@@ -318,7 +320,7 @@ un sì scritto. Un comando non si può autorizzare una volta per tutte.
 | Applicazione WinUI: codice C# | Compilato su Linux contro gli assembly veri di Windows App SDK 2.7.2, con gli analizzatori | compila |
 | Applicazione WinUI: viste XAML | Oltre 700 controlli generati dalle viste e verificati dal compilatore C#: ogni elemento, proprietà, evento, percorso `x:Bind`, `x:Uid` con la sua risorsa, nome per le tecnologie assistive, regole di Fluent Design | tutti riusciti; nove errori messi apposta sono stati trovati |
 | Su Windows 11, su un PC vero | L'applicazione compilata dal compilatore XAML; 238 prove su 243 (le altre 5 qui si saltano: quattro usano script di shell o vanno ancora scritte per Windows, una riguarda i permessi dei file di Linux), che lì usano `cmd /C` e la cifratura DPAPI | compila; prove riuscite |
-| La finestra, su Windows | `tests/windows/prova-finestra.ps1` la apre e la usa attraverso l'accessibilità di Windows, come un lettore di schermo: controlli e testi all'avvio, un messaggio a modello spento, le cinque pagine, un documento salvato nella cartella di arrivo che compare in coda | tutto trovato; ogni controllo ha un nome; a modello spento compare l'avviso e l'applicazione resta aperta |
+| La finestra, su Windows | `tests/windows/prova-finestra.ps1` la apre e la usa attraverso l'accessibilità di Windows, come un lettore di schermo: controlli e testi all'avvio, un messaggio a modello spento, la conversazione nella barra laterale e il suo menu, le altre pagine, un documento salvato nella cartella di arrivo che compare in coda | tutto trovato; ogni controllo ha un nome; a modello spento compare l'avviso e l'applicazione resta aperta |
 | Schede: controllo sul testo e scrittura guidata | Confronto con la versione Python su casi generati da `pacchetto/scheda.py` e `pacchetto/tastiera.py`: 28 documenti (177 esami), 8 trascrizioni a pezzi, 65 passi di scrittura | stessi risultati |
 | Schede: le prove stesse | Quindici comportamenti rotti apposta (scrivere senza conferma del paziente o in un altro programma, schede in chiaro sul disco, documento cancellato senza chiederlo, risposta troncata taciuta…) | ogni volta almeno una prova è fallita |
 | Scrittura guidata, su Windows | La tastiera vera scrive in una finestra di prova (virgole, accenti, simboli, Tab), dice in quale programma e finestra ha scritto; i tasti globali scrivono e saltano; un tasto già preso è segnalato | 4 prove del desktop riuscite, nessuna saltata |

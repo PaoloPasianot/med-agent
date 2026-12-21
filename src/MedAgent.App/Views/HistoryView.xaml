@@ -4,61 +4,119 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:MedAgent.Presentation.ViewModels">
 
-    <Grid Padding="{StaticResource PagePadding}" RowSpacing="12">
+    <UserControl.Resources>
+        <!-- Le conversazioni divise per periodo: la sorgente la dà il codice, con il ViewModel -->
+        <CollectionViewSource x:Name="GroupedSessions" IsSourceGrouped="True" />
+    </UserControl.Resources>
+
+    <Grid MaxWidth="944" Padding="{StaticResource PagePadding}" RowSpacing="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" ColumnSpacing="12">
+        <Grid ColumnSpacing="12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock x:Uid="HistoryTitle" Style="{StaticResource TitleTextBlockStyle}" />
-            <Button x:Uid="DeleteAllButton" Grid.Column="1" Command="{x:Bind ViewModel.DeleteAllCommand}" />
+            <!-- Cancellare tutto è raro e non si annulla: sta un passo più in là -->
+            <Button
+                x:Uid="HistoryMenuButton"
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Style="{StaticResource IconButtonStyle}">
+                <FontIcon FontSize="16" Glyph="&#xE712;" />
+                <Button.Flyout>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                        <MenuFlyoutItem x:Uid="DeleteAllItem" Command="{x:Bind ViewModel.DeleteAllCommand}">
+                            <MenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE74D;" />
+                            </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                    </MenuFlyout>
+                </Button.Flyout>
+            </Button>
         </Grid>
 
         <TextBox
             x:Uid="SearchBox"
             Grid.Row="1"
-            MaxWidth="480"
-            HorizontalAlignment="Left"
+            HorizontalAlignment="Stretch"
             Text="{x:Bind ViewModel.SearchText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
 
         <TextBlock
             x:Uid="HistoryEmpty"
             Grid.Row="2"
-            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            Margin="0,48,0,0"
+            HorizontalAlignment="Center"
+            Style="{StaticResource SecondaryTextStyle}"
             Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}" />
 
         <ListView
+            x:Name="SessionList"
             x:Uid="SessionList"
             Grid.Row="2"
             IsItemClickEnabled="True"
             ItemClick="OnSessionClick"
-            ItemsSource="{x:Bind ViewModel.Sessions}"
+            ItemsSource="{x:Bind GroupedSessions.View, Mode=OneWay}"
             SelectionMode="None">
+            <ListView.GroupStyle>
+                <GroupStyle>
+                    <GroupStyle.HeaderTemplate>
+                        <DataTemplate x:DataType="vm:SessionGroupViewModel">
+                            <TextBlock
+                                Margin="4,8,0,0"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Style="{StaticResource BodyStrongTextBlockStyle}"
+                                Text="{x:Bind Title}" />
+                        </DataTemplate>
+                    </GroupStyle.HeaderTemplate>
+                </GroupStyle>
+            </ListView.GroupStyle>
             <ListView.ItemTemplate>
                 <DataTemplate x:DataType="vm:SessionItemViewModel">
-                    <Grid Padding="0,8,0,8" ColumnSpacing="12">
+                    <Grid ColumnSpacing="12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="{x:Bind Title, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
-                            <TextBlock
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Style="{StaticResource CaptionTextBlockStyle}"
-                                Text="{x:Bind Updated}" />
-                        </StackPanel>
-                        <Button x:Uid="ExportButton" Grid.Column="1" Click="OnExportClick" />
-                        <Button x:Uid="RenameButton" Grid.Column="2" Click="OnRenameClick" />
-                        <Button x:Uid="DeleteButton" Grid.Column="3" Click="OnDeleteClick" />
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Text="{x:Bind Title, Mode=OneWay}"
+                            TextTrimming="CharacterEllipsis"
+                            TextWrapping="NoWrap" />
+                        <TextBlock
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource SecondaryCaptionStyle}"
+                            Text="{x:Bind Updated}" />
+                        <Button x:Uid="SessionMenuButton" Grid.Column="2" Style="{StaticResource IconButtonStyle}">
+                            <FontIcon FontSize="16" Glyph="&#xE712;" />
+                            <Button.Flyout>
+                                <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                    <MenuFlyoutItem x:Uid="RenameItem" Click="OnRenameClick" Tag="{x:Bind}">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE8AC;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutItem x:Uid="ExportItem" Click="OnExportClick" Tag="{x:Bind}">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xEDE1;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                    <MenuFlyoutSeparator />
+                                    <MenuFlyoutItem x:Uid="DeleteItem" Click="OnDeleteClick" Tag="{x:Bind}">
+                                        <MenuFlyoutItem.Icon>
+                                            <FontIcon Glyph="&#xE74D;" />
+                                        </MenuFlyoutItem.Icon>
+                                    </MenuFlyoutItem>
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
                     </Grid>
                 </DataTemplate>
             </ListView.ItemTemplate>

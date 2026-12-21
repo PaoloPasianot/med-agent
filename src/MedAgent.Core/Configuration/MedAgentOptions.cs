@@ -1,3 +1,4 @@
+using MedAgent.Core.Browser;
 using MedAgent.Core.Permissions;
 
 namespace MedAgent.Core.Configuration;
@@ -14,6 +15,8 @@ public sealed class MedAgentOptions
     public TypingOptions Typing { get; set; } = new();
 
     public WorkOptions Works { get; set; } = new();
+
+    public GuideOptions Guide { get; set; } = new();
 
 #pragma warning disable CA2227 // le opzioni si legano dalla configurazione: serve il set
     public IList<ExtensionOptions> Extensions { get; set; } = [];
@@ -34,6 +37,13 @@ public sealed class TypingOptions
 }
 
 /// <summary>I lavori (funzione 003).</summary>
+/// <summary>La guida della finestra (FR-250).</summary>
+public sealed class GuideOptions
+{
+    /// <summary>Vero dopo il primo avvio: da allora la finestra si apre sulla chat.</summary>
+    public bool Shown { get; set; }
+}
+
 public sealed class WorkOptions
 {
     /// <summary>Il tasto globale che ferma subito il lavoro in corso (FR-314).</summary>
@@ -150,6 +160,12 @@ public sealed class ToolOptions
 
     /// <summary>Il comando che legge un documento; vuoto: <c>strumenti/leggi</c> nella cartella di MedAgent.</summary>
     public string? DocumentReaderCommand { get; set; }
+
+    /// <summary>Il Python dell'installazione, che esegue <c>leggi.py</c>. Lo dice <c>medagent.json</c> o <c>medagent.conf</c>.</summary>
+    public string? Python { get; set; }
+
+    /// <summary>Dove cerca la casella del browser (FR-326): uno dei nomi di <see cref="WebSearch"/>.</summary>
+    public string SearchEngine { get; set; } = WebSearch.DefaultEngine;
 }
 
 /// <summary>Un server MCP locale (FR-070).</summary>

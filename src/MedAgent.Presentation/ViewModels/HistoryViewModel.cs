@@ -17,10 +17,13 @@ public sealed partial class SessionItemViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(info);
         Id = info.Id;
         Title = info.Title.Length > 0 ? info.Title : "(senza titolo)";
-        Updated = info.Updated.LocalDateTime.ToString("g", CultureInfo.CurrentCulture);
+        UpdatedAt = info.Updated.LocalDateTime;
+        Updated = UpdatedAt.ToString("g", CultureInfo.CurrentCulture);
     }
 
     public string Id { get; }
+
+    public DateTime UpdatedAt { get; }
 
     [ObservableProperty]
     public partial string Title { get; set; }
@@ -30,6 +33,24 @@ public sealed partial class SessionItemViewModel : ObservableObject
 
     /// <summary>Il nome che una tecnologia assistiva legge per questa voce dell'elenco.</summary>
     public override string ToString() => $"{Title}, {Updated}";
+}
+
+/// <summary>Le conversazioni di uno stesso periodo: "Oggi", "Ieri"… (FR-252).</summary>
+public sealed class SessionGroupViewModel(string title, IEnumerable<SessionItemViewModel> sessions) : ObservableCollection<SessionItemViewModel>(sessions)
+{
+    public string Title { get; } = title;
+
+    public override string ToString() => Title;
+
+    /// <summary>In che gruppo sta una conversazione, visto il giorno di oggi.</summary>
+    public static string TitleFor(DateTime updated, DateTime today) => (today.Date - updated.Date).Days switch
+    {
+        <= 0 => "Oggi",
+        1 => "Ieri",
+        <= 7 => "Ultimi 7 giorni",
+        <= 30 => "Ultimi 30 giorni",
+        _ => "Prima",
+    };
 }
 
 /// <summary>La cronologia (FR-102): elenco, apri, rinomina, cancella, cancella tutto.</summary>
@@ -53,11 +74,30 @@ public sealed partial class HistoryViewModel : ObservableObject
 
     public ObservableCollection<SessionItemViewModel> Sessions { get; } = [];
 
+    /// <summary>Le stesse conversazioni, divise per periodo: è quello che mostra la pagina.</summary>
+    public ObservableCollection<SessionGroupViewModel> Groups { get; } = [];
+
     [ObservableProperty]
     public partial bool IsEmpty { get; set; } = true;
 
     /// <summary>Il medico ha scelto una conversazione da aprire.</summary>
     public event EventHandler<string>? OpenRequested;
+
+    /// <summary>Una conversazione ha cambiato titolo: chi la mostra altrove si aggiorna.</summary>
+    public event EventHandler<SessionItemViewModel>? Renamed;
+
+    /// <summary>Una conversazione è stata cancellata; <c>null</c> se sono state cancellate tutte.</summary>
+    public event EventHandler<string?>? Deleted;
+
+    /// <summary>
+    /// Chiamata prima di cancellare una conversazione, o tutte se <c>null</c>: la chat che la tiene aperta la
+    /// chiude, altrimenti al prossimo messaggio la riscriverebbe sul disco.
+    /// </summary>
+    public Func<string?, Task>? Closing { get; set; }
+
+    /// <summary>Le ultime conversazioni salvate, per la barra laterale (FR-252).</summary>
+    public async Task<IReadOnlyList<SessionItemViewModel>> LatestAsync() =>
+        [.. (await Task.Run(() => _store.ListAsync())).Select(info => new SessionItemViewModel(info))];
 
     [RelayCommand]
     private async Task RefreshAsync()
@@ -75,6 +115,17 @@ public sealed partial class HistoryViewModel : ObservableObject
         foreach (var session in sessions)
         {
             Sessions.Add(new SessionItemViewModel(session));
+        }
+
+        ShowGroups();
+    }
+
+    private void ShowGroups()
+    {
+        Groups.Clear();
+        foreach (var group in Sessions.GroupBy(session => SessionGroupViewModel.TitleFor(session.UpdatedAt, DateTime.Today)))
+        {
+            Groups.Add(new SessionGroupViewModel(group.Key, group));
         }
 
         IsEmpty = Sessions.Count == 0;
@@ -100,6 +151,7 @@ public sealed partial class HistoryViewModel : ObservableObject
 
         await Task.Run(() => _store.RenameAsync(session.Id, title));
         session.Title = title.Trim();
+        Renamed?.Invoke(this, session);
     }
 
     [RelayCommand]
@@ -111,9 +163,21 @@ public sealed partial class HistoryViewModel : ObservableObject
             return;
         }
 
+        if (Closing is { } close)
+        {
+            await close(session.Id);
+        }
+
         await Task.Run(() => _store.DeleteAsync(session.Id));
-        Sessions.Remove(session);
-        IsEmpty = Sessions.Count == 0;
+
+        // La richiesta può venire dalla barra laterale, che ha una voce sua per la stessa conversazione.
+        if (Sessions.FirstOrDefault(s => s.Id == session.Id) is { } listed)
+        {
+            Sessions.Remove(listed);
+            ShowGroups();
+        }
+
+        Deleted?.Invoke(this, session.Id);
     }
 
     /// <summary>Salva una conversazione in un file Markdown scelto dal medico (FR-207).</summary>
@@ -150,8 +214,14 @@ public sealed partial class HistoryViewModel : ObservableObject
             return;
         }
 
+        if (Closing is { } close)
+        {
+            await close(null);
+        }
+
         await Task.Run(() => _store.DeleteAllAsync());
         Sessions.Clear();
-        IsEmpty = true;
+        ShowGroups();
+        Deleted?.Invoke(this, null);
     }
 }

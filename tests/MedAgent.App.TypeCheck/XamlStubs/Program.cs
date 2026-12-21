@@ -13,7 +13,8 @@ XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
 XNamespace presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
 
 // Gli eventi che le viste collegano a un metodo: il valore dell'attributo è il nome del metodo.
-string[] events = ["Click", "ItemClick", "SelectionChanged", "DragOver", "Drop", "PreviewKeyDown", "KeyDown", "Loaded", "Toggled", "TextChanged"];
+string[] events = ["Click", "ItemClick", "SelectionChanged", "DragOver", "Drop", "PreviewKeyDown", "KeyDown", "Loaded", "Toggled", "TextChanged",
+    "GotFocus", "LostFocus", "Invoked", "Opening", "PaneOpening", "PaneClosing", "PaneToggleRequested"];
 
 // I controlli che una tecnologia assistiva deve poter nominare, e gli attributi che danno loro un nome (FR-106).
 string[] namedControls = ["Button", "TextBox", "ComboBox", "ListView", "ToggleSwitch", "ProgressBar", "NavigationView", "AutoSuggestBox", "CalendarDatePicker", "TimePicker", "NumberBox", "CheckBox"];
@@ -146,6 +147,15 @@ foreach (var file in xamlFiles)
                 Visit(child, dataType, inTemplate);
             }
 
+            return;
+        }
+
+        if (element.Name == presentation + "StaticResource")
+        {
+            // <StaticResource x:Key="…" ResourceKey="…"/>: una risorsa di WinUI ridefinita con un'altra. Devono
+            // esistere tutte e due: un nome sbagliato non darebbe errori e non cambierebbe niente.
+            themeKeys.Add((element.Attribute(x + "Key")!.Value, Where(element)));
+            themeKeys.Add((element.Attribute("ResourceKey")!.Value, Where(element)));
             return;
         }
 
