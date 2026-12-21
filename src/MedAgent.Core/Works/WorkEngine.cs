@@ -496,7 +496,7 @@ public sealed class WorkEngine : IDisposable
 
         var conversation = await _conversations.CreateAsync(
             new ConversationRequest(
-                Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), WorkTexts.Instructions(work), Title: work.Title, FinishTool: FinishTool(), Model: ModelCatalog.ClinicalModel),
+                AppPaths.DocumentsFolder(), WorkTexts.Instructions(work), Title: work.Title, FinishTool: FinishTool(), Model: ModelCatalog.ClinicalModel),
             stop);
         Update(runId, r => r with { SessionId = conversation.SessionId });
 

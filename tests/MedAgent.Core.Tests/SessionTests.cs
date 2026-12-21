@@ -1,5 +1,6 @@
 using System.Text;
 using MedAgent.Core.Agents;
+using MedAgent.Core.Configuration;
 using MedAgent.Core.Sessions;
 
 namespace MedAgent.Core.Tests;
@@ -97,6 +98,17 @@ public sealed class SessionTests
 
         Assert.IsEmpty(await home.Sessions.ListAsync());
         Assert.IsFalse(DiskContains(home, Secret));
+    }
+
+    [TestMethod]
+    [Description("Una cartella di lavoro vuota vale come assente: su Linux .NET dà un percorso vuoto per una cartella Documenti che non c'è.")]
+    public async Task Una_cartella_di_lavoro_vuota_vale_come_assente()
+    {
+        await using var home = new TestHome();
+        var conversation = await home.NewConversationAsync(new ConversationRequest(WorkingDirectory: "", Persist: false));
+
+        Assert.AreEqual(Path.GetFullPath(Environment.CurrentDirectory), conversation.WorkingDirectory);
+        Assert.IsTrue(Path.IsPathFullyQualified(AppPaths.DocumentsFolder()));
     }
 
     [TestMethod]

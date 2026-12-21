@@ -81,6 +81,16 @@ public sealed class AppPaths
         return new AppPaths(home);
     }
 
+    /// <summary>
+    /// La cartella Documenti dell'utente, dove lavorano la chat e i lavori. Su Linux può mancare, e .NET
+    /// allora dà un percorso vuoto: si usa la cartella dell'utente.
+    /// </summary>
+    public static string DocumentsFolder()
+    {
+        var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        return string.IsNullOrEmpty(documents) ? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) : documents;
+    }
+
     /// <summary>Crea la cartella dei dati, leggibile solo dall'utente dove il sistema lo permette (FR-050).</summary>
     public void EnsureDataDirectory()
     {

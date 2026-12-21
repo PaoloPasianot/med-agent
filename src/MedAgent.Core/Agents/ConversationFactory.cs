@@ -13,7 +13,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace MedAgent.Core.Agents;
 
 /// <summary>Come deve nascere una conversazione.</summary>
-/// <param name="WorkingDirectory">La cartella di lavoro; se manca, quella corrente.</param>
+/// <param name="WorkingDirectory">La cartella di lavoro; se manca o è vuota, quella corrente.</param>
 /// <param name="ExtraInstructions">Istruzioni aggiunte al prompt di sistema (le ricette).</param>
 /// <param name="UseTools">Falso: nessuno strumento (FR-064).</param>
 /// <param name="Temperature">La temperatura, se la ricetta la fissa.</param>
@@ -95,7 +95,7 @@ public sealed class ConversationFactory : IConversationFactory
         var now = _time.GetLocalNow();
         var info = new SessionInfo(
             SessionStore.NewId(now), request.Title ?? "", now, now,
-            Path.GetFullPath(request.WorkingDirectory ?? Environment.CurrentDirectory), 0);
+            Path.GetFullPath(string.IsNullOrWhiteSpace(request.WorkingDirectory) ? Environment.CurrentDirectory : request.WorkingDirectory), 0);
         var settings = new ConversationSettings(request.ExtraInstructions, request.UseTools, request.Temperature);
         return await BuildAsync(info, settings, state: null, request.Persist, request, cancellationToken);
     }
