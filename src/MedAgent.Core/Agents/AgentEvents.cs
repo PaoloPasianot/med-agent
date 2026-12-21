@@ -75,6 +75,7 @@ public enum TurnOutcome
 /// <param name="Risk">Quanto può fare lo strumento.</param>
 /// <param name="Warnings">Perché questa chiamata è rischiosa (FR-025).</param>
 /// <param name="CanAlwaysAllow">Si può offrire "Consenti sempre".</param>
+/// <param name="Target">Dove agisce, se lo strumento lo sa dire: serve ai lavori (FR-310).</param>
 public sealed record ApprovalRequest(
     string RequestId,
     string ToolName,
@@ -83,7 +84,8 @@ public sealed record ApprovalRequest(
     string Details,
     ToolRisk Risk,
     IReadOnlyList<string> Warnings,
-    bool CanAlwaysAllow);
+    bool CanAlwaysAllow,
+    ActionTarget? Target = null);
 
 public enum UsageLevel
 {

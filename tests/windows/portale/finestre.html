@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <title>Finestre e file</title>
+</head>
+<body>
+  <!-- Quello che un portale fa intorno alla pagina: altre finestre, domande, file da scaricare, risposte lente. -->
+  <h1>Finestre e file</h1>
+  <p><a href="index.html" target="_blank">Portale in un'altra finestra</a></p>
+  <p><button id="referto">Mostra referto</button></p>
+  <p><button id="avviso">Controlla sessione</button></p>
+  <p><button id="domanda">Chiudi visita</button> <span id="risposta" role="status"></span></p>
+  <p><a href="documento.txt" download>Scarica il testo</a></p>
+  <p><a href="programma.exe">Scarica il lettore</a></p>
+  <p><a href="referto.pdf">Vedi il PDF</a></p>
+  <p><a href="lenta">Pagina lenta</a></p>
+  <script>
+    const $ = id => document.getElementById(id);
+    $('referto').onclick = () => {
+      const w = window.open('', '_blank', 'width=600,height=400');
+      w.document.write('<title>Referto di prova</title><h1>Referto</h1><p>Glicemia 104 mg/dL</p>');
+      w.document.close();
+    };
+    $('avviso').onclick = () => alert('La sessione scade tra 5 minuti.');
+    $('domanda').onclick = () => { $('risposta').textContent = confirm('Chiudere la visita di oggi?') ? 'Visita chiusa' : 'Visita ancora aperta'; };
+  </script>
+</body>
+</html>

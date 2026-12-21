@@ -13,19 +13,26 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace MedAgent.Core.Agents;
 
 /// <summary>Come deve nascere una conversazione.</summary>
-/// <param name="WorkingDirectory">La cartella di lavoro; se manca, quella corrente.</param>
+/// <param name="WorkingDirectory">La cartella di lavoro; se manca o è vuota, quella corrente.</param>
 /// <param name="ExtraInstructions">Istruzioni aggiunte al prompt di sistema (le ricette).</param>
 /// <param name="UseTools">Falso: nessuno strumento (FR-064).</param>
 /// <param name="Temperature">La temperatura, se la ricetta la fissa.</param>
 /// <param name="Persist">Falso: la conversazione non viene salvata (FR-054).</param>
 /// <param name="Title">Il titolo; se manca, le prime parole del primo messaggio.</param>
+/// <param name="FinishTool">
+/// Lo strumento con cui il modello dice di aver finito. Con questo ogni risposta deve usare uno strumento: un
+/// modello piccolo altrimenti racconta le azioni invece di farle. Vale finché la conversazione è aperta, non quando si riprende.
+/// </param>
+/// <param name="Model">Il modello da usare; se manca, quello della chat. Anche questo non vale quando si riprende.</param>
 public sealed record ConversationRequest(
     string? WorkingDirectory = null,
     string? ExtraInstructions = null,
     bool UseTools = true,
     float? Temperature = null,
     bool Persist = true,
-    string? Title = null);
+    string? Title = null,
+    AIFunction? FinishTool = null,
+    string? Model = null);
 
 /// <summary>Crea e riprende le conversazioni.</summary>
 public interface IConversationFactory
@@ -88,9 +95,9 @@ public sealed class ConversationFactory : IConversationFactory
         var now = _time.GetLocalNow();
         var info = new SessionInfo(
             SessionStore.NewId(now), request.Title ?? "", now, now,
-            Path.GetFullPath(request.WorkingDirectory ?? Environment.CurrentDirectory), 0);
+            Path.GetFullPath(string.IsNullOrWhiteSpace(request.WorkingDirectory) ? Environment.CurrentDirectory : request.WorkingDirectory), 0);
         var settings = new ConversationSettings(request.ExtraInstructions, request.UseTools, request.Temperature);
-        return await BuildAsync(info, settings, state: null, request.Persist, cancellationToken);
+        return await BuildAsync(info, settings, state: null, request.Persist, request, cancellationToken);
     }
 
     public async Task<IConversation?> ResumeAsync(string sessionId, CancellationToken cancellationToken = default)
@@ -102,11 +109,11 @@ public sealed class ConversationFactory : IConversationFactory
         }
 
         using var state = JsonDocument.Parse(record.StateJson);
-        return await BuildAsync(record.Info, settings: null, state.RootElement.Clone(), persist: true, cancellationToken);
+        return await BuildAsync(record.Info, settings: null, state.RootElement.Clone(), persist: true, request: null, cancellationToken);
     }
 
     private async Task<IConversation> BuildAsync(
-        SessionInfo info, ConversationSettings? settings, JsonElement? state, bool persist, CancellationToken cancellationToken)
+        SessionInfo info, ConversationSettings? settings, JsonElement? state, bool persist, ConversationRequest? request, CancellationToken cancellationToken)
     {
         await _extensions.StartAsync(cancellationToken);
 
@@ -141,7 +148,9 @@ public sealed class ConversationFactory : IConversationFactory
             instructions += "\n\n" + settings.ExtraInstructions.Trim();
         }
 
-        var handle = _agents.Create(functions, instructions, settings.Temperature);
+        var handle = request?.FinishTool is { } finish
+            ? _agents.Create([.. functions, finish], instructions, settings.Temperature, request.Model, alwaysUseTools: true)
+            : _agents.Create(functions, instructions, settings.Temperature, request?.Model);
         AgentSession session = state is { } json
             ? await handle.Agent.DeserializeSessionAsync(json, cancellationToken: cancellationToken)
             : await handle.Agent.CreateSessionAsync(cancellationToken);

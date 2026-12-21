@@ -216,6 +216,7 @@ public sealed class ConversationService : IConversation
     {
         _pending = null;
         PendingApproval = null;
+        RemoveApprovals(settledOnly: input.Any(message => message.Contents.OfType<ToolApprovalResponseContent>().Any()));
 
         // Un'estensione che non è partita: l'agente lavora senza, e il medico lo sa (FR-073).
         if (!_failuresNoticed && _context.ExtensionFailures.Count > 0)
@@ -362,6 +363,7 @@ public sealed class ConversationService : IConversation
                 var refusal = AutomaticRefusal(call);
                 if (refusal is not null && rejections < MaxAutomaticRejections)
                 {
+                    RemoveApprovals(settledOnly: true);
                     next = [new ChatMessage(ChatRole.User, [request.CreateResponse(false, refusal)])];
                     continue;
                 }
@@ -401,6 +403,52 @@ public sealed class ConversationService : IConversation
         }
     }
 
+    /// <summary>
+    /// Toglie dalla conversazione le richieste di conferma già risolte, con le loro risposte: lo strumento e il
+    /// suo risultato restano. Serve perché Agent Framework accetta ogni risposta una volta sola: al giro dopo la
+    /// scarta, la richiesta resta senza risposta e la seconda conferma di uno stesso turno fallirebbe. Se il medico
+    /// scrive altro invece di rispondere (o riprende una conversazione rimasta lì) cadono anche quelle in sospeso.
+    /// </summary>
+    private void RemoveApprovals(bool settledOnly)
+    {
+        if (!_session.TryGetInMemoryChatHistory(out var history) || history is null)
+        {
+            return;
+        }
+
+        var settled = history.SelectMany(message => message.Contents).OfType<FunctionResultContent>().Select(result => result.CallId)
+            .ToHashSet(StringComparer.Ordinal);
+        bool IsOver(AIContent content) => content switch
+        {
+            ToolApprovalRequestContent request => !settledOnly || settled.Contains(request.ToolCall.CallId),
+            ToolApprovalResponseContent response => !settledOnly || settled.Contains(response.ToolCall.CallId),
+            _ => false,
+        };
+        if (!history.Any(message => message.Contents.Any(IsOver)))
+        {
+            return;
+        }
+
+        List<ChatMessage> kept = [];
+        foreach (var message in history)
+        {
+            if (!message.Contents.Any(IsOver))
+            {
+                kept.Add(message);
+                continue;
+            }
+
+            var copy = message.Clone();
+            copy.Contents = [.. message.Contents.Where(content => !IsOver(content))];
+            if (copy.Contents.Count > 0)
+            {
+                kept.Add(copy);
+            }
+        }
+
+        _session.SetInMemoryChatHistory(kept);
+    }
+
     /// <summary>Toglie dalla conversazione quello che segue l'ultimo messaggio scritto dal medico (e, se
     /// richiesto, anche quel messaggio). Restituisce quanti messaggi restano, o -1 se non c'era niente da togliere.</summary>
     private int RemoveFromLastUserMessage(bool includingMessage)
@@ -426,14 +474,21 @@ public sealed class ConversationService : IConversation
         return keep;
     }
 
-    /// <summary>Le richieste a cui non serve il medico: argomenti illeggibili (FR-003) o strumento bloccato con "Mai" (FR-023).</summary>
+    /// <summary>Le richieste a cui non serve il medico: argomenti illeggibili (FR-003), strumento bloccato con "Mai"
+    /// (FR-023), azione che si sa già impossibile.</summary>
     private string? AutomaticRefusal(FunctionCallContent? call) => call switch
     {
         null => Texts.DeniedByRule,
         { Exception: { } invalid } => invalid.Message,
         _ when _context.Permissions.IsNeverAllowed(call.Name) => Texts.DeniedByRule,
-        _ => null,
+        _ => Target(call)?.Refusal,
     };
+
+    /// <summary>Dove agisce la chiamata, se lo strumento lo sa dire (FR-310).</summary>
+    private ActionTarget? Target(FunctionCallContent? call) =>
+        call is not null && _context.Handle.Targeters.TryGetValue(call.Name, out var target)
+            ? target(call.Arguments ?? new Dictionary<string, object?>())
+            : null;
 
     private ApprovalRequest Describe(ToolApprovalRequestContent request, FunctionCallContent? call)
     {
@@ -466,7 +521,8 @@ public sealed class ConversationService : IConversation
 
         return new ApprovalRequest(
             request.RequestId, name, Texts.ToolDisplayName(name), summary, details, risk, warnings,
-            PermissionPolicy.CanAlwaysAllow(risk, warnings));
+            PermissionPolicy.CanAlwaysAllow(risk, warnings),
+            Target(call));
     }
 
     private async Task ShrinkHistoryAsync(CancellationToken cancellationToken)

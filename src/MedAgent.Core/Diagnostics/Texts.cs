@@ -54,6 +54,15 @@ public static class Texts
         "load_skill" => "Carica una skill",
         "read_skill_resource" => "Leggi un file di una skill",
         "todo_write" => "Aggiorna le cose da fare",
+        "desktop_windows" => "Guarda le finestre aperte",
+        "desktop_look" => "Guarda una finestra",
+        "desktop_act" => "Usa un programma",
+        "desktop_keys" => "Premi tasti",
+        "desktop_open" => "Apri un programma",
+        "browser_open" => "Apri una pagina",
+        "browser_look" => "Guarda la pagina",
+        "browser_act" => "Usa la pagina",
+        "work_finish" => "Chiudi il lavoro",
         _ => toolName,
     };
 }

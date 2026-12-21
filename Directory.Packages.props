@@ -20,6 +20,8 @@
     <PackageVersion Include="System.CommandLine" Version="3.0.1" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
+    <!-- Il browser (FR-320): fa già parte del Windows App SDK, questa è la stessa versione. Qui serve alle prove. -->
+    <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.3719.77" />
     <!-- Deroga al principio III: Microsoft non offre un lettore YAML (plan.md §2). -->
     <PackageVersion Include="YamlDotNet" Version="18.1.1" />
     <PackageVersion Include="MSTest" Version="4.5.3" />

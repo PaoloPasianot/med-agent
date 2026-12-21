@@ -64,11 +64,27 @@ public sealed class ViewModelTests
         public void Open(string path) => Opened.Add(path);
     }
 
+    private sealed class FakePrograms : IProgramCatalog
+    {
+        public IReadOnlyList<string> Names() => ["Blocco note", "Calcolatrice", "Gestionale di prova", "Google Chrome"];
+    }
+
+    private sealed class FakeBrowserProfile : IBrowserProfile
+    {
+        public int Cleared { get; private set; }
+
+        public Task ClearAsync()
+        {
+            Cleared++;
+            return Task.CompletedTask;
+        }
+    }
+
     private sealed class Fixture : IAsyncDisposable
     {
         private readonly ServiceProvider _services;
 
-        public Fixture()
+        public Fixture(Action<IServiceCollection>? configure = null)
         {
             Root = Directory.CreateTempSubdirectory("medagent-vm-").FullName;
             Paths = new AppPaths(Path.Combine(Root, "casa"));
@@ -79,15 +95,17 @@ public sealed class ViewModelTests
             var services = new ServiceCollection();
             services.AddMedAgent(Paths, Options);
             services.AddSingleton<IChatClient>(_ => new LocalChatClient(Options.Model) { RetryDelay = TimeSpan.Zero });
+            configure?.Invoke(services);
             _services = services.BuildServiceProvider();
             Chat = new ChatViewModel(Get<IConversationFactory>(), Work, Dialogs, Clipboard);
             History = new HistoryViewModel(Get<ISessionStore>(), Dialogs, Get<IConversationFactory>());
             Recipes = new RecipesViewModel(Get<RecipeCatalog>(), Dialogs);
             Settings = new SettingsViewModel(
                 Options, Get<SettingsWriter>(), Get<PermissionStore>(), Paths, Get<MedAgent.Core.Extensions.ExtensionManager>(),
-                Get<MedAgent.Core.Skills.SkillCatalog>(), Launcher);
+                Get<MedAgent.Core.Skills.SkillCatalog>(), Launcher, Browser, Dialogs);
             Records = new RecordsViewModel(Get<MedAgent.Core.Records.RecordService>(), Dialogs, Clipboard, Launcher, Options);
-            Main = new MainViewModel(Get<IModelHost>(), Chat, History, Recipes, Settings, Records, Get<ModelCatalog>());
+            Works = new WorksViewModel(Get<MedAgent.Core.Works.WorkEngine>(), Dialogs, new FakePrograms(), Options);
+            Main = new MainViewModel(Get<IModelHost>(), Chat, History, Recipes, Settings, Records, Works, Get<ModelCatalog>());
         }
 
         public string Root { get; }
@@ -116,6 +134,10 @@ public sealed class ViewModelTests
 
         public FakeLauncher Launcher { get; } = new();
 
+        public FakeBrowserProfile Browser { get; } = new();
+
+        public WorksViewModel Works { get; }
+
         public MainViewModel Main { get; }
 
         public T Get<T>()
@@ -125,6 +147,7 @@ public sealed class ViewModelTests
         {
             Chat.Dispose();
             Records.Dispose();
+            Works.Dispose();
             await _services.DisposeAsync();
             await Engine.DisposeAsync();
         }
@@ -201,6 +224,39 @@ public sealed class ViewModelTests
         Assert.AreEqual("User,Tool,Assistant", Kinds(f.Chat));
         Assert.IsTrue(f.Chat.Items[1].IsError);
         Assert.IsTrue(f.Chat.SendCommand.CanExecute(null));
+    }
+
+    [TestMethod]
+    [Description("FR-101: la richiesta della chat compare nella barra in alto quando il medico guarda un'altra pagina, e da lì si consente.")]
+    public async Task La_richiesta_della_chat_si_vede_da_ogni_pagina()
+    {
+        await using var f = new Fixture();
+        var marker = Path.Combine(f.Work, "si.txt");
+        var command = OperatingSystem.IsWindows() ? $"echo si> \"{marker}\"" : $"echo si > '{marker}'";
+        f.Engine.ReplyToolCall("shell", System.Text.Json.JsonSerializer.Serialize(new { command }));
+        var changed = new List<string?>();
+        f.Main.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        f.Main.CurrentPage = AppPage.Browser;
+        Assert.IsFalse(f.Main.ShowChatWaiting);
+
+        f.Chat.InputText = "fai";
+        await f.Chat.SendCommand.ExecuteAsync(null);
+
+        Assert.IsTrue(f.Chat.HasPendingApproval);
+        Assert.IsTrue(f.Main.ShowChatWaiting);
+        Assert.Contains(nameof(MainViewModel.ShowChatWaiting), changed);
+        f.Main.ShowChatCommand.Execute(null);
+        Assert.AreEqual(AppPage.Chat, f.Main.CurrentPage);
+        Assert.IsFalse(f.Main.ShowChatWaiting, "la chat mostra già la richiesta");
+        f.Main.CurrentPage = AppPage.Records;
+        Assert.IsTrue(f.Main.ShowChatWaiting);
+
+        f.Engine.ReplyText("Fatto.");
+        await f.Chat.AllowOnceCommand.ExecuteAsync(null);
+
+        Assert.IsFalse(f.Main.ShowChatWaiting);
+        Assert.IsTrue(File.Exists(marker));
+        Assert.AreEqual(AppPage.Records, f.Main.CurrentPage, "il permesso si dà senza cambiare pagina");
     }
 
     [TestMethod]
@@ -651,7 +707,7 @@ public sealed class ViewModelTests
         var time = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(new DateTimeOffset(2026, 12, 17, 9, 0, 0, TimeSpan.Zero));
         using var catalog = new MedAgent.Core.Skills.SkillCatalog(f.Paths, f.Options, f.Get<IChatClient>(), timeProvider: time);
         var settings = new SettingsViewModel(
-            f.Options, f.Get<SettingsWriter>(), f.Get<PermissionStore>(), f.Paths, f.Get<MedAgent.Core.Extensions.ExtensionManager>(), catalog, f.Launcher);
+            f.Options, f.Get<SettingsWriter>(), f.Get<PermissionStore>(), f.Paths, f.Get<MedAgent.Core.Extensions.ExtensionManager>(), catalog, f.Launcher, f.Browser, f.Dialogs);
         Assert.IsFalse(settings.TodoList, "spento di partenza");
         Assert.IsTrue(settings.HasNoSkills);
         Assert.AreEqual(Path.Combine(f.Paths.Home, "skills"), settings.SkillsFolder);
@@ -680,7 +736,7 @@ public sealed class ViewModelTests
         await using var f = new Fixture();
         var host = new FakeModelHost { Ready = true };
         var catalog = new ModelCatalog(f.Paths, f.Options);
-        var main = new MainViewModel(host, f.Chat, f.History, f.Recipes, f.Settings, f.Records, catalog);
+        var main = new MainViewModel(host, f.Chat, f.History, f.Recipes, f.Settings, f.Records, f.Works, catalog);
         Assert.IsFalse(main.HasModelChoice, "senza router non c'è niente da scegliere");
 
         void Model(string id) =>
@@ -727,7 +783,7 @@ public sealed class ViewModelTests
     {
         await using var f = new Fixture();
         var host = new FakeModelHost();
-        var main = new MainViewModel(host, f.Chat, f.History, f.Recipes, f.Settings, f.Records, f.Get<ModelCatalog>());
+        var main = new MainViewModel(host, f.Chat, f.History, f.Recipes, f.Settings, f.Records, f.Works, f.Get<ModelCatalog>());
         Assert.IsFalse(main.ShowModelStopped, "prima del primo controllo niente avviso");
 
         await main.RefreshModelStatusCommand.ExecuteAsync(null);
@@ -755,6 +811,191 @@ public sealed class ViewModelTests
         Assert.IsTrue(main.StartModelCommand.CanExecute(null));
 
         host.CanStart = false;
-        Assert.IsFalse(new MainViewModel(host, f.Chat, f.History, f.Recipes, f.Settings, f.Records, f.Get<ModelCatalog>()).StartModelCommand.CanExecute(null));
+        Assert.IsFalse(new MainViewModel(host, f.Chat, f.History, f.Recipes, f.Settings, f.Records, f.Works, f.Get<ModelCatalog>()).StartModelCommand.CanExecute(null));
+    }
+
+    /// <summary>Uno strumento che dice dove agisce, come quelli del mouse e del browser.</summary>
+    private sealed class PlaceTools : MedAgent.Core.Tools.IToolSource
+    {
+        public string Name => "finto";
+
+        public bool IsEnabled => true;
+
+        public string? Instructions => null;
+
+        public string? DisabledNote => null;
+
+        public IReadOnlyList<AIFunction> CreateTools() =>
+        [
+            AIFunctionFactory.Create(
+                (string place, string control) => "fatto",
+                new AIFunctionFactoryOptions
+                {
+                    Name = "usa",
+                    AdditionalProperties = MedAgent.Core.Tools.ToolMetadata.ForRisk(
+                        ToolRisk.Unrestricted,
+                        arguments => $"Clic su {arguments["control"]} in {arguments["place"]}",
+                        arguments => new ActionTarget(
+                            [new ActionPlace(PlaceKind.Program, arguments["place"]!.ToString()!)],
+                            arguments["control"]!.ToString()!,
+                            SensitiveActions.IsSensitive(arguments["control"]!.ToString()))),
+                }),
+        ];
+    }
+
+    [TestMethod]
+    [Description("FR-301, FR-302, FR-310: si scrive un lavoro con orario, programmi e siti; gli errori si leggono nel modulo; si modifica e si cancella con conferma.")]
+    public async Task Crea_e_modifica_un_lavoro()
+    {
+        await using var f = new Fixture();
+        var works = f.Works;
+        Assert.IsTrue(works.IsEmpty);
+        Assert.IsTrue(works.IsBlocked, "senza modello clinico i lavori si scrivono ma non partono");
+        Assert.IsFalse(works.EditCommand.CanExecute(null));
+
+        await works.NewCommand.ExecuteAsync(null);
+        Assert.IsTrue(works.IsEditing);
+        works.SaveCommand.Execute(null);
+        Assert.AreEqual("Manca il titolo.", works.ErrorMessage);
+
+        works.EditTitle = "Esami della notte";
+        works.EditPrompt = "Apri il gestionale e riporta gli esami arrivati.";
+        works.EditRepeatIndex = 3;
+        Assert.IsTrue(works.HasTime);
+        Assert.IsTrue(works.HasDays);
+        Assert.IsFalse(works.HasDate);
+        works.EditTime = new TimeSpan(7, 30, 0);
+        foreach (var day in works.EditDays)
+        {
+            day.IsChosen = day.Day is DayOfWeek.Monday or DayOfWeek.Sunday;
+        }
+
+        // I programmi si cercano per nome; un browser no, perché da lì si andrebbe ovunque.
+        works.ProgramSearch = "gest";
+        CollectionAssert.AreEqual((string[])["Gestionale di prova"], works.ProgramSuggestions.ToArray());
+        works.ProgramSearch = "Gestionale di prova";
+        CollectionAssert.AreEqual((string[])["Gestionale di prova"], works.ProgramSuggestions.ToArray(), "scegliere un suggerimento non cambia l'elenco");
+        works.AddProgramCommand.Execute(null);
+        Assert.AreEqual("Gestionale di prova", works.EditPrograms);
+        Assert.AreEqual("", works.ProgramSearch);
+        works.ProgramSearch = "chrome.exe";
+        works.AddProgramCommand.Execute(null);
+        StringAssert.Contains(works.ErrorMessage, "è un browser");
+        Assert.AreEqual("Gestionale di prova", works.EditPrograms);
+        works.ProgramSearch = "";
+
+        works.EditSites = "non un sito";
+        works.SaveCommand.Execute(null);
+        StringAssert.Contains(works.ErrorMessage, "non è un sito");
+        works.EditSites = "https://portale.esempio.it/accesso\r\nreferti.esempio.it\r\n";
+        works.EditMaxMinutes = double.NaN;
+        works.SaveCommand.Execute(null);
+        Assert.IsFalse(works.IsEditing, works.ErrorMessage);
+
+        var saved = works.SelectedWork!.Work;
+        Assert.AreEqual("lun, dom alle 07:30", works.SelectedWork.ScheduleText);
+        CollectionAssert.AreEqual((string[])["portale.esempio.it", "referti.esempio.it"], saved.Sites.ToArray());
+        Assert.AreEqual(MedAgent.Core.Works.Work.DefaultMaxMinutes, saved.MaxMinutes);
+        StringAssert.Contains(works.SelectedPlaces, "Gestionale di prova, portale.esempio.it, referti.esempio.it");
+        StringAssert.Contains(works.SelectedSchedule, "La prossima volta: ");
+
+        await works.EditCommand.ExecuteAsync(null);
+        Assert.AreEqual(new TimeSpan(7, 30, 0), works.EditTime);
+        CollectionAssert.AreEqual((DayOfWeek[])[DayOfWeek.Monday, DayOfWeek.Sunday], works.EditDays.Where(d => d.IsChosen == true).Select(d => d.Day).ToArray());
+        works.EditTitle = "Esami del mattino";
+        works.EditRepeatIndex = 0;
+        works.SaveCommand.Execute(null);
+        Assert.HasCount(1, works.Works);
+        Assert.AreEqual("Parte solo a mano", works.SelectedWork!.ScheduleText);
+
+        f.Dialogs.Confirm = false;
+        await works.DeleteCommand.ExecuteAsync(null);
+        Assert.HasCount(1, works.Works);
+        f.Dialogs.Confirm = true;
+        await works.DeleteCommand.ExecuteAsync(null);
+        Assert.IsTrue(works.IsEmpty);
+        Assert.IsNull(works.SelectedWork);
+    }
+
+    [TestMethod]
+    [Description("FR-306, FR-310, FR-311: il lavoro va da solo dove può, si ferma e chiama il medico per un'azione delicata, e alla fine si rilegge nella chat.")]
+    public async Task Esegue_un_lavoro_e_chiama_il_medico()
+    {
+        await using var f = new Fixture(services => services.AddSingleton<MedAgent.Core.Tools.IToolSource>(new PlaceTools()));
+        var works = f.Works;
+        var called = 0;
+        works.DoctorNeeded += (_, _) => called++;
+        var engine = f.Get<MedAgent.Core.Works.WorkEngine>();
+        engine.Save(new MedAgent.Core.Works.Work { Title = "Richiesta", Prompt = "Scrivi la richiesta.", Programs = ["gestionale"] });
+        Assert.IsTrue(works.HasSelection);
+        Assert.IsFalse(works.RunNowCommand.CanExecute(null), "manca il modello clinico");
+        f.Options.Model.ModelId = ModelCatalog.ClinicalModel;
+        works.RefreshCommand.Execute(null);
+        Assert.IsFalse(works.IsBlocked);
+        Assert.IsTrue(works.RunNowCommand.CanExecute(null));
+        f.Engine.ReplyText("pronto");
+        f.Engine.ReplyToolCall("usa", """{"place":"gestionale","control":"Salva"}""");
+        f.Engine.ReplyToolCall("usa", """{"place":"gestionale","control":"Invia"}""");
+        for (var i = 0; i < 2; i++)
+        {
+            f.Engine.ReplyToolCall("work_finish", """{"complete":true,"report":"Ho salvato la bozza e inviato la richiesta."}""");
+        }
+
+        _ = await f.Get<IChatClient>().GetResponseAsync("ci sei?");
+
+        works.RunNowCommand.Execute(null);
+        Assert.IsTrue(works.IsRunning);
+        Assert.IsTrue(f.Main.ShowWorkRunning);
+        var execution = engine.ExecuteNextAsync();
+        for (var i = 0; i < 1000 && !works.HasPendingApproval && !execution.IsCompleted; i++)
+        {
+            await Task.Delay(10);
+        }
+
+        Assert.IsTrue(works.HasPendingApproval, works.Runs[0].Summary);
+        Assert.AreEqual("Clic su Invia in gestionale", works.PendingApproval!.Summary);
+        Assert.AreEqual(1, called);
+        Assert.IsTrue(f.Main.ShowWorkWaiting);
+        Assert.IsFalse(f.Main.ShowWorkRunning);
+        f.Main.ShowWorksCommand.Execute(null);
+        Assert.IsFalse(f.Main.ShowWorkWaiting, "la pagina dei lavori mostra già la richiesta");
+
+        works.AllowCommand.Execute(null);
+        await execution;
+        Assert.IsFalse(works.HasPendingApproval);
+        Assert.IsFalse(works.IsRunning);
+        var run = works.Runs.Single();
+        StringAssert.StartsWith(run.Header, "Finito · ");
+        Assert.AreEqual("Ho salvato la bozza e inviato la richiesta.", run.Summary);
+        Assert.AreEqual("2 passi, un'azione senza chiedere", run.Counts);
+        Assert.AreEqual("Azioni fatte davvero: 2", run.ActionsHeader);
+        Assert.AreEqual("1. Clic su Salva in gestionale\n2. Clic su Invia in gestionale", run.Actions);
+
+        works.OpenRunCommand.Execute(run);
+        for (var i = 0; i < 500 && f.Main.CurrentPage != AppPage.Chat; i++)
+        {
+            await Task.Delay(10);
+        }
+
+        Assert.AreEqual(AppPage.Chat, f.Main.CurrentPage);
+        Assert.AreEqual("Scrivi la richiesta.", f.Chat.Items[0].Text);
+    }
+
+    [TestMethod]
+    [Description("FR-320, FR-324: il browser si spegne dalle impostazioni, e i suoi dati si cancellano solo dopo la conferma.")]
+    public async Task Impostazioni_del_browser()
+    {
+        await using var f = new Fixture();
+        Assert.IsTrue(f.Settings.Browser);
+        f.Settings.Browser = false;
+        Assert.IsFalse(MedAgentConfiguration.Load(f.Paths).Tools.Browser);
+
+        f.Dialogs.Confirm = false;
+        await f.Settings.ClearBrowserDataCommand.ExecuteAsync(null);
+        Assert.AreEqual(0, f.Browser.Cleared);
+        f.Dialogs.Confirm = true;
+        await f.Settings.ClearBrowserDataCommand.ExecuteAsync(null);
+        Assert.AreEqual(1, f.Browser.Cleared);
+        Assert.AreEqual("Dati di navigazione cancellati.", f.Settings.BrowserDataMessage);
     }
 }

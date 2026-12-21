@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MedAgent.Core.Agents;
+using MedAgent.Core.Configuration;
 using MedAgent.Core.Permissions;
 using MedAgent.Core.Recipes;
 using MedAgent.Presentation.Services;
@@ -38,7 +39,7 @@ public sealed partial class ChatViewModel : ObservableObject, IDisposable
         _factory = factory;
         _dialogs = dialogs;
         _clipboard = clipboard;
-        _workingDirectory = workingDirectory ?? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        _workingDirectory = workingDirectory ?? AppPaths.DocumentsFolder();
     }
 
     public ObservableCollection<ChatItemViewModel> Items { get; } = [];

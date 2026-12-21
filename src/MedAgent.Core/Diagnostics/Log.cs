@@ -46,4 +46,10 @@ internal static partial class Log
 
     [LoggerMessage(13, LogLevel.Warning, "Schede: un documento non è stato letto ({Reason})")]
     public static partial void RecordFailed(ILogger logger, string reason);
+
+    [LoggerMessage(14, LogLevel.Information, "Lavoro {WorkId}: avviato")]
+    public static partial void WorkStarted(ILogger logger, string workId);
+
+    [LoggerMessage(15, LogLevel.Information, "Lavoro {WorkId}: {State}")]
+    public static partial void WorkEnded(ILogger logger, string workId, Works.WorkRunState state);
 }

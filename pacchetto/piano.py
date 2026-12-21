@@ -33,6 +33,7 @@ MODELLI = {
     "medgemma-2-26b": {"profilo": "clinico", "nome": "MedGemma 2 26B-A4B", "disco_gb": 17.1, "per_token_gb": 4.7,
                        "scheda_gb": 18.5, "densa_gb": 3.7, "esperti_gb": 14.5, "ram_su_scheda_gb": 3.0, "ram_gb": 17.8},
 }
+MARGINE_CACHE_GB = 1.5   # la memoria di scheda lasciata libera accanto alla cache degli esperti
 NOMI_VARIANTI = {"cuda-12.4": "CUDA 12.4", "cuda-13.5": "CUDA 13.5", "vulkan": "Vulkan", "metal": "Metal", "cpu": "solo processore"}
 
 
@@ -159,7 +160,9 @@ def scheda_utile(hw):
         # ciò che è libero adesso se si sa, altrimenti la memoria meno ciò che di solito tiene il desktop
         utile = s["libera_gb"] if s.get("libera_gb") is not None else max(totale - 0.6, 0)
         note, variante = [], "vulkan"
-        if s.get("marca") == "nvidia":
+        if s.get("marca") == "nvidia" and hw.get("sistema", {}).get("nome") != "Windows":
+            pass   # per Linux fissiamo solo il pacchetto Vulkan di llama.cpp: una NVIDIA lì gira con quello
+        elif s.get("marca") == "nvidia":
             variante = variante_cuda(s)
             if variante is None:
                 variante = "vulkan"
@@ -208,6 +211,8 @@ def _modo_llama(hw, scheda, modello, **extra):
             "variante": scheda["variante"] if scheda else "cpu",
             "fili": max(1, p.get("core_veloci") or p.get("core") or 4), "cache_ram_mb": 512 if ram >= 12 else 0,
             "sperimentale": bool(scheda and scheda["sperimentale"])}
+    if scheda and scheda.get("margine_mb"):
+        modo["margine_mb"] = scheda["margine_mb"]
     modo.update(extra)
     return modo
 
@@ -232,7 +237,7 @@ def modi(hw, modello, scheda=None):
         if modello == "medgemma-2-e4b":
             if utile >= m["scheda_gb"]:
                 elenco.append(_modo_llama(hw, scheda, modello, ram_gb=m["ram_su_scheda_gb"], vram_gb=m["scheda_gb"],
-                                          attesa={"scrittura": [40, 95], "lettura": [1000, 3500]},
+                                          attesa={"scrittura": [40, 130], "lettura": [1000, 7000]},
                                           perche=f"tutto sulla scheda ({scheda['nome']}): in RAM restano solo le tabelle per strato"))
             elif utile >= 2.5:
                 elenco.append(_modo_llama(hw, scheda, modello, ram_gb=4.5, vram_gb=round(utile, 1), vram_min_gb=2.5,
@@ -249,18 +254,35 @@ def modi(hw, modello, scheda=None):
             # (sulla scheda gli esperti degli strati che ci stanno, gli altri in RAM).
             in_ram = m["esperti_gb"] + 2.0   # tutti gli esperti in RAM, più il resto del processo
             sulla = max(utile - m["densa_gb"], 0)
-            if scheda["variante"].startswith("cuda") and (budget >= in_ram or disco == "nvme"):
+            # La cache: ciò che resta sulla scheda dopo la parte densa e un margine. La build fissata
+            # di llama.cpp non la dimensiona da sé, quindi la misura la dà il piano (e il router la
+            # stringe se all'accensione la scheda è più occupata).
+            cache_gb = min(utile - m["densa_gb"] - MARGINE_CACHE_GB, m["esperti_gb"])
+            if scheda["variante"].startswith("cuda") and cache_gb >= 1.0 and (budget >= in_ram or disco == "nvme"):
+                libera = hw.get("memoria", {}).get("libera_gb") or max(ram - 4, 0)
+                # gli esperti in memoria bloccata (la via più veloce con CUDA) se la RAM libera tiene
+                # anche la copia del file che Windows si tiene; con letture dirette se tiene solo loro
+                carica = "none" if libera >= 2 * in_ram + 4 else "dio" if libera >= in_ram + 4 else None
                 dove = "tutti gli esperti in RAM" if budget >= in_ram else \
                     "gli esperti letti dal disco NVMe con letture dirette, perché in RAM non stanno tutti"
                 elenco.append(_modo_llama(
-                    hw, scheda, modello, id="llama-cuda-cache", esperti="cache", ram_gb=round(min(in_ram, max(budget, 6.0)), 1),
-                    vram_gb=round(utile, 1), vram_min_gb=m["densa_gb"], sperimentale=budget < in_ram,
-                    **({"attesa": {"scrittura": [15, 35]}} if budget >= in_ram else {}),   # dal disco: nessuna misura pubblicata
-                    perche=f"sulla scheda ({scheda['nome']}) la parte densa e gli esperti più usati, {dove}"))
+                    hw, scheda, modello, id="llama-cuda-cache", esperti="cache", cache_mb=round(cache_gb * 1024), carica=carica,
+                    densa_gb=m["densa_gb"], ram_gb=round(min(in_ram, max(budget, 6.0)), 1),
+                    vram_gb=round(m["densa_gb"] + cache_gb, 1), vram_min_gb=round(m["densa_gb"] + 1.0, 1), sperimentale=budget < in_ram,
+                    # misurati su una RTX 4080: 66 token/s con una cache di 2,8 GB, 106 con 9,6; una scheda
+                    # più lenta fa meno. Con gli esperti dal disco nessuno l'ha mai misurato: niente stima
+                    **({"attesa": {"scrittura": [round(20 + 30 * cache_gb / m["esperti_gb"]),
+                                                 round(50 + 85 * cache_gb / m["esperti_gb"])]}} if budget >= in_ram else {}),
+                    perche=f"sulla scheda ({scheda['nome']}) la parte densa e una cache di {_n(round(cache_gb, 1))} GB "
+                           f"con gli esperti più usati, {dove}"))
             if budget >= in_ram - sulla:
+                # più esperti stanno sulla scheda, più si avvicina alla scheda piena: misurati su una
+                # RTX 4080 73 token/s con tre quarti degli esperti sulla scheda e 28 con un quarto;
+                # pubblicati 20-35 con i soli esperti in RAM
+                parte = min(sulla / m["esperti_gb"], 1.0)
                 elenco.append(_modo_llama(
                     hw, scheda, modello, ram_gb=round(in_ram - sulla, 1), vram_gb=round(utile, 1), vram_min_gb=m["densa_gb"],
-                    attesa={"scrittura": [12, 30]},
+                    attesa={"scrittura": [round(12 + 30 * parte), round(30 + 58 * parte)]},
                     perche=f"sulla scheda ({scheda['nome']}) la parte densa e gli esperti degli strati che ci stanno "
                            f"(circa {sulla:.0f} GB su {_n(m['esperti_gb'])}), gli altri in RAM"))
     elif scheda and scheda["tipo"] == "integrata":
@@ -299,9 +321,21 @@ def consiglio(hw, modello, elenco):
     return True, ""
 
 
-def piano(hw):
-    """Il piano per questo PC: la scheda scelta, i pacchetti di llama.cpp che servono, i modi di ogni modello."""
-    scheda = scheda_utile(hw)
+def scheda_ridotta(scheda, gb):
+    """La stessa scheda come se avesse solo `gb` GB liberi: per provare su una scheda grande come
+    andrebbe una piccola. llama.cpp lascia libero il resto (--fit-target); il calcolo resta quello
+    della scheda vera, quindi la lettura del prompt viene più veloce che su una scheda piccola vera,
+    mentre la scrittura del 26B, che dipende dalla RAM, le somiglia."""
+    if not scheda or scheda["tipo"] != "dedicata" or not gb or gb >= scheda["utile_gb"]:
+        return scheda
+    return dict(scheda, utile_gb=float(gb), ridotta_da_gb=scheda["utile_gb"],
+                margine_mb=int((scheda["utile_gb"] - gb) * 1024) + 1024)
+
+
+def piano(hw, scheda_gb=None):
+    """Il piano per questo PC: la scheda scelta, i pacchetti di llama.cpp che servono, i modi di ogni
+    modello. scheda_gb: come se la scheda dedicata avesse solo quei GB liberi (vedi scheda_ridotta)."""
+    scheda = scheda_ridotta(scheda_utile(hw), scheda_gb)
     risultato = {"versione": VERSIONE, "impronta": hw.get("impronta"), "scheda": scheda, "modelli": {}, "note": []}
     varianti = []
     for modello in MODELLI:
@@ -336,6 +370,13 @@ def piano(hw):
         risultato["note"].append("un solo modulo di RAM: aggiungerne un secondo uguale può quasi raddoppiare la velocità sul processore")
     if hw.get("alimentazione", {}).get("a_batteria"):
         risultato["note"].append("il PC è a batteria: collegato alla corrente i modelli vanno più veloci")
+    moduli = hw.get("memoria", {}).get("moduli") or []
+    lavorano = max((x.get("mhz") or 0 for x in moduli), default=0)
+    reggono = max((x.get("mhz_max") or 0 for x in moduli), default=0)
+    if lavorano and reggono >= 1.15 * lavorano:
+        risultato["note"].append(f"i moduli di RAM reggono {reggono} MHz ma lavorano a {lavorano}: attivando nel BIOS il loro "
+                                 "profilo (XMP, DOCP o EXPO) il processore leggerebbe i pesi più in fretta, e i modelli "
+                                 "sul processore e gli esperti in RAM ne guadagnano")
     return risultato
 
 

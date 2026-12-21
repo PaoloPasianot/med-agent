@@ -122,6 +122,10 @@ class Memoria(unittest.TestCase):
         self.assertEqual(hardware.canali(due), "doppio")
         uno = hardware.moduli_da_windows([{"byte": str(16 * GB), "mhz": 0, "mhz_max": 4800, "tipo": 34, "posto": ""}])
         self.assertEqual((uno[0]["mhz"], uno[0]["tipo"], hardware.canali(uno)), (4800, "DDR5", "singolo"))
+        # moduli da 3600 MHz che lavorano a 2400 (il profilo XMP spento nel BIOS): si ricorda cosa reggono
+        lenti = hardware.moduli_da_windows([{"byte": str(16 * GB), "mhz": 2400, "mhz_max": 3600, "tipo": 26, "posto": "DIMM 0"}] * 4)
+        self.assertEqual((lenti[0]["mhz"], lenti[0]["mhz_max"], len(lenti)), (2400, 3600, 4))
+        self.assertNotIn("mhz_max", due[0])          # alla loro velocità: niente da dire
         # una risposta vuota o strana non è un modulo
         self.assertEqual(hardware.moduli_da_windows([{"byte": "", "tipo": None}, {"byte": "x"}]), [])
         self.assertEqual(hardware.canali([]), None)
@@ -179,6 +183,22 @@ class Schede(unittest.TestCase):
         schede = hardware.schede_da_dxgi(adattatori)
         self.assertEqual([(s["tipo"], s["memoria_gb"]) for s in schede], [("integrata", 0.1), ("dedicata", 2.0)])
         self.assertEqual(hardware.migliore_scheda({"schede": schede})["nome"], "NVIDIA GeForce MX150")
+
+    def test_dxgi_la_stessa_scheda_due_volte(self):
+        # com'è arrivata da un PC vero: due voci uguali con identificativi diversi, e nvidia-smi ne vede una
+        voce = {"nome": "NVIDIA GeForce RTX 4080", "marca_id": 0x10DE, "scheda_id": 0x2704, "dedicata": 16862150656,
+                "condivisa": 34 * GB, "software": False, "driver": "32.0.16.1088"}
+        schede = hardware.schede_da_dxgi([dict(voce, luid="a"), dict(voce, luid="b")])
+        self.assertEqual(len(schede), 1)
+        unite = hardware.unisci_nvidia(schede, hardware.schede_da_nvidia_smi("NVIDIA GeForce RTX 4080, 16376, 14643, 610.88\n"))
+        self.assertEqual([(s["memoria_gb"], s["libera_gb"], s["driver_nvidia"]) for s in unite], [(15.7, 14.3, "610.88")])
+        # due schede davvero uguali: nvidia-smi ne elenca due, e la seconda si aggiunge
+        due = hardware.unisci_nvidia(hardware.schede_da_dxgi([dict(voce, luid="a"), dict(voce, luid="b")]),
+                                     hardware.schede_da_nvidia_smi("NVIDIA GeForce RTX 4080, 16376, 14643, 610.88\n" * 2))
+        self.assertEqual(len(due), 2)
+        # due schede diverse restano due
+        altra = dict(voce, nome="NVIDIA GeForce GTX 1650", scheda_id=0x1F82, dedicata=4 * GB, luid="c")
+        self.assertEqual(len(hardware.schede_da_dxgi([dict(voce, luid="a"), altra])), 2)
 
     def test_registro_senza_dxgi(self):
         registro = [{"nome": "AMD Radeon RX 6600", "id": r"pci\ven_1002&dev_73ff", "byte": 8 * GB, "driver": "31.0.24033.1003",
@@ -315,6 +335,9 @@ class QuestoPC(unittest.TestCase):
               "npu": ["Intel(R) AI Boost"], "disco": {"cartella": "C:\\Users\\medico\\medagent", "libero_gb": 210.0, "tipo": "nvme"},
               "alimentazione": {"batteria": True, "a_batteria": True}, "note": ["una nota"]}
         testo = hardware.rapporto(hw)
+        lento = dict(hw, memoria=dict(hw["memoria"], moduli=[{"gb": 16, "mhz": 2400, "mhz_max": 3600, "tipo": "DDR4", "posto": None}] * 2,
+                                      canali="doppio"))
+        self.assertIn("2 moduli DDR4 a 2400 MHz, ne reggono 3600 (canale doppio)", hardware.rapporto(lento))
         for pezzo in ("Windows 11", "6 core veloci e 8 lenti", "canale singolo: metà", "21,5 GB/s", "usa la RAM del PC (fino a 7,9 GB)",
                       "6 GB sue, 5,8 GB libere ora; driver 566.36 del 2025-11-04", "Intel(R) AI Boost", "SSD NVMe", "a batteria", "una nota"):
             self.assertIn(pezzo, testo)

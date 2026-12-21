@@ -21,7 +21,8 @@ public sealed class ApprovalViewModel
 
     public string Details => Request.Details;
 
-    public bool HasDetails => Request.Details.Length > 0;
+    /// <summary>Per un clic o un testo da scrivere la frase di <see cref="Summary"/> dice già tutto.</summary>
+    public bool HasDetails => Request.Details.Length > 0 && Request.Target is null;
 
     public IReadOnlyList<string> Warnings => Request.Warnings;
 

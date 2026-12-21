@@ -52,7 +52,8 @@ public sealed class MedAgentOptionsValidator : IValidateOptions<MedAgentOptions>
 
         foreach (var (key, value) in new[]
                  {
-                     ("WriteKey", options.Typing.WriteKey), ("SkipKey", options.Typing.SkipKey), ("BackKey", options.Typing.BackKey),
+                     ("Typing:WriteKey", options.Typing.WriteKey), ("Typing:SkipKey", options.Typing.SkipKey), ("Typing:BackKey", options.Typing.BackKey),
+                     ("Works:StopKey", options.Works.StopKey),
                  })
         {
             try
@@ -61,7 +62,7 @@ public sealed class MedAgentOptionsValidator : IValidateOptions<MedAgentOptions>
             }
             catch (Records.RecordException e)
             {
-                errors.Add($"Typing:{key}: {e.Message}.");
+                errors.Add($"{key}: {e.Message}.");
             }
         }
 

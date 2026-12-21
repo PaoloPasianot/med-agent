@@ -42,7 +42,7 @@ sudo apt install tesseract-ocr tesseract-ocr-ita
 ```
 
 ```bash
-git clone -b claude/determined-ride-jnfe39 https://github.com/PaoloPasianot/med-agent
+git clone -b main https://github.com/PaoloPasianot/med-agent
 ```
 
 ```bash
@@ -75,7 +75,7 @@ installarlo.
 Non servono programmi da installare prima: il motore arriva già compilato.
 
 1. Scarica il pacchetto:
-   [med-agent.zip](https://github.com/PaoloPasianot/med-agent/archive/refs/heads/claude/determined-ride-jnfe39.zip).
+   [med-agent.zip](https://github.com/PaoloPasianot/med-agent/archive/refs/heads/main.zip).
    Poi tasto destro sul file, **Estrai tutto**.
 2. Nella cartella estratta apri `pacchetto\windows` e fai doppio clic su **`INSTALLA.bat`**.
    Se Windows mostra un avviso di sicurezza ("Windows ha protetto il PC" oppure "Apri file"),
@@ -206,9 +206,25 @@ ragionamento del modello (in inglese), lancialo con `GOOSE_CLI_SHOW_THINKING=1 m
 
 ### La scheda video e il secondo motore
 
-Appena installato, MedAgent fa girare i modelli sul processore, con il suo motore. Se il PC ha
-una scheda video che vale la prova (una dedicata con almeno 3,5 GB, una integrata recente, un Mac
-con Apple Silicon), l'installazione finisce dicendolo, e tre comandi la mettono al lavoro:
+MedAgent ha un motore suo, che fa girare i modelli sul processore. Se il PC ha una scheda video
+che vale la prova (una dedicata con almeno 3,5 GB, una integrata recente, un Mac con Apple
+Silicon), **l'installazione la mette al lavoro da sola**, nel suo ultimo passo, "Questo PC":
+
+1. mostra com'è fatto il PC e i modi in cui i modelli possono girarci, con le velocità attese;
+2. scarica [llama.cpp](https://github.com/ggml-org/llama.cpp), il motore che sa usare le schede
+   video, nei soli pacchetti che servono a quel PC (da 18 MB su un Mac a circa 800 MB con una
+   scheda NVIDIA), in una versione fissata e verificata;
+3. prova ogni modo sul PC vero con un referto finto (qualche minuto, a modelli spenti), scarta
+   quelli che non rispondono giusto e scrive in `piano.json` quale usare per ogni modello.
+
+Senza una scheda adatta non scarica e non misura niente, e tutto resta com'era. Rilanciare
+l'installazione non rifà la misura, finché il PC resta com'è; la rifà da sola se sono cambiati la
+scheda, i suoi driver o la RAM, e per un modello aggiunto dopo misura solo quello. Chi non la
+vuole lancia l'installazione con `MEDAGENT_SCHEDA=no`. Se qualcosa in questo passo va storto
+(la rete, un driver), l'installazione è riuscita lo stesso e i modelli girano sul processore.
+
+Da lì in poi tutto si usa come prima, e `medagent stato` dice con che motore è acceso ogni modello.
+Gli stessi passi si possono fare a mano:
 
 ```bash
 medagent hardware
@@ -222,25 +238,17 @@ medagent motore installa
 medagent misura
 ```
 
-Il primo mostra com'è fatto il PC e i modi in cui i modelli possono girarci, con le velocità
-attese. Il secondo scarica [llama.cpp](https://github.com/ggml-org/llama.cpp), il motore che sa
-usare le schede video, nei soli pacchetti che servono a quel PC (da 18 MB su un Mac a circa 800 MB
-con una scheda NVIDIA), in una versione fissata e verificata. Il terzo prova ogni modo sul PC vero
-con un referto finto (qualche minuto, a modelli spenti), scarta quelli che non rispondono giusto
-e scrive in `piano.json` quale usare. Da lì in poi tutto si usa come prima, e `medagent stato` dice
-con che motore è acceso ogni modello.
-
 Se un giorno la scheda non parte (un driver cambiato, la scheda tolta) il modello si accende lo
 stesso, sul processore. Dopo un cambio di scheda, di driver o di RAM, `medagent hardware` avvisa
 che la misura va rifatta. Per tornare al solo motore di MedAgent basta cancellare `piano.json`.
 
 Su Windows llama.cpp vuole le librerie Visual C++ di Microsoft, che quasi tutti i PC hanno già:
-se mancano, `medagent motore` lo dice e indica da dove installarle.
+se mancano, l'installazione lo dice e indica da dove installarle.
 
-**Questa parte è nuova e nessuna scheda video vera è stata ancora provata**: su Linux, Windows e
-macOS sono provati la scansione, l'installazione di llama.cpp e la sua accensione con un modello
-minuscolo, non le velocità. Come funziona, cosa è stato misurato e cosa no:
-[hardware-e-motori.md](hardware-e-motori.md).
+**Questa parte è nuova.** È misurata su un solo PC con una scheda vera (un Ryzen 7 5800X3D con una
+RTX 4080: l'E4B scrive a 127 token/s invece di 6,5, il 26B a 106 invece di 5,7); schede AMD e
+Intel, schede piccole e Mac veri non sono ancora stati provati. Come funziona, cosa è stato
+misurato e cosa no: [hardware-e-motori.md](hardware-e-motori.md).
 
 ## La finestra
 
@@ -341,7 +349,7 @@ Il piano completo, dal documento a Millewin, è in [flusso-medico.md](flusso-med
 Prima di poter scrivere in Millewin bisogna sapere come sono fatte le sue finestre. La sonda lo
 guarda sul PC del medico, senza installare MedAgent:
 
-1. Scarica il [pacchetto](https://github.com/PaoloPasianot/med-agent/archive/refs/heads/claude/determined-ride-jnfe39.zip),
+1. Scarica il [pacchetto](https://github.com/PaoloPasianot/med-agent/archive/refs/heads/main.zip),
    estrailo e apri `pacchetto\windows`.
 2. Apri Millewin sulla finestra da esaminare. Meglio con un **paziente di prova**.
 3. Doppio clic su **`SONDA.bat`**. Entro 8 secondi clicca sulla finestra di Millewin e, dentro,

@@ -17,7 +17,8 @@ public sealed class ExtensionTests
             foreach (var directory in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
             {
                 var candidate = Path.Combine(directory, name + (OperatingSystem.IsWindows() ? ".exe" : ""));
-                if (File.Exists(candidate))
+                // In WindowsApps c'è un collegamento al Microsoft Store che si chiama python ma non lo è.
+                if (File.Exists(candidate) && !candidate.Contains("WindowsApps", StringComparison.OrdinalIgnoreCase))
                 {
                     return candidate;
                 }

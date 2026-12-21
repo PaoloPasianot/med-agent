@@ -54,6 +54,14 @@ public sealed class AppPaths
     /// <summary>L'elenco dei documenti in coda e le loro schede. Dati dei pazienti.</summary>
     public string RecordsDirectory => Path.Combine(DataDirectory, "schede");
 
+    /// <summary>I lavori e le loro esecuzioni (FR-308). Possono contenere dati dei pazienti.</summary>
+    public string WorksDirectory => Path.Combine(DataDirectory, "lavori");
+
+    public string WorksFile => Path.Combine(WorksDirectory, "lavori.dat");
+
+    /// <summary>Il profilo del browser di MedAgent: cookie e accessi ai siti (FR-322).</summary>
+    public string BrowserDirectory => Path.Combine(DataDirectory, "browser");
+
     /// <summary>Il registro dei valori battuti in un altro programma (FR-243).</summary>
     public string WriteLogDirectory => Path.Combine(DataDirectory, "registro");
 
@@ -71,6 +79,16 @@ public sealed class AppPaths
         }
 
         return new AppPaths(home);
+    }
+
+    /// <summary>
+    /// La cartella Documenti dell'utente, dove lavorano la chat e i lavori. Su Linux può mancare, e .NET
+    /// allora dà un percorso vuoto: si usa la cartella dell'utente.
+    /// </summary>
+    public static string DocumentsFolder()
+    {
+        var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        return string.IsNullOrEmpty(documents) ? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) : documents;
     }
 
     /// <summary>Crea la cartella dei dati, leggibile solo dall'utente dove il sistema lo permette (FR-050).</summary>

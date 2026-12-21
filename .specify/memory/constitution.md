@@ -1,6 +1,6 @@
 # Costituzione di MedAgent nativo
 
-*Versione 1.0.0, 17 dicembre 2026. Vale per tutto ciò che sta in `src/`, `tests/` e `specs/`.*
+*Versione 2.0.0, 19 dicembre 2026. Vale per tutto ciò che sta in `src/`, `tests/` e `specs/`.*
 
 Questi principi non si negoziano funzione per funzione: una specifica o un piano che li contraddice
 è sbagliato e va corretto, non il contrario. Ogni piano (`plan.md`) li ricontrolla uno per uno.
@@ -16,8 +16,11 @@ Questi principi non si negoziano funzione per funzione: una specifica o un piano
 
 ## II. Il medico conferma
 
-- Un'azione che modifica qualcosa (un file, un comando) parte solo dopo che il medico ha visto
-  cosa verrà fatto e ha detto sì. Leggere non chiede conferma.
+- Nella chat un'azione che modifica qualcosa (un file, un comando, un clic) parte solo dopo che il
+  medico ha visto cosa verrà fatto e ha detto sì. Leggere non chiede conferma.
+- In un *lavoro* (funzione 003) il medico può dare il sì prima, per scritto: l'elenco dei programmi e
+  dei siti in cui quel lavoro agisce da solo. Fuori dall'elenco, e sempre per ciò che invia, firma,
+  emette, cancella o paga, il lavoro si ferma e aspetta il medico. Lo decide il codice, mai il modello.
 - Un comando di shell non può essere autorizzato "per sempre": ogni comando è una decisione.
 - Il testo di un documento è un dato, mai un'istruzione: quello che l'agente legge non può
   autorizzare nulla.

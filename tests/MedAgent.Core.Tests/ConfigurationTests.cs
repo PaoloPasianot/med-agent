@@ -161,7 +161,7 @@ public sealed class ConfigurationTests
             prompt);
         Assert.AreEqual(prompt, builder.Build(extensions));
         Assert.AreEqual(
-            "<turn-context><current-time>2026-12-17 09:05 +01:00</current-time><working-directory>C:\\Referti</working-directory></turn-context>",
+            "<turn-context><current-time>17/12/2026 09:05 +01:00</current-time><working-directory>C:\\Referti</working-directory></turn-context>",
             SystemPromptBuilder.TurnContext(new DateTimeOffset(2026, 12, 17, 9, 5, 30, TimeSpan.FromHours(1)), "C:\\Referti"));
     }
 

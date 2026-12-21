@@ -9,7 +9,9 @@ namespace MedAgent.Presentation.ViewModels;
 public enum AppPage
 {
     Chat,
+    Works,
     Records,
+    Browser,
     History,
     Recipes,
     Settings,
@@ -28,6 +30,7 @@ public sealed partial class MainViewModel : ObservableObject
         RecipesViewModel recipes,
         SettingsViewModel settings,
         RecordsViewModel records,
+        WorksViewModel works,
         ModelCatalog models)
     {
         _models = models;
@@ -35,12 +38,36 @@ public sealed partial class MainViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(chat);
         ArgumentNullException.ThrowIfNull(history);
         ArgumentNullException.ThrowIfNull(recipes);
+        ArgumentNullException.ThrowIfNull(works);
         _model = model;
         Chat = chat;
         History = history;
         Recipes = recipes;
         Settings = settings;
         Records = records;
+        Works = works;
+        works.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(WorksViewModel.IsRunning) or nameof(WorksViewModel.HasPendingApproval))
+            {
+                OnPropertyChanged(nameof(ShowWorkRunning));
+                OnPropertyChanged(nameof(ShowWorkWaiting));
+            }
+        };
+        chat.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(ChatViewModel.HasPendingApproval))
+            {
+                OnPropertyChanged(nameof(ShowChatWaiting));
+            }
+        };
+
+        // Com'è andato un lavoro si rilegge nella chat, passo per passo (FR-306).
+        works.OpenRequested += async (_, sessionId) =>
+        {
+            await chat.LoadSessionAsync(sessionId);
+            CurrentPage = AppPage.Chat;
+        };
 
         history.OpenRequested += async (_, sessionId) =>
         {
@@ -69,8 +96,30 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Le schede dei documenti (FR-241).</summary>
     public RecordsViewModel Records { get; }
 
+    /// <summary>I lavori (FR-301).</summary>
+    public WorksViewModel Works { get; }
+
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowWorkRunning), nameof(ShowWorkWaiting), nameof(ShowChatWaiting))]
     public partial AppPage CurrentPage { get; set; }
+
+    /// <summary>La barra "un lavoro sta usando il PC": su ogni pagina tranne quella dei lavori, che lo mostra da sé.</summary>
+    public bool ShowWorkRunning => Works.IsUsingPc && CurrentPage != AppPage.Works;
+
+    /// <summary>La barra "un lavoro chiede il permesso": si consente o si nega da lì, da qualunque pagina.</summary>
+    public bool ShowWorkWaiting => Works.HasPendingApproval && CurrentPage != AppPage.Works;
+
+    /// <summary>
+    /// La barra "la chat chiede il permesso": la chat può usare il browser o un programma mentre il medico
+    /// guarda un'altra pagina, e la sua richiesta non deve restare nascosta.
+    /// </summary>
+    public bool ShowChatWaiting => Chat.HasPendingApproval && CurrentPage != AppPage.Chat;
+
+    [RelayCommand]
+    private void ShowWorks() => CurrentPage = AppPage.Works;
+
+    [RelayCommand]
+    private void ShowChat() => CurrentPage = AppPage.Chat;
 
     /// <summary>Vero finché non si sa che il modello risponde: la barra dell'avviso resta nascosta al primo controllo.</summary>
     [ObservableProperty]
@@ -212,6 +261,9 @@ public sealed partial class MainViewModel : ObservableObject
     {
         switch (value)
         {
+            case AppPage.Works:
+                Works.RefreshCommand.Execute(null);
+                break;
             case AppPage.Records:
                 Records.RefreshCommand.Execute(null);
                 break;

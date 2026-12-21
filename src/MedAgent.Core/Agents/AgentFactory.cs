@@ -6,6 +6,7 @@ using System.Diagnostics;
 using MedAgent.Core.Configuration;
 using MedAgent.Core.Context;
 using MedAgent.Core.Diagnostics;
+using MedAgent.Core.Models;
 using MedAgent.Core.Permissions;
 using MedAgent.Core.Tools;
 using Microsoft.Agents.AI;
@@ -19,7 +20,8 @@ namespace MedAgent.Core.Agents;
 public sealed record AgentHandle(
     AIAgent Agent,
     IReadOnlyDictionary<string, ToolRisk> Risks,
-    IReadOnlyDictionary<string, Func<IDictionary<string, object?>, string>> Describers);
+    IReadOnlyDictionary<string, Func<IDictionary<string, object?>, string>> Describers,
+    IReadOnlyDictionary<string, Func<IDictionary<string, object?>, ActionTarget?>> Targeters);
 
 /// <summary>
 /// Costruisce l'agente con Microsoft Agent Framework: <see cref="ChatClientAgent"/> sopra il client
@@ -45,11 +47,26 @@ public sealed class AgentFactory
         _logger = _loggerFactory.CreateLogger<AgentFactory>();
     }
 
-    public AgentHandle Create(IReadOnlyList<AIFunction> tools, string instructions, float? temperature = null)
+    /// <summary>Costruisce l'agente. Con <paramref name="alwaysUseTools"/> ogni risposta è una chiamata a uno strumento, mai solo testo.</summary>
+    public AgentHandle Create(IReadOnlyList<AIFunction> tools, string instructions, float? temperature = null, string? modelId = null, bool alwaysUseTools = false)
     {
+        var targeters = tools.Select(tool => (tool.Name, Target: ToolMetadata.GetTargeter(tool))).Where(t => t.Target is not null)
+            .ToDictionary(t => t.Name, t => t.Target!, StringComparer.Ordinal);
+        var model = _compaction.Wrap(_chatClient);
+        if (targeters.Count > 0)
+        {
+            model = new OneStepChatClient(model, targeters.Keys.ToHashSet(StringComparer.Ordinal));
+        }
+
+        if (alwaysUseTools)
+        {
+            // Sta sotto il ciclo degli strumenti, che dopo il primo giro toglierebbe l'obbligo.
+            model = model.AsBuilder().ConfigureOptions(options => (options.ToolMode, options.AllowMultipleToolCalls) = (ChatToolMode.RequireAny, false)).Build();
+        }
+
         var risks = tools.ToDictionary(tool => tool.Name, ToolMetadata.GetRisk, StringComparer.Ordinal);
         var inner = new ChatClientAgent(
-            _chatClient,
+            model,
             new ChatClientAgentOptions
             {
                 Name = "MedAgent",
@@ -57,9 +74,9 @@ public sealed class AgentFactory
                 {
                     Instructions = instructions,
                     Temperature = temperature,
+                    ModelId = modelId,
                     Tools = _policy.Apply(tools),
                 },
-                AIContextProviders = [_compaction.CreateProvider()],
                 PersistPartialMessagesOnCancellation = true,
             },
             _loggerFactory);
@@ -76,7 +93,7 @@ public sealed class AgentFactory
             .Build();
         var describers = tools.Select(tool => (tool.Name, Describe: ToolMetadata.GetDescriber(tool))).Where(t => t.Describe is not null)
             .ToDictionary(t => t.Name, t => t.Describe!, StringComparer.Ordinal);
-        return new AgentHandle(agent, risks, describers);
+        return new AgentHandle(agent, risks, describers, targeters);
     }
 
     /// <summary>Passa da qui ogni esecuzione di uno strumento: argomenti non validi tornano al modello

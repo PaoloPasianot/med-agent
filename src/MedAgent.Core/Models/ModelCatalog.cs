@@ -23,7 +23,7 @@ public sealed class ModelCatalog
 
     // Gli stessi di CATALOGO in pacchetto/router.py.
     internal const string FastModel = "medgemma-2-e4b";
-    internal const string ClinicalModel = "medgemma-2-26b";
+    public const string ClinicalModel = "medgemma-2-26b";
 
     private readonly AppPaths _paths;
     private readonly MedAgentOptions _options;
@@ -37,6 +37,15 @@ public sealed class ModelCatalog
     /// <summary>I modelli passano dal router del pacchetto.</summary>
     public bool UsesRouter => File.Exists(_paths.RouterScript);
 
+    /// <summary>
+    /// Il modello clinico c'è davvero. Il nome del profilo non basta a saperlo: se il 26B non è installato, il
+    /// router fa fare «clinico» al veloce senza dirlo. Chi non può accettarlo chiede <see cref="ClinicalModel"/>,
+    /// che il router rifiuta se manca.
+    /// </summary>
+    public bool HasClinical => UsesRouter
+        ? File.Exists(Path.Combine(_paths.ModelsDirectory, ClinicalModel, "config.json"))
+        : string.Equals(_options.Model.ModelId, ClinicalModel, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>I profili che la chat può chiedere: il veloce sempre, il clinico se il suo modello è installato.</summary>
     public IReadOnlyList<ModelChoice> List()
     {
@@ -48,7 +57,7 @@ public sealed class ModelCatalog
         var clinical = string.Equals(_options.Model.ModelId, Clinical, StringComparison.OrdinalIgnoreCase)
             || string.Equals(_options.Model.ModelId, ClinicalModel, StringComparison.OrdinalIgnoreCase);
         var choices = new List<ModelChoice> { new(Fast, FastModel, !clinical) };
-        if (File.Exists(Path.Combine(_paths.ModelsDirectory, ClinicalModel, "config.json")))
+        if (HasClinical)
         {
             choices.Add(new ModelChoice(Clinical, ClinicalModel, clinical));
         }

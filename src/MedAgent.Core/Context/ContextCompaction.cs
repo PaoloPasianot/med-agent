@@ -2,8 +2,8 @@
 // solo da questo file, così un cambio dell'API tocca un punto solo (plan.md §2 e §8).
 #pragma warning disable MAAI001
 
+using System.Runtime.CompilerServices;
 using MedAgent.Core.Configuration;
-using Microsoft.Agents.AI;
 using Microsoft.Agents.AI.Compaction;
 using Microsoft.Extensions.AI;
 
@@ -29,18 +29,18 @@ public sealed class ContextCompaction
     }
 
     /// <summary>
-    /// Il fornitore di contesto da dare all'agente: quando la conversazione supera la soglia toglie,
-    /// senza chiamare il modello, prima i risultati degli strumenti più vecchi e poi i turni più
-    /// vecchi. La conversazione salvata resta intera: cambia solo ciò che vede il modello.
+    /// Il client del modello da dare all'agente: a ogni richiesta, anche in mezzo a un turno che usa molti
+    /// strumenti, se la conversazione supera la soglia ne manda una più corta, senza chiamare il modello
+    /// per accorciarla. La conversazione salvata resta intera: cambia solo ciò che vede il modello.
     /// </summary>
-    public AIContextProvider CreateProvider() => new CompactionProvider(CreateStrategy(_agent.CompactionThreshold));
+    public IChatClient Wrap(IChatClient client) => new CompactingChatClient(client, CreateStrategy(
+        _model.ContextTokens - _model.MaxOutputTokens, Math.Min(0.5, _agent.CompactionThreshold), _agent.CompactionThreshold));
 
     /// <summary>Riduce la conversazione salvata, dopo che il motore ha risposto "contesto superato" (FR-043).</summary>
     public async Task<List<ChatMessage>> ShrinkAsync(IEnumerable<ChatMessage> messages, CancellationToken cancellationToken)
     {
         // Metà dello spazio: l'errore dice che la stima dei token era troppo ottimista.
-        var strategy = new ContextWindowCompactionStrategy(
-            Math.Max(1024, _model.ContextTokens / 2), Math.Min(_model.MaxOutputTokens, _model.ContextTokens / 8), 0.3, 0.5);
+        var strategy = CreateStrategy(Math.Max(1024, _model.ContextTokens / 2) - Math.Min(_model.MaxOutputTokens, _model.ContextTokens / 8), 0.3, 0.5);
         return [.. await CompactionProvider.CompactAsync(strategy, messages, cancellationToken: cancellationToken)];
     }
 
@@ -52,6 +52,22 @@ public sealed class ContextCompaction
         return [.. await CompactionProvider.CompactAsync(strategy, messages, cancellationToken: cancellationToken)];
     }
 
-    private ContextWindowCompactionStrategy CreateStrategy(double truncationThreshold) =>
-        new(_model.ContextTokens, _model.MaxOutputTokens, Math.Min(0.5, truncationThreshold), truncationThreshold);
+    private sealed class CompactingChatClient(IChatClient inner, CompactionStrategy strategy) : DelegatingChatClient(inner)
+    {
+        public override async Task<ChatResponse> GetResponseAsync(
+            IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
+            await base.GetResponseAsync(await CompactionProvider.CompactAsync(strategy, messages, cancellationToken: cancellationToken), options, cancellationToken);
+
+        public override async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(
+            IEnumerable<ChatMessage> messages, ChatOptions? options = null, [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        {
+            var sent = await CompactionProvider.CompactAsync(strategy, messages, cancellationToken: cancellationToken);
+            await foreach (var update in base.GetStreamingResponseAsync(sent, options, cancellationToken))
+            {
+                yield return update;
+            }
+        }
+    }
+
+    private static OldContentStrategy CreateStrategy(int inputTokens, double results, double turns) => new((int)(inputTokens * results), (int)(inputTokens * turns));
 }

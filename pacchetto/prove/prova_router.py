@@ -35,13 +35,16 @@ router, misura = carica("router"), carica("misura")
 
 def comando_finto(casa, modello, profilo, porta, ctx, modo, chiave=""):
     """Al posto di motori.comando: lo stesso contratto, con il motore finto."""
-    ambiente = dict(os.environ, **{k: str(v) for k, v in modo.get("ambiente", {}).items()})
+    ambiente = dict(os.environ, **{k: str(v) for k, v in (modo.get("ambiente") or {}).items() if v is not None})
     if modo.get("motore") == "llama":
         if modo.get("manca"):
             raise router.motori.ErroreMotore("llama.cpp non è installato")
         comando = [sys.executable, FINTO, "llama", "--port", str(porta), "--alias", modello]
         if modo.get("device"):
             comando += ["--device", modo["device"]]
+        for nome in ("cache_mb", "margine_mb", "ragionamento"):   # nel registro del motore finto, per le prove
+            if modo.get(nome) is not None:
+                comando += [f"--{nome}", str(modo[nome])]
         ambiente["LLAMA_API_KEY"] = chiave
         return comando, ambiente
     return [sys.executable, FINTO, "serve", "--port", str(porta), "--model-id", modello], ambiente
@@ -189,6 +192,26 @@ class Accensione(ConCasa):
             server.shutdown()
             server.server_close()
 
+    def test_una_porta_che_non_si_puo_usare(self):
+        # La porta del motore è presa da un altro programma (o Windows la riserva): il motore va su un'altra
+        r = self.router()
+        veloce = r.trova("veloce")
+        import socket
+        occupata = socket.socket()
+        occupata.bind(("127.0.0.1", 0))
+        occupata.listen(1)
+        try:
+            veloce.porta = occupata.getsockname()[1]
+            self.assertTrue(r.prepara(veloce))
+            self.assertNotEqual(veloce.porta, occupata.getsockname()[1])
+            self.assertEqual(chiedi(veloce.porta, E4B)[0], 200)
+            self.assertIn("non si può usare, il motore va sulla", self.registro())
+            with open(os.path.join(self.casa, "log", f"motore-{E4B}.json")) as f:
+                self.assertEqual(json.load(f)["porta"], veloce.porta)
+        finally:
+            occupata.close()
+        self.assertEqual(router.porta_utilizzabile(70000) > 0, True)   # una porta impossibile: ne dà una vera
+
     def test_un_modo_che_non_parte(self):
         self.piano({E4B: [{"id": "llama-cuda", "motore": "llama", "device": "CUDA9", "ram_gb": 3.0, "vram_gb": 4.3},
                           {"id": "llama-senza", "motore": "llama", "manca": True, "ram_gb": 3.0, "vram_gb": 0.0},
@@ -255,6 +278,25 @@ class Memoria(ConCasa):
         self.assertTrue(r.prepara(clinico))          # e poi rientra nello spazio che resta
         self.assertTrue(veloce.acceso() and clinico.acceso())
 
+    def test_la_cache_si_stringe_alla_scheda(self):
+        self.piano({E4B: [{"id": "llama-cuda", "motore": "llama", "ram_gb": 3.0, "vram_gb": 4.3}],
+                    M26B: [{"id": "llama-cuda-cache", "motore": "llama", "esperti": "cache", "cache_mb": 9318, "densa_gb": 3.7,
+                            "ram_gb": 16.5, "vram_gb": 12.8, "vram_min_gb": 4.7}]},
+                   scheda={"tipo": "dedicata", "utile_gb": 14.3})
+        r = self.router()
+        veloce, clinico = r.motori
+        self.assertEqual(clinico._stretto(clinico.modi[0], None), clinico.modi[0])          # niente da sapere: com'è
+        self.assertEqual(clinico._stretto(clinico.modi[0], 14.3)["cache_mb"], 9318)        # scheda libera: la cache del piano
+        self.assertEqual(clinico._stretto(clinico.modi[0], 10.0)["cache_mb"], 4915)        # con l'E4B sopra: 10 - 3,7 - 1,5 GB
+        self.assertEqual(clinico._stretto(clinico.modi[0], 5.5)["cache_mb"], 0)            # meno di 1 GB: esperti in RAM e basta
+        self.assertEqual(veloce._stretto(veloce.modi[0], 1.0), veloce.modi[0])             # un modo senza cache non cambia
+        # accesi davvero: prima l'E4B (4,3 GB), poi il 26B con la cache che resta
+        self.assertTrue(r.prepara(veloce) and r.prepara(clinico))
+        self.assertEqual((clinico.modo["cache_mb"], clinico.modo["id"]), (4915, "llama-cuda-cache"))
+        self.assertIn("la cache degli esperti passa da 9318 a 4915 MiB", self.registro())
+        with open(os.path.join(self.casa, "log", f"modello-{M26B}.log"), encoding="utf-8") as f:
+            self.assertIn("--cache_mb 4915", f.read())
+
     def test_un_modello_al_lavoro_non_si_spegne(self):
         router.ram_totale_gb = lambda: 16.0
         r = self.router(cap="32")
@@ -288,16 +330,26 @@ class Orfani(ConCasa):
             for nome, pid, motore in (("a", orfano.pid, "llama"), ("b", altro.pid, "llama"), ("c", orfano.pid, "colibri")):
                 with open(os.path.join(self.casa, "log", f"motore-{nome}.json"), "w") as f:
                     json.dump({"pid": pid, "motore": motore}, f)
+            # un nostro motore rimasto acceso su una porta che non è la solita: si spegne con il suo comando
+            porta_nostro = porta_libera()
+            nostro = subprocess.Popen([sys.executable, FINTO, "serve", "--port", str(porta_nostro)])
+            for _ in range(50):
+                if router.risponde(porta_nostro):
+                    break
+                time.sleep(0.1)
+            with open(os.path.join(self.casa, "log", "motore-d.json"), "w") as f:
+                json.dump({"pid": nostro.pid, "motore": "colibri", "porta": porta_nostro}, f)
             with open(os.path.join(self.casa, "log", "motore-rotto.json"), "w") as f:
                 f.write("x")
             self.assertTrue(router._e_llama(orfano.pid))
             self.assertFalse(router._e_llama(altro.pid))
             router.ferma_orfani(self.casa)
             orfano.wait(timeout=10)                  # spento
+            nostro.wait(timeout=10)                  # spento anche lui, dal suo comando di arresto
             self.assertIsNone(altro.poll())          # un processo che non è llama-server non si tocca
             self.assertEqual([n for n in os.listdir(os.path.join(self.casa, "log")) if n.startswith("motore-")], [])
         finally:
-            for p in (orfano, altro):
+            for p in (orfano, altro) + ((nostro,) if "nostro" in locals() else ()):
                 if p.poll() is None:
                     p.kill()
                 p.wait()
@@ -330,35 +382,182 @@ class Misura(ConCasa):
         modi[3]["misura"] = {"ok": False}
         self.assertEqual([m["id"] for m in misura.ordina(modi)], ["llama-cuda-cache", "llama-cuda", "colibri-cpu"])
 
-    def misura_con(self, modi_e4b, varianti=("cuda-12.4", "vulkan"), viste=None):
-        """misura.misura con il piano dato per l'E4B, i motori finti e llama.cpp "installato" in quelle varianti."""
+    def mondo_finto(self, modi_e4b, varianti=("cuda-12.4", "vulkan"), viste=None, impronta="abc", chiede=("cuda-12.4", "vulkan"),
+                    modi_26b=None):
+        """Al posto di misura.accanto: il piano dato, i motori finti, llama.cpp "installato" in quelle
+        varianti (e che si può "installare": le chiamate restano in self.installazioni)."""
         vero = misura.accanto
+        self.llama = {"build": "b-prova", "varianti": list(varianti)} if varianti else None
+        self.installazioni = []
+        mondo = self
 
         def finto(nome):
             if nome == "router":
                 return router
             m = vero(nome)
             if nome == "piano":
-                m.piano = lambda hw: {"scheda": {"tipo": "dedicata", "utile_gb": 11.2}, "note": ["una nota"],
-                                      "modelli": {E4B: {"modi": modi_e4b}, M26B: {"modi": []}}}
+                def piano_finto(hw, scheda_gb=None):
+                    scheda = {"tipo": "dedicata", "utile_gb": 11.2}
+                    if scheda_gb:
+                        scheda = m.scheda_ridotta(scheda, scheda_gb)
+                    return {"scheda": scheda, "note": ["una nota"], "llama": {"varianti": list(chiede)} if chiede else None,
+                            "modelli": {E4B: {"modi": modi_e4b}, M26B: {"modi": modi_26b or []}}}
+                m.piano = piano_finto
+                m.rapporto = lambda p: "piano di prova"
             if nome == "motori":
-                m.llama_installato = lambda casa: {"build": "b1", "varianti": list(varianti)} if varianti else None
+                m.LLAMA_BUILD = "b-prova"
+                m.llama_installato = lambda casa: mondo.llama
+                m.manca_a_windows = lambda casa: list(getattr(mondo, "senza_librerie", []))
                 m.dispositivi_llama = lambda casa: viste if viste is not None else [
                     {"id": "CUDA0", "nome": "scheda", "totale_gb": 12.0, "libera_gb": 11.2},
                     {"id": "Vulkan0", "nome": "scheda", "totale_gb": 12.0, "libera_gb": 11.2}]
+
+                def installa(casa, chieste, avanti=print):
+                    mondo.installazioni.append(list(chieste))
+                    if getattr(mondo, "rete_giu", False):
+                        raise m.ErroreMotore("download non riuscito")
+                    mondo.llama = {"build": "b-prova", "varianti": list(chieste)}
+                    return mondo.llama
+                m.installa_llama = installa
             if nome == "hardware":
-                m.rileva = lambda casa, misura=False: {"impronta": "abc", "sistema": {"nome": "Linux", "arch": "x86_64"},
+                m.rileva = lambda casa, misura=False: {"impronta": impronta, "sistema": {"nome": "Linux", "arch": "x86_64"},
                                                        "processore": {}, "memoria": {}, "schede": [], "npu": [],
                                                        "disco": {}, "alimentazione": {}, "note": []}
                 m.rapporto = lambda hw: "PC di prova"
             return m
-        misura.accanto = finto
+        return vero, finto
+
+    def misura_con(self, modi_e4b, varianti=("cuda-12.4", "vulkan"), viste=None, **altro):
+        """misura.misura con il piano dato per l'E4B, i motori finti e llama.cpp "installato" in quelle varianti."""
+        vero, misura.accanto = self.mondo_finto(modi_e4b, varianti, viste)
         righe = []
         try:
-            os.remove(os.path.join(self.casa, "modelli", M26B, "config.json"))   # installato solo l'E4B
-            return misura.misura(self.casa, porta_libera(), 8192, None, 64, righe.append), "\n".join(righe)
+            if os.path.exists(os.path.join(self.casa, "modelli", M26B, "config.json")):
+                os.remove(os.path.join(self.casa, "modelli", M26B, "config.json"))   # installato solo l'E4B
+            return misura.misura(self.casa, porta_libera(), 8192, None, 64, righe.append, **altro), "\n".join(righe)
         finally:
             misura.accanto = vero
+
+    def prepara_con(self, modi_e4b, solo_e4b=True, **mondo):
+        """misura.prepara (ciò che fa l'installatore) nel mondo finto; restituisce (esito, uscita)."""
+        vero, misura.accanto = self.mondo_finto(modi_e4b, **mondo)
+        righe = []
+        try:
+            segno = os.path.join(self.casa, "modelli", M26B, "config.json")
+            if solo_e4b and os.path.exists(segno):
+                os.remove(segno)
+            elif not solo_e4b:
+                open(segno, "w").close()
+            return misura.prepara(self.casa, porta_libera(), 8192, righe.append), "\n".join(righe)
+        finally:
+            misura.accanto = vero
+
+    def piano_scritto(self):
+        try:
+            with open(os.path.join(self.casa, "piano.json"), encoding="utf-8") as f:
+                return json.load(f)
+        except OSError:
+            return None
+
+    def test_installatore_senza_scheda(self):
+        # il piano non chiede llama.cpp: niente da scaricare, niente da misurare, nessun piano.json
+        esito, uscita = self.prepara_con([self.NOSTRO], varianti=(), chiede=())
+        self.assertEqual((esito, self.installazioni, self.piano_scritto()), ("niente", [], None))
+        self.assertIn("PC di prova", uscita)
+        self.assertIn("piano di prova", uscita)
+        self.assertNotIn("provo", uscita)
+        # una misura rimasta da quando il PC aveva una scheda: si toglie; una di questo stesso PC resta
+        with open(os.path.join(self.casa, "piano.json"), "w") as f:
+            json.dump({"impronta": "un altro PC", "modelli": {}}, f)
+        esito, uscita = self.prepara_con([self.NOSTRO], varianti=(), chiede=())
+        self.assertEqual((esito, self.piano_scritto()), ("niente", None))
+        self.assertIn("la tolgo", uscita)
+        with open(os.path.join(self.casa, "piano.json"), "w") as f:
+            json.dump({"impronta": "abc", "modelli": {}}, f)
+        self.prepara_con([self.NOSTRO], varianti=(), chiede=())
+        self.assertEqual(self.piano_scritto()["impronta"], "abc")
+
+    def test_installatore_con_una_scheda(self):
+        # la scheda c'è e llama.cpp no: lo scarica nelle varianti del piano, misura e scrive piano.json
+        esito, uscita = self.prepara_con([self.CUDA, self.NOSTRO], varianti=())
+        self.assertEqual((esito, self.installazioni), ("misurato", [["cuda-12.4", "vulkan"]]))
+        self.assertIn("lo scarico (CUDA 12.4, Vulkan;", uscita)
+        scritto = self.piano_scritto()
+        self.assertEqual((scritto["modelli"][E4B]["scelto"], scritto["llama"], scritto["impronta"]), ("llama-cuda", "b-prova", "abc"))
+        self.assertEqual(uscita.count("PC di prova"), 1)             # la scansione si mostra una volta sola
+        # rilanciare l'installatore non rifà una misura di minuti: il PC è quello, llama.cpp è quello
+        quando = scritto["quando"]
+        esito, uscita = self.prepara_con([self.CUDA, self.NOSTRO], varianti=("cuda-12.4", "vulkan"))
+        self.assertEqual((esito, self.installazioni), ("già misurato", []))
+        self.assertNotIn("provo", uscita)
+        self.assertEqual(self.piano_scritto()["quando"], quando)
+        # manca solo un pacchetto: si scarica, ma la misura resta buona
+        esito, uscita = self.prepara_con([self.CUDA, self.NOSTRO], varianti=("vulkan",))
+        self.assertEqual((esito, self.installazioni), ("già misurato", [["cuda-12.4", "vulkan"]]))
+        # il PC è cambiato (un driver, una scheda): si rimisura
+        esito, uscita = self.prepara_con([self.CUDA, self.NOSTRO], impronta="xyz")
+        self.assertEqual((esito, self.piano_scritto()["impronta"]), ("misurato", "xyz"))
+
+    def test_installatore_un_modello_aggiunto_dopo(self):
+        self.prepara_con([self.CUDA, self.NOSTRO])
+        prima = self.piano_scritto()
+        self.assertEqual(list(prima["modelli"]), [E4B])
+        # arriva il 26B (INSTALLA.bat 26b): si misura solo lui, l'E4B resta com'era
+        esito, uscita = self.prepara_con([self.CUDA, self.NOSTRO], solo_e4b=False, modi_26b=[dict(self.NOSTRO)])
+        dopo = self.piano_scritto()
+        self.assertEqual((esito, sorted(dopo["modelli"])), ("misurato", sorted([E4B, M26B])))
+        self.assertEqual(dopo["modelli"][E4B], prima["modelli"][E4B])
+        self.assertIn("MedGemma 2 26B-A4B:", uscita)
+        self.assertNotIn("MedGemma 2 E4B:", uscita)
+
+    def test_installatore_quando_qualcosa_va_storto(self):
+        # la rete non va: lo dice, non misura, e non è un errore dell'installazione
+        self.rete_giu = True
+        try:
+            esito, uscita = self.prepara_con([self.CUDA, self.NOSTRO], varianti=())
+        finally:
+            del self.rete_giu
+        self.assertEqual((esito, self.piano_scritto()), ("non riuscito", None))
+        self.assertIn("download non riuscito", uscita)
+        self.assertIn("girano comunque sul processore", uscita)
+        # su Windows senza le librerie di Microsoft: lo dice e non misura
+        self.senza_librerie = ["vcruntime140.dll"]
+        try:
+            esito, uscita = self.prepara_con([self.CUDA, self.NOSTRO])
+        finally:
+            del self.senza_librerie
+        self.assertEqual((esito, self.piano_scritto()), ("non riuscito", None))
+        self.assertIn("vcruntime140.dll", uscita)
+        # chi non vuole: MEDAGENT_SCHEDA=no
+        os.environ["MEDAGENT_SCHEDA"] = "no"
+        try:
+            esito, uscita = self.prepara_con([self.CUDA, self.NOSTRO], varianti=())
+        finally:
+            del os.environ["MEDAGENT_SCHEDA"]
+        self.assertEqual((esito, self.installazioni, self.piano_scritto()), ("saltato", [], None))
+
+    def test_un_modello_solo_lascia_gli_altri(self):
+        # medagent misura --modello: l'altro modello resta in piano.json com'era
+        self.prepara_con([self.CUDA, self.NOSTRO], solo_e4b=False, modi_26b=[dict(self.NOSTRO)])
+        prima = self.piano_scritto()
+        self.assertEqual(sorted(prima["modelli"]), sorted([E4B, M26B]))
+        vero, misura.accanto = self.mondo_finto([self.NOSTRO], modi_26b=[dict(self.NOSTRO)])
+        try:
+            misura.misura(self.casa, porta_libera(), 8192, E4B, 64, lambda riga: None)
+        finally:
+            misura.accanto = vero
+        dopo = self.piano_scritto()
+        self.assertEqual(dopo["modelli"][M26B], prima["modelli"][M26B])
+        self.assertEqual([m["id"] for m in dopo["modelli"][E4B]["modi"]], ["colibri-cpu"])   # rimisurato per intero, con il piano di ora
+        # se nel frattempo il PC è cambiato, la misura dell'altro non vale più e non si tiene
+        vero, misura.accanto = self.mondo_finto([self.NOSTRO], impronta="xyz")
+        righe = []
+        try:
+            misura.misura(self.casa, porta_libera(), 8192, E4B, 64, righe.append)
+        finally:
+            misura.accanto = vero
+        self.assertEqual(list(self.piano_scritto()["modelli"]), [E4B])
+        self.assertIn("il PC è cambiato", "\n".join(righe))
 
     def test_misura_ordina_e_scarta(self):
         modi = [
@@ -400,6 +599,89 @@ class Misura(ConCasa):
         risultato, uscita = self.misura_con(modi, viste=[])
         self.assertEqual(risultato["modelli"][E4B]["scelto"], "colibri-cpu")
         self.assertIn("non vede la scheda", risultato["modelli"][E4B]["scartati"][0]["perche"])
+
+    CUDA = {"id": "llama-cuda", "motore": "llama", "dispositivo": "cuda", "variante": "cuda-12.4", "perche": "sulla scheda",
+            "ram_gb": 3.0, "vram_gb": 4.3, "ambiente": {"FINTO_LETTURA": 3000, "FINTO_SCRITTURA": 120}}
+    NOSTRO = {"id": "colibri-cpu", "motore": "colibri", "dispositivo": "cpu", "perche": "sul processore", "ram_gb": 4.0, "vram_gb": 0.0,
+              "ambiente": {"FINTO_LETTURA": 400, "FINTO_SCRITTURA": 20}}
+
+    def test_un_modello_che_prima_ragiona(self):
+        # Come il 26B sul nostro motore: i primi token non si vedono. La richiesta breve di riscaldamento
+        # finisce senza niente di scritto, e non è un errore; la prova vera arriva alla risposta.
+        muto = dict(self.NOSTRO, ambiente=dict(self.NOSTRO["ambiente"], FINTO_MUTO=30))
+        risultato, uscita = self.misura_con([muto])
+        m = risultato["modelli"][E4B]["modi"][0]["misura"]
+        self.assertTrue(m["ok"], uscita)
+        self.assertEqual(m["scritti"], 94)   # 30 che non si vedono, poi le otto righe della risposta
+
+    def test_il_registro_di_un_modo_che_non_parte(self):
+        rotto = dict(self.CUDA, id="llama-cuda-cache", cache_mb=9000)
+        risultato, uscita = self.misura_con([rotto, self.NOSTRO], viste=[{"id": "CUDA9", "nome": "s", "totale_gb": 12.0, "libera_gb": 11.0}])
+        voce = risultato["modelli"][E4B]
+        self.assertEqual(voce["scelto"], "colibri-cpu")
+        self.assertIn("non è partito", voce["scartati"][0]["perche"])
+        # il perché si vede subito: le ultime righe del registro del motore, e il file resta per quel modo
+        self.assertIn("      | error while handling argument \"--device\": invalid device: CUDA9", uscita)
+        registro = os.path.join(self.casa, "log", f"misura-{E4B}-llama-cuda-cache.log")
+        self.assertIn(registro, voce["scartati"][0]["perche"])
+        with open(registro, encoding="utf-8") as f:
+            testo = f.read()
+        self.assertIn("invalid device: CUDA9", testo)
+        self.assertIn("--cache_mb 9000", testo)
+        self.assertIn(f"--ragionamento {misura.RAGIONAMENTO_IN_PROVA}", testo)   # in prova il ragionamento è corto
+        with open(os.path.join(self.casa, "log", f"misura-{E4B}-colibri-cpu.log"), encoding="utf-8"):
+            pass                                                                 # anche quello del modo riuscito
+
+    def test_la_scheda_che_un_modo_prende(self):
+        # la memoria libera sulla scheda prima di accendere e a modello acceso: la differenza è ciò che il modo usa
+        libere = iter([14.8, 2.2])
+        vera = router.motori.memoria_libera
+        router.motori.memoria_libera = lambda casa, device: next(libere, None)
+        try:
+            risultato, uscita = self.misura_con([self.CUDA, self.NOSTRO])
+        finally:
+            router.motori.memoria_libera = vera
+        modi = {m["id"]: m["misura"] for m in risultato["modelli"][E4B]["modi"]}
+        self.assertEqual(modi["llama-cuda"]["scheda_usata_gb"], 12.6)
+        self.assertNotIn("scheda_usata_gb", modi["colibri-cpu"])
+        self.assertIn("12,6 GB di scheda", uscita)
+
+    def test_un_modo_solo(self):
+        self.misura_con([dict(self.CUDA, device="CUDA9"), self.NOSTRO], viste=[{"id": "CUDA9", "nome": "s", "totale_gb": 12.0, "libera_gb": 11.0}])
+        with open(os.path.join(self.casa, "piano.json"), "rb") as f:
+            grezzo = f.read()
+        self.assertEqual(grezzo, grezzo.decode("ascii").encode("ascii"))   # solo ASCII: "non è partito" si legge ovunque
+        prima = json.loads(grezzo)["modelli"][E4B]
+        self.assertEqual((prima["scelto"], [x["id"] for x in prima["scartati"]]), ("colibri-cpu", ["llama-cuda"]))
+        lento = prima["modi"][0]["misura"]
+        # ora la scheda c'è: si riprova solo llama-cuda, e il nostro motore resta con la misura di prima
+        risultato, uscita = self.misura_con([self.CUDA, self.NOSTRO], solo_modo="llama-cuda")
+        voce = risultato["modelli"][E4B]
+        self.assertEqual((voce["scelto"], [m["id"] for m in voce["modi"]], voce["scartati"]), ("llama-cuda", ["llama-cuda", "colibri-cpu"], []))
+        self.assertEqual(voce["modi"][1]["misura"], lento)
+        self.assertNotIn("provo colibri-cpu", uscita)
+        # un modo che su questo PC non c'è
+        risultato, uscita = self.misura_con([self.CUDA, self.NOSTRO], solo_modo="llama-metal")
+        self.assertEqual(risultato["modelli"], {})
+        self.assertIn("llama-metal", uscita)
+
+    def test_come_se_la_scheda_fosse_piccola(self):
+        self.misura_con([self.NOSTRO])
+        with open(os.path.join(self.casa, "piano.json"), encoding="utf-8") as f:
+            prima = f.read()
+        risultato, uscita = self.misura_con([dict(self.CUDA, margine_mb=4300), self.NOSTRO], scheda_gb=8)
+        self.assertIn("come se la scheda avesse 8 GB liberi (ne ha 11,2)", uscita)
+        self.assertTrue(risultato["scritto"].endswith(os.path.join("log", "misura-scheda-8gb.json")))
+        self.assertEqual(risultato["modelli"][E4B]["scelto"], "llama-cuda")
+        self.assertEqual(risultato["scheda"]["utile_gb"], 8.0)
+        with open(os.path.join(self.casa, "piano.json"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), prima)                        # una prova: il piano vero non cambia
+        with open(os.path.join(self.casa, "log", f"misura-{E4B}-llama-cuda.log"), encoding="utf-8") as f:
+            self.assertIn("--margine_mb 4300", f.read())
+        # una scheda che non si può ridurre a tanto
+        risultato, uscita = self.misura_con([self.NOSTRO], scheda_gb=16)
+        self.assertEqual(risultato["modelli"], {})
+        self.assertIn("Non posso provare una scheda da 16 GB", uscita)
 
     def test_senza_llama(self):
         modi = [{"id": "llama-cuda", "motore": "llama", "dispositivo": "cuda", "variante": "cuda-12.4", "perche": "sulla scheda",

@@ -10,7 +10,9 @@
 # Mette tutto in %USERPROFILE%\medagent (o in %MEDAGENT_HOME%): Python per Colibri, il
 # motore gemma4.exe (precompilato in pacchetto\windows\motore), il modello, goose con un
 # profilo suo, i compiti e il comando `medagent`. Rilanciarlo aggiorna; i download già
-# fatti e verificati non si ripetono. Compatibile con Windows PowerShell 5.1.
+# fatti e verificati non si ripetono. Alla fine guarda com'è fatto il PC: con una scheda
+# video adatta scarica anche llama.cpp e misura come far girare i modelli (MEDAGENT_SCHEDA=no
+# per non farlo). Compatibile con Windows PowerShell 5.1.
 param([string]$Modello = 'e4b')
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # con la barra Invoke-WebRequest è molto più lento
@@ -289,6 +291,18 @@ try {
     Write-Host "  non riesco a creare l'icona sul desktop: usa il comando medagent finestra" -ForegroundColor Yellow
 }
 
+# Com'è fatto questo PC e come ci possono girare i modelli. Se c'è una scheda video che vale la
+# prova, scarica llama.cpp, il motore che la sa usare, nei soli pacchetti che servono (fino a circa
+# 800 MB con una scheda NVIDIA), poi prova i modelli sul processore e sulla scheda e tiene per ognuno
+# il modo più veloce che risponde giusto (piano.json): qualche minuto, una volta sola finché il PC
+# resta com'è. Senza una scheda adatta non scarica e non misura niente. Con MEDAGENT_SCHEDA=no lo
+# salta. Un errore qui non conta: l'installazione è già riuscita, e i modelli girano sul processore.
+Passo 'Questo PC'
+$vecchia = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+& $Py -I (Join-Path $MedHome 'strumenti\misura.py') --casa $MedHome --porta $Porta --ctx $Ctx --prepara
+if ($LASTEXITCODE -ne 0) { Write-Host "  (la scheda video non è stata messa al lavoro: medagent hardware dice com'è fatto il PC)" }
+$ErrorActionPreference = $vecchia
+
 Passo 'Fatto'
 Write-Host @"
 
@@ -307,11 +321,3 @@ Dal terminale, aprendone uno NUOVO (PowerShell o Prompt dei comandi):
   medagent clinico               la chat con il modello clinico
   medagent ferma                 spegne i modelli e libera la RAM
 "@
-
-# Com'è fatto questo PC e come ci possono girare i modelli: se c'è una scheda video che vale la
-# prova, dice come usarla (medagent motore installa, poi medagent misura). Un errore qui non conta.
-Passo 'Questo PC'
-$vecchia = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-& $Py -I (Join-Path $MedHome 'strumenti\piano.py') --casa $MedHome 2>$null
-if ($LASTEXITCODE -ne 0) { Write-Host "  (non riesco a leggere com'è fatto il PC: medagent hardware)" }
-$ErrorActionPreference = $vecchia

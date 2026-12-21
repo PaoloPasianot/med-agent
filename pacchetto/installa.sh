@@ -11,7 +11,9 @@
 # Mette tutto in ~/medagent (o in $MEDAGENT_HOME): il motore Colibri con Gemma 4,
 # il modello, goose con un profilo suo (non tocca un goose già installato), le
 # ricette e il comando `medagent`. Rilanciarlo aggiorna; i download già fatti e
-# verificati non si ripetono.
+# verificati non si ripetono. Alla fine guarda com'è fatto il PC: con una scheda
+# video adatta scarica anche llama.cpp e misura come far girare i modelli
+# (MEDAGENT_SCHEDA=no per non farlo).
 set -euo pipefail
 
 QUI="$(cd "$(dirname "$0")" && pwd)"
@@ -216,6 +218,16 @@ mkdir -p "$MEDAGENT_HOME/strumenti/pagina" "$MEDAGENT_HOME/arrivo"
 for f in index.html pagina.css pagina.js; do install -m 644 "$QUI/pagina/$f" "$MEDAGENT_HOME/strumenti/pagina/$f"; done
 cp "$QUI"/compiti/*.md "$MEDAGENT_HOME/compiti/"
 
+# Com'è fatto questo PC e come ci possono girare i modelli. Se c'è una scheda video che vale la
+# prova (o è un Mac con Apple Silicon), scarica llama.cpp, il motore che la sa usare, nei soli
+# pacchetti che servono, poi prova i modelli sul processore e sulla scheda e tiene per ognuno il modo
+# più veloce che risponde giusto (piano.json): qualche minuto, una volta sola finché il PC resta
+# com'è. Senza una scheda adatta non scarica e non misura niente. MEDAGENT_SCHEDA=no lo salta.
+# Un errore qui non conta: l'installazione è già riuscita, e i modelli girano sul processore.
+passo "Questo PC"
+"$PY" -I "$MEDAGENT_HOME/strumenti/misura.py" --casa "$MEDAGENT_HOME" --porta "$PORTA" --ctx "$CTX" --prepara \
+    || echo "  (la scheda video non è stata messa al lavoro: medagent hardware dice com'è fatto il PC)"
+
 passo "Fatto"
 cat <<EOF
 
@@ -233,9 +245,3 @@ Per usarlo:
 Per scrivere solo "medagent", aggiungi questa riga a ~/.bashrc (o ~/.zshrc):
   export PATH="$MEDAGENT_HOME/bin:\$PATH"
 EOF
-
-# Com'è fatto questo PC e come ci possono girare i modelli: se c'è una scheda video che vale la
-# prova, dice come usarla (medagent motore installa, poi medagent misura). Un errore qui non conta.
-passo "Questo PC"
-"$PY" -I "$MEDAGENT_HOME/strumenti/piano.py" --casa "$MEDAGENT_HOME" 2>/dev/null \
-    || echo "  (non riesco a leggere com'è fatto il PC: medagent hardware)"

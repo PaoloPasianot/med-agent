@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using MedAgent.App.Services;
 using MedAgent.Presentation.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -12,9 +13,12 @@ public sealed partial class MainWindow : Window
 
     private readonly DispatcherTimer _modelTimer = new() { Interval = ModelCheckInterval };
 
-    public MainWindow(MainViewModel viewModel, string? configurationError)
+    private readonly BrowserHost _browser;
+
+    public MainWindow(MainViewModel viewModel, BrowserHost browser, string? configurationError)
     {
         ViewModel = viewModel;
+        _browser = browser;
         InitializeComponent();
 
         ExtendsContentIntoTitleBar = true;
@@ -22,6 +26,9 @@ public sealed partial class MainWindow : Window
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1100, 760));
 
         ChatPage.ViewModel = viewModel.Chat;
+        WorksPage.ViewModel = viewModel.Works;
+        BrowserPage.Host = browser;
+        BrowserPage.Show(false);
         RecordsPage.ViewModel = viewModel.Records;
         HistoryPage.ViewModel = viewModel.History;
         RecipesPage.ViewModel = viewModel.Recipes;
@@ -37,6 +44,10 @@ public sealed partial class MainWindow : Window
         Navigation.SelectedItem = ChatItem;
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
 
+        // Il medico può essere in un altro programma: la finestra lampeggia nella barra delle applicazioni.
+        viewModel.Works.DoctorNeeded += OnDoctorNeeded;
+        browser.DoctorNeeded += OnDoctorNeeded;
+
         // Lo stato del modello: subito, e poi ogni pochi secondi finché la finestra è aperta.
         _modelTimer.Tick += OnModelTimerTick;
         _modelTimer.Start();
@@ -46,13 +57,19 @@ public sealed partial class MainWindow : Window
 
     public MainViewModel ViewModel { get; }
 
+    private void OnDoctorNeeded(object? sender, EventArgs e) =>
+        MedAgent.Desktop.TaskbarAlert.Flash(WinRT.Interop.WindowNative.GetWindowHandle(this));
+
     private void OnModelTimerTick(object? sender, object e) => ViewModel.RefreshModelStatusCommand.Execute(null);
 
     private void OnClosed(object sender, WindowEventArgs args)
     {
         _modelTimer.Stop();
         ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        ViewModel.Works.DoctorNeeded -= OnDoctorNeeded;
+        _browser.DoctorNeeded -= OnDoctorNeeded;
         ViewModel.Chat.StopCommand.Execute(null);
+        _browser.Close();
     }
 
     private void OnNavigationSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
@@ -79,12 +96,16 @@ public sealed partial class MainWindow : Window
     private void ShowPage(AppPage page)
     {
         ChatPage.Visibility = ToVisibility(page == AppPage.Chat);
+        WorksPage.Visibility = ToVisibility(page == AppPage.Works);
+        BrowserPage.Show(page == AppPage.Browser);
         RecordsPage.Visibility = ToVisibility(page == AppPage.Records);
         HistoryPage.Visibility = ToVisibility(page == AppPage.History);
         RecipesPage.Visibility = ToVisibility(page == AppPage.Recipes);
         SettingsPage.Visibility = ToVisibility(page == AppPage.Settings);
         object item = page switch
         {
+            AppPage.Works => WorksItem,
+            AppPage.Browser => BrowserItem,
             AppPage.Records => RecordsItem,
             AppPage.History => HistoryItem,
             AppPage.Recipes => RecipesItem,

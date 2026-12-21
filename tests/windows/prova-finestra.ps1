@@ -5,127 +5,32 @@
 #
 #     powershell -File tests\windows\prova-finestra.ps1 -Exe <MedAgent.exe> -OutDir <cartella>
 #
+# Su un PC dove MedAgent è già installato si aggiunge -Port <porta libera>: usa una cartella di prova dentro
+# OutDir invece di quella vera, e non tocca il motore acceso.
+#
 # Va lanciato con Windows PowerShell 5.1 (powershell.exe), che ha le librerie di UI Automation.
 param(
     [Parameter(Mandatory = $true)][string]$Exe,
-    [string]$OutDir = (Join-Path $env:TEMP 'medagent-finestra')
+    [string]$OutDir = (Join-Path $env:TEMP 'medagent-finestra'),
+    [string]$Python = 'python',
+    [int]$Port = 0
 )
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName UIAutomationClient
-Add-Type -AssemblyName UIAutomationTypes
-Add-Type -AssemblyName System.Drawing
-$Automation = [System.Windows.Automation.AutomationElement]
-New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
-
-# Un'annotazione di GitHub Actions; fuori da GitHub è una riga qualunque.
-function Annotate([string]$kind, [string]$title, [string]$text) {
-    $line = $text -replace '\s+', ' '
-    if ($line.Length -gt 1800) { $line = $line.Substring(0, 1800) + '…' }
-    Write-Host "::$kind title=$title::$line"
-}
-
-function Get-Tree {
-    # Mentre la finestra si compone la lettura dell'albero può fallire: si riprova.
-    for ($attempt = 0; $attempt -lt 6; $attempt++) {
-        try {
-            $root = $Automation::FromHandle($script:app.MainWindowHandle)
-            $all = $root.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
-            $items = foreach ($element in $all) {
-                try {
-                    [pscustomobject]@{
-                        Element   = $element
-                        Type      = $element.Current.ControlType.ProgrammaticName -replace 'ControlType\.', ''
-                        Name      = $element.Current.Name
-                        Id        = $element.Current.AutomationId
-                        Framework = $element.Current.FrameworkId
-                        Enabled   = $element.Current.IsEnabled
-                    }
-                } catch { }   # un elemento sparito mentre lo si leggeva
-            }
-            return $items
-        } catch { Start-Sleep -Milliseconds 400 }
-    }
-}
-
-function Get-Visible { (Get-Tree | Where-Object { $_.Name } | ForEach-Object { "$($_.Type):$($_.Name)" } | Select-Object -Unique) -join ' | ' }
-
-function Wait-For([string]$what, [scriptblock]$test, [int]$seconds = 30) {
-    for ($i = 0; $i -lt $seconds * 2; $i++) {
-        $script:app.Refresh()
-        if ($script:app.HasExited) { throw "L'applicazione si è chiusa mentre aspettavo: $what" }
-        $found = & $test
-        if ($found) { return $found }
-        Start-Sleep -Milliseconds 500
-    }
-    throw "Non trovato dopo $seconds secondi: $what. Nella finestra: $(Get-Visible)"
-}
-
-function Wait-Name([string]$name, [int]$seconds = 30) {
-    Wait-For "'$name'" { Get-Tree | Where-Object { $_.Name -eq $name } | Select-Object -First 1 } $seconds
-}
-
-# Sceglie una voce del menu o preme un pulsante, come fa una tecnologia assistiva.
-function Invoke-Element($item) {
-    $pattern = $null
-    if ($item.Element.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$pattern)) { $pattern.Select(); return }
-    if ($item.Element.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$pattern)) { $pattern.Invoke(); return }
-    throw "'$($item.Name)' non si può né scegliere né premere"
-}
-
-function Open-Page([scriptblock]$match, [string]$what) {
-    $item = Wait-For "la voce di menu $what" {
-        Get-Tree | Where-Object $match | Where-Object {
-            $p = $null
-            $_.Element.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$p) -or
-            $_.Element.TryGetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern, [ref]$p)
-        } | Select-Object -First 1
-    }
-    Invoke-Element $item
-}
-
-# Mouse e tastiera veri, per la scrittura guidata: il clic dà il fuoco, il tasto globale lo preme "il medico".
-Add-Type -Namespace MedAgentProva -Name Ingresso -MemberDefinition @'
-[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
-[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, System.UIntPtr extra);
-[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, System.UIntPtr extra);
-'@
-
-function Click-Element($element) {
-    $r = $element.Current.BoundingRectangle
-    [MedAgentProva.Ingresso]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)) | Out-Null
-    [MedAgentProva.Ingresso]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
-    [MedAgentProva.Ingresso]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
-}
-
-# Preme insieme i tasti (codici di Windows) e li rilascia in ordine inverso.
-function Press-Keys([byte[]]$keys) {
-    foreach ($key in $keys) { [MedAgentProva.Ingresso]::keybd_event($key, 0, 0, [UIntPtr]::Zero) }
-    [array]::Reverse($keys)
-    foreach ($key in $keys) { [MedAgentProva.Ingresso]::keybd_event($key, 0, 2, [UIntPtr]::Zero) }
-}
-
-function Find-Named([string]$type, [string]$name) {
-    Wait-For "$type '$name'" { Get-Tree | Where-Object { $_.Type -eq $type -and $_.Name -eq $name } | Select-Object -First 1 }
-}
-
-function Save-Shot([string]$name) {
-    try {
-        $r = $Automation::FromHandle($script:app.MainWindowHandle).Current.BoundingRectangle
-        $bitmap = New-Object System.Drawing.Bitmap ([int]$r.Width), ([int]$r.Height)
-        $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-        $graphics.CopyFromScreen([int]$r.X, [int]$r.Y, 0, 0, $bitmap.Size)
-        $bitmap.Save((Join-Path $OutDir "$name.png"))
-        $graphics.Dispose(); $bitmap.Dispose()
-    } catch { Write-Host "Immagine $name non salvata: $($_.Exception.Message)" }
-}
+. (Join-Path $PSScriptRoot 'comune.ps1')
 
 $engine = $null; $target = $null; $document = $null
+if ($Port) {
+    $env:MEDAGENT_HOME = Join-Path $OutDir 'casa'
+    if (Test-Path $env:MEDAGENT_HOME) { Remove-Item -Recurse -Force $env:MEDAGENT_HOME }
+    New-Item -ItemType Directory -Force -Path $env:MEDAGENT_HOME | Out-Null
+    [System.IO.File]::WriteAllText((Join-Path $env:MEDAGENT_HOME 'impostazioni.json'), "{ ""Model"": { ""Port"": $Port } }")
+} else { $Port = 8000 }
 $app = Start-Process $Exe -PassThru
 try {
     Wait-For 'la finestra' { $app.MainWindowHandle -ne 0 } 60 | Out-Null
 
     # 1. All'avvio: navigazione, chat vuota, avviso del modello spento. I testi vengono dalle risorse.
-    foreach ($name in 'Chat', 'Schede', 'Cronologia', 'Ricette', 'Impostazioni', 'Nuova chat', 'Riassumi', 'Rifai', 'Modifica', 'Allega', 'Invia', 'Come posso aiutarti?', 'Il modello è spento') {
+    foreach ($name in 'Chat', 'Lavori', 'Schede', 'Browser', 'Cronologia', 'Ricette', 'Impostazioni', 'Nuova chat', 'Riassumi', 'Rifai', 'Modifica', 'Allega', 'Invia', 'Come posso aiutarti?', 'Il modello è spento') {
         Wait-Name $name 60 | Out-Null
     }
     $tree = @(Get-Tree)
@@ -163,7 +68,7 @@ try {
     Wait-For 'il documento nella coda delle schede' { Get-Tree | Where-Object { $_.Type -eq 'Text' -and $_.Name -eq 'prova-schede.txt' } | Select-Object -First 1 } 40 | Out-Null
     Wait-Name 'In attesa del modello' | Out-Null      # a modello spento il documento aspetta, non va in errore
     # Anche le voci del menu sono voci di elenco: quella del documento è l'altra.
-    $menu = 'Chat', 'Schede', 'Cronologia', 'Ricette', 'Impostazioni', 'Settings'
+    $menu = 'Chat', 'Lavori', 'Schede', 'Browser', 'Cronologia', 'Ricette', 'Impostazioni', 'Settings'
     $queued = Get-Tree | Where-Object { $_.Type -eq 'ListItem' -and $_.Name -notin $menu } | Select-Object -First 1
     if (-not $queued) { throw "Il documento è in coda ma l'elenco non ha voci per le tecnologie assistive. Nella finestra: $(Get-Visible)" }
     if ($queued.Name -ne 'prova-schede.txt: In attesa del modello') { throw "La voce dell'elenco si chiama '$($queued.Name)': una tecnologia assistiva deve leggere il nome del documento e a che punto è" }
@@ -172,7 +77,7 @@ try {
     Save-Shot '3b-schede'
 
     # Con un motore (finto) acceso il documento viene trascritto e la scheda si apre da sola.
-    $engine = Start-Process python -ArgumentList "`"$(Join-Path $PSScriptRoot 'motore-finto.py')`"", '8000' -PassThru -WindowStyle Hidden
+    $engine = Start-Process $Python -ArgumentList "`"$(Join-Path $PSScriptRoot 'motore-finto.py')`"", $Port -PassThru -WindowStyle Hidden
     Wait-For 'la scheda pronta' { Get-Tree | Where-Object { $_.Type -eq 'ListItem' -and $_.Name -like 'prova-schede.txt: PROVA FINESTRA*' } | Select-Object -First 1 } 90 | Out-Null
     foreach ($name in 'Trascrizione automatica: da rileggere prima di usarla', 'Esami', 'Copia gli esami scelti', '1 voce da controllare per prima', 'Questo valore nel documento non c''è.', 'Scrivere nel gestionale', 'Il testo letto dal documento', 'Fatto: lascia il documento nella cartella') { Wait-Name $name | Out-Null }
     Wait-For 'il paziente della scheda' { Get-Tree | Where-Object { $_.Name -like 'PROVA FINESTRA,*' } | Select-Object -First 1 } | Out-Null

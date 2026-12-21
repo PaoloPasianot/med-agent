@@ -90,6 +90,23 @@ def main():
         viste = motori.dispositivi_llama(casa, attesa=120)
         controlla(isinstance(viste, list), f"llama-server parte e dice quali schede vede: {viste}")
 
+        # Ogni opzione che i nostri comandi usano deve esistere in questa build: un modo del piano che
+        # ne usa una che non c'è non parte (è successo con la cache degli esperti, su un PC vero).
+        modi = {"la ripartizione di llama.cpp": {"fili": 8, "cache_ram_mb": 512},
+                "sul processore": {"dispositivo": "cpu"},
+                "un margine sulla scheda e un ragionamento corto": {"margine_mb": 7475, "ragionamento": 64},
+                "la cache degli esperti in memoria bloccata": {"esperti": "cache", "cache_mb": 9318, "carica": "none"},
+                "la cache degli esperti con letture dirette": {"esperti": "cache", "cache_mb": 2253, "carica": "dio"},
+                "la cache degli esperti e basta": {"esperti": "cache", "cache_mb": 2253},
+                "gli esperti in RAM senza cache": {"esperti": "ram"}}
+        for nome, modo in modi.items():
+            comando, ambiente = motori.comando(casa, E4B, "clinico", 18499, 8192, dict(modo, motore="llama"), "chiave")
+            accettati, errore = motori.argomenti_accettati(comando, ambiente, attesa=120)
+            controlla(accettati, f"llama-server accetta gli argomenti di: {nome} {errore}")
+        comando, ambiente = motori.comando(casa, E4B, "clinico", 18499, 8192, {"motore": "llama", "argomenti": ["--opzione-che-non-esiste"]}, "chiave")
+        accettati, errore = motori.argomenti_accettati(comando, ambiente, attesa=120)
+        controlla(not accettati and "opzione-che-non-esiste" in errore, f"e un'opzione che non esiste la rifiuta ({errore})")
+
         # Il router lo accende: prima un modo che non può partire, poi quello buono
         modo = {"id": "llama-" + varianti[0].split("-")[0], "motore": "llama", "dispositivo": "cpu", "fili": 2, "ram_gb": 1.0, "vram_gb": 0.0}
         with open(os.path.join(casa, "piano.json"), "w") as f:
