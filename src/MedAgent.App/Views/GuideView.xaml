@@ -1,0 +1,100 @@
+<UserControl
+    x:Class="MedAgent.App.Views.GuideView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <UserControl.Resources>
+        <Style x:Key="GuideStepStyle" TargetType="Border">
+            <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
+            <Setter Property="Padding" Value="16" />
+        </Style>
+    </UserControl.Resources>
+
+    <!-- La guida (FR-250): al primo avvio la finestra si apre qui; ogni passo porta alla sua pagina. -->
+    <ScrollViewer>
+        <StackPanel
+            MaxWidth="760"
+            Padding="{StaticResource PagePadding}"
+            HorizontalAlignment="Left"
+            Spacing="12">
+            <TextBlock
+                x:Uid="GuideTitle"
+                AutomationProperties.HeadingLevel="Level1"
+                Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock x:Uid="GuideIntro" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+
+            <Border Style="{StaticResource GuideStepStyle}">
+                <StackPanel Spacing="8">
+                    <TextBlock x:Uid="GuideChatTitle" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock x:Uid="GuideChatText" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                    <Button x:Uid="GuideChatButton" Command="{x:Bind ViewModel.OpenPageCommand}" CommandParameter="Chat" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource GuideStepStyle}">
+                <StackPanel Spacing="8">
+                    <TextBlock x:Uid="GuideRecordsTitle" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock x:Uid="GuideRecordsText" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                    <Button x:Uid="GuideRecordsButton" Command="{x:Bind ViewModel.OpenPageCommand}" CommandParameter="Records" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource GuideStepStyle}">
+                <StackPanel Spacing="8">
+                    <TextBlock x:Uid="GuideWorksTitle" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock x:Uid="GuideWorksText" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                    <Button x:Uid="GuideWorksButton" Command="{x:Bind ViewModel.OpenPageCommand}" CommandParameter="Works" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource GuideStepStyle}">
+                <StackPanel Spacing="8">
+                    <TextBlock x:Uid="GuidePermissionTitle" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock x:Uid="GuidePermissionText" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource GuideStepStyle}">
+                <StackPanel Spacing="8">
+                    <TextBlock x:Uid="GuideBrowserTitle" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock x:Uid="GuideBrowserText" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                    <Button x:Uid="GuideBrowserButton" Command="{x:Bind ViewModel.OpenPageCommand}" CommandParameter="Browser" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource GuideStepStyle}">
+                <StackPanel Spacing="8">
+                    <TextBlock x:Uid="GuideRecipesTitle" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock x:Uid="GuideRecipesText" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                    <Button x:Uid="GuideRecipesButton" Command="{x:Bind ViewModel.OpenPageCommand}" CommandParameter="Recipes" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource GuideStepStyle}">
+                <StackPanel Spacing="8">
+                    <TextBlock x:Uid="GuideHistoryTitle" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock x:Uid="GuideHistoryText" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                    <Button x:Uid="GuideHistoryButton" Command="{x:Bind ViewModel.OpenPageCommand}" CommandParameter="History" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource GuideStepStyle}">
+                <StackPanel Spacing="8">
+                    <TextBlock x:Uid="GuidePrivacyTitle" AutomationProperties.HeadingLevel="Level2" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock x:Uid="GuidePrivacyText" Style="{StaticResource BodyTextBlockStyle}" TextWrapping="Wrap" />
+                    <Button x:Uid="GuidePrivacyButton" Command="{x:Bind ViewModel.OpenPageCommand}" CommandParameter="Settings" />
+                </StackPanel>
+            </Border>
+
+            <TextBlock
+                x:Uid="GuideFooter"
+                Margin="0,4,0,0"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{StaticResource BodyTextBlockStyle}"
+                TextWrapping="Wrap" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

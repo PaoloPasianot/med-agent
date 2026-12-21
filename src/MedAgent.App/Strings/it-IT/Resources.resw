@@ -52,7 +52,7 @@
     <value>Cronologia</value>
   </data>
   <data name="NavRecipes.Content" xml:space="preserve">
-    <value>Ricette</value>
+    <value>Richieste pronte</value>
   </data>
   <data name="ReasoningExpander.Header" xml:space="preserve">
     <value>Ragionamento</value>
@@ -136,22 +136,22 @@
     <value>Cancella</value>
   </data>
   <data name="RecipesTitle.Text" xml:space="preserve">
-    <value>Ricette</value>
+    <value>Richieste pronte</value>
   </data>
   <data name="RecipesEmpty.Text" xml:space="preserve">
-    <value>Nessuna ricetta nella cartella ricette di MedAgent.</value>
+    <value>Nessuna richiesta pronta nella cartella ricette di MedAgent.</value>
   </data>
   <data name="RecipeList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Ricette</value>
+    <value>Richieste pronte</value>
   </data>
   <data name="BrowseButton.Content" xml:space="preserve">
     <value>Sfoglia…</value>
   </data>
   <data name="RecipeErrorBar.Title" xml:space="preserve">
-    <value>La ricetta non può partire</value>
+    <value>La richiesta pronta non può partire</value>
   </data>
   <data name="RunRecipeButton.Content" xml:space="preserve">
-    <value>Avvia la ricetta</value>
+    <value>Avvia la richiesta</value>
   </data>
   <data name="SettingsTitle.Text" xml:space="preserve">
     <value>Impostazioni</value>
@@ -331,7 +331,7 @@
     <value>Salva</value>
   </data>
   <data name="NewRecipeButton.Content" xml:space="preserve">
-    <value>Nuova ricetta</value>
+    <value>Nuova richiesta pronta</value>
   </data>
   <data name="NewFromConversationButton.Content" xml:space="preserve">
     <value>Dalla conversazione aperta</value>
@@ -349,7 +349,7 @@
     <value>Che cosa fa</value>
   </data>
   <data name="EditVariablesNote.Text" xml:space="preserve">
-    <value>Dove va un valore scrivi il suo nome tra doppie graffe, per esempio {{ referto }}: diventa un parametro da riempire quando la ricetta parte.</value>
+    <value>Dove va un valore scrivi il suo nome tra doppie graffe, per esempio {{ referto }}: diventa un parametro da riempire quando la richiesta parte.</value>
   </data>
   <data name="EditInstructionsBox.Header" xml:space="preserve">
     <value>Istruzioni per l'agente (facoltative)</value>
@@ -361,16 +361,16 @@
     <value>Che cosa chiedere al medico</value>
   </data>
   <data name="ParameterIsFileSwitch.Header" xml:space="preserve">
-    <value>È un documento: nella ricetta entra il suo testo</value>
+    <value>È un documento: nella richiesta entra il suo testo</value>
   </data>
   <data name="ParameterDefaultBox.Header" xml:space="preserve">
     <value>Valore se non indicato (vuoto: obbligatorio)</value>
   </data>
   <data name="EditUseToolsSwitch.Header" xml:space="preserve">
-    <value>La ricetta può usare gli strumenti dell'agente</value>
+    <value>La richiesta può usare gli strumenti dell'agente</value>
   </data>
   <data name="EditorErrorBar.Title" xml:space="preserve">
-    <value>La ricetta non si può salvare</value>
+    <value>La richiesta pronta non si può salvare</value>
   </data>
   <data name="SaveRecipeButton.Content" xml:space="preserve">
     <value>Salva</value>
@@ -812,5 +812,92 @@
   </data>
   <data name="ClearBrowserDataButton.Content" xml:space="preserve">
     <value>Cancella i dati di navigazione</value>
+  </data>
+  <data name="NavRecipes.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Le domande che fai spesso, con i campi da riempire</value>
+  </data>
+  <data name="NavGuide.Content" xml:space="preserve">
+    <value>Guida</value>
+  </data>
+  <data name="NavGuide.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
+    <value>Come si usa MedAgent</value>
+  </data>
+  <data name="GuideTitle.Text" xml:space="preserve">
+    <value>Guida</value>
+  </data>
+  <data name="GuideIntro.Text" xml:space="preserve">
+    <value>MedAgent è un assistente che lavora su questo PC. Ecco che cosa fa e dove, un passo alla volta.</value>
+  </data>
+  <data name="GuideChatTitle.Text" xml:space="preserve">
+    <value>1. Fai una domanda</value>
+  </data>
+  <data name="GuideChatText.Text" xml:space="preserve">
+    <value>Nella chat scrivi una domanda, oppure trascina un referto, un esame o una lettera di dimissione e chiedi di leggerlo. Il modello può sbagliare: controlla sempre sul documento. Le decisioni sono tue.</value>
+  </data>
+  <data name="GuideChatButton.Content" xml:space="preserve">
+    <value>Apri la chat</value>
+  </data>
+  <data name="GuideRecordsTitle.Text" xml:space="preserve">
+    <value>2. Dal documento alla scheda</value>
+  </data>
+  <data name="GuideRecordsText.Text" xml:space="preserve">
+    <value>Salva i documenti nella cartella arrivo, o aggiungili dalla pagina Schede: MedAgent trascrive paziente, esami, diagnosi e terapie, poi ritrova ogni voce nel testo e mette in alto quelle da controllare. La scheda si corregge e si copia.</value>
+  </data>
+  <data name="GuideRecordsButton.Content" xml:space="preserve">
+    <value>Apri le schede</value>
+  </data>
+  <data name="GuideWorksTitle.Text" xml:space="preserve">
+    <value>3. Fai fare un lavoro</value>
+  </data>
+  <data name="GuideWorksText.Text" xml:space="preserve">
+    <value>Descrivi un compito con parole tue: MedAgent lo esegue con le pagine web e i programmi del PC, subito o a un'ora stabilita. Agisce da solo solo nei siti e nei programmi che elenchi; per inviare, firmare, emettere ricette, cancellare o pagare si ferma sempre e chiede a te. Il pulsante Ferma, o Ctrl+Alt+Q da qualunque programma, lo ferma subito. I lavori partono solo con il modello clinico.</value>
+  </data>
+  <data name="GuideWorksButton.Content" xml:space="preserve">
+    <value>Apri i lavori</value>
+  </data>
+  <data name="GuidePermissionTitle.Text" xml:space="preserve">
+    <value>4. Il permesso lo dai tu</value>
+  </data>
+  <data name="GuidePermissionText.Text" xml:space="preserve">
+    <value>Quando MedAgent vuole fare un'azione che chiede il tuo permesso, la scrive per intero e aspetta: Consenti o Nega. La richiesta compare nella chat o nella pagina Lavori e, se sei su un'altra pagina, nella barra in alto. Nelle Impostazioni scegli quando chiedere.</value>
+  </data>
+  <data name="GuideBrowserTitle.Text" xml:space="preserve">
+    <value>5. Le pagine web</value>
+  </data>
+  <data name="GuideBrowserText.Text" xml:space="preserve">
+    <value>Nella pagina Browser vedi le pagine web che MedAgent usa, e puoi usarle anche tu. L'accesso ai portali lo fai tu: MedAgent non vede e non scrive le password.</value>
+  </data>
+  <data name="GuideBrowserButton.Content" xml:space="preserve">
+    <value>Apri il browser</value>
+  </data>
+  <data name="GuideRecipesTitle.Text" xml:space="preserve">
+    <value>6. Richieste pronte</value>
+  </data>
+  <data name="GuideRecipesText.Text" xml:space="preserve">
+    <value>Le domande che fai spesso, scritte una volta con i campi da riempire, come «Analizza referto»: la scegli, la compili e parte in una chat nuova. Anche una conversazione riuscita si salva come richiesta pronta.</value>
+  </data>
+  <data name="GuideRecipesButton.Content" xml:space="preserve">
+    <value>Apri le richieste pronte</value>
+  </data>
+  <data name="GuideHistoryTitle.Text" xml:space="preserve">
+    <value>7. Riprendi una conversazione</value>
+  </data>
+  <data name="GuideHistoryText.Text" xml:space="preserve">
+    <value>Nella cronologia le conversazioni salvate si cercano, si riaprono e si esportano.</value>
+  </data>
+  <data name="GuideHistoryButton.Content" xml:space="preserve">
+    <value>Apri la cronologia</value>
+  </data>
+  <data name="GuidePrivacyTitle.Text" xml:space="preserve">
+    <value>8. Resta tutto su questo PC</value>
+  </data>
+  <data name="GuidePrivacyText.Text" xml:space="preserve">
+    <value>Il modello lavora su questo computer: domande, documenti e conversazioni non escono dal PC. In rete vanno solo le pagine web del Browser, e quello che tu permetti di scriverci. Nelle Impostazioni scegli il modello, i permessi e gli strumenti.</value>
+  </data>
+  <data name="GuidePrivacyButton.Content" xml:space="preserve">
+    <value>Apri le impostazioni</value>
+  </data>
+  <data name="GuideFooter.Text" xml:space="preserve">
+    <value>La guida si riapre quando vuoi dalla voce Guida, in fondo al menu.</value>
   </data>
 </root>

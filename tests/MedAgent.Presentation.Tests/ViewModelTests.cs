@@ -260,6 +260,26 @@ public sealed class ViewModelTests
     }
 
     [TestMethod]
+    [Description("FR-250: al primo avvio la finestra apre la guida, che lo ricorda in impostazioni.json; i suoi pulsanti aprono le pagine.")]
+    public async Task La_guida_si_apre_al_primo_avvio()
+    {
+        await using var f = new Fixture();
+        Assert.AreEqual(AppPage.Guide, f.Main.StartPage);
+        Assert.IsFalse(File.Exists(f.Paths.SettingsFile) && File.ReadAllText(f.Paths.SettingsFile).Contains("\"Guide\"", StringComparison.Ordinal));
+
+        f.Main.CurrentPage = f.Main.StartPage;
+
+        Assert.IsTrue(f.Options.Guide.Shown);
+        StringAssert.Contains(File.ReadAllText(f.Paths.SettingsFile), "\"Guide\"");
+        Assert.AreEqual(AppPage.Chat, f.Main.StartPage, "dal secondo avvio si parte dalla chat");
+        foreach (var page in (string[])["Records", "Works", "Browser", "Recipes", "History", "Settings", "Chat"])
+        {
+            f.Main.OpenPageCommand.Execute(page);
+            Assert.AreEqual(Enum.Parse<AppPage>(page), f.Main.CurrentPage);
+        }
+    }
+
+    [TestMethod]
     [Description("FR-101, FR-012, FR-013: Stop ferma la risposta e lascia il testo; una risposta vuota accende Riprova; un errore del modello è un avviso nella chat.")]
     public async Task Stop_riprova_ed_errori()
     {

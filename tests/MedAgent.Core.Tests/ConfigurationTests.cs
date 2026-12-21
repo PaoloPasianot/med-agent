@@ -139,6 +139,13 @@ public sealed class ConfigurationTests
 
         new SettingsWriter(paths, reloaded).SetToolEnabled("shell", true);
         Assert.IsEmpty(MedAgentConfiguration.Load(paths).Tools.Disabled);
+
+        // FR-250: la guida vista resta vista.
+        Assert.IsFalse(reloaded.Guide.Shown);
+        new SettingsWriter(paths, reloaded).SetGuideShown();
+        Assert.IsTrue(reloaded.Guide.Shown);
+        Assert.IsTrue(MedAgentConfiguration.Load(paths).Guide.Shown);
+        Assert.AreEqual(0.3f, MedAgentConfiguration.Load(paths).Model.Temperature);
     }
 
     [TestMethod]

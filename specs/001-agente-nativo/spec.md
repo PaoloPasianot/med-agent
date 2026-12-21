@@ -230,6 +230,7 @@ Il medico scrive una domanda e indica un file; l'agente lo legge e risponde.
 ### Applicazione per Windows
 
 - **FR-100** Una finestra con navigazione laterale: *Chat*, *Cronologia*, *Ricette*, *Impostazioni*.
+  Le *Ricette* oggi si chiamano *Richieste pronte* (funzione 002, FR-251).
   Sfondo, colori e caratteri del sistema; tema chiaro o scuro secondo Windows.
 - **FR-101** Chat: messaggi in arrivo man mano; ragionamento comprimibile; una scheda per ogni
   strumento usato con argomenti e risultato; richieste di conferma dentro la conversazione;

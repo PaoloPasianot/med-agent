@@ -124,6 +124,11 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly IBrowserProfile _browser;
     private readonly IDialogService _dialogs;
 
+    /// <summary>Vero dopo che la guida si è vista una volta (FR-250).</summary>
+    public bool GuideShown => _options.Guide.Shown;
+
+    public void MarkGuideShown() => _writer.SetGuideShown();
+
     public SettingsViewModel(
         MedAgentOptions options,
         SettingsWriter writer,

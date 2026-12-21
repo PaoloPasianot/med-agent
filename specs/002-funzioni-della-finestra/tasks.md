@@ -119,3 +119,9 @@
   e la pagina dice in quale programma e che il titolo contiene il nome del paziente.
   *Provata su finestre di prova, non su un gestionale vero: Millewin o un programma avviato come
   amministratore possono comportarsi diversamente.*
+- [x] **T44** Guida. FR-250. `App/Views/GuideView.xaml`, `Presentation/ViewModels/MainViewModel.cs`
+  (`StartPage`, `OpenPage`), `Core/Configuration/SettingsWriter.cs` (`SetGuideShown`).
+  C: `Salva_le_scelte_del_medico`. P: `La_guida_si_apre_al_primo_avvio`.
+  W: `prova-finestra.ps1` (al primo avvio la guida, «Apri la chat», la voce salvata).
+- [x] **T45** Le ricette si chiamano richieste pronte. FR-251. `App/Strings/it-IT/Resources.resw`,
+  `Core/Recipes/RecipeCatalog.cs` (messaggi). W: `prova-finestra.ps1`.

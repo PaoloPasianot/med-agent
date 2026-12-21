@@ -140,6 +140,9 @@
                 <NavigationViewItem x:Name="HistoryItem" x:Uid="NavHistory" Icon="Clock" Tag="History" />
                 <NavigationViewItem x:Name="RecipesItem" x:Uid="NavRecipes" Icon="Library" Tag="Recipes" />
             </NavigationView.MenuItems>
+            <NavigationView.FooterMenuItems>
+                <NavigationViewItem x:Name="GuideItem" x:Uid="NavGuide" Icon="Help" Tag="Guide" />
+            </NavigationView.FooterMenuItems>
             <Grid>
                 <!-- Sotto le altre e mai chiusa: l'agente la usa anche mentre il medico guarda un'altra pagina -->
                 <views:BrowserView x:Name="BrowserPage" />
@@ -149,6 +152,7 @@
                 <views:HistoryView x:Name="HistoryPage" Visibility="Collapsed" />
                 <views:RecipesView x:Name="RecipesPage" Visibility="Collapsed" />
                 <views:SettingsView x:Name="SettingsPage" Visibility="Collapsed" />
+                <views:GuideView x:Name="GuidePage" Visibility="Collapsed" />
             </Grid>
         </NavigationView>
     </Grid>

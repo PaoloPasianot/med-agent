@@ -15,6 +15,7 @@ public enum AppPage
     History,
     Recipes,
     Settings,
+    Guide,
 }
 
 /// <summary>La finestra: navigazione tra le pagine e stato del modello (FR-100, FR-105).</summary>
@@ -120,6 +121,13 @@ public sealed partial class MainViewModel : ObservableObject
 
     [RelayCommand]
     private void ShowChat() => CurrentPage = AppPage.Chat;
+
+    /// <summary>La prima pagina: la guida al primo avvio, poi la chat (FR-250).</summary>
+    public AppPage StartPage => Settings.GuideShown ? AppPage.Chat : AppPage.Guide;
+
+    /// <summary>I pulsanti della guida: il nome della pagina da aprire.</summary>
+    [RelayCommand]
+    private void OpenPage(string page) => CurrentPage = Enum.Parse<AppPage>(page);
 
     /// <summary>Vero finché non si sa che il modello risponde: la barra dell'avviso resta nascosta al primo controllo.</summary>
     [ObservableProperty]
@@ -272,6 +280,9 @@ public sealed partial class MainViewModel : ObservableObject
                 break;
             case AppPage.Recipes:
                 Recipes.RefreshCommand.Execute(null);
+                break;
+            case AppPage.Guide:
+                Settings.MarkGuideShown();
                 break;
             case AppPage.Settings:
                 Settings.RefreshRulesCommand.Execute(null);

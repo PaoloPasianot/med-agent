@@ -277,7 +277,7 @@ public sealed partial class RecipesViewModel : ObservableObject
     private async Task DeleteSelectedAsync()
     {
         var recipe = SelectedRecipe!;
-        if (await _dialogs.ConfirmAsync("Cancellare questa ricetta?", $"\"{recipe.Title}\" verrà cancellata. Non si può annullare.", "Cancella"))
+        if (await _dialogs.ConfirmAsync("Cancellare questa richiesta pronta?", $"\"{recipe.Title}\" verrà cancellata. Non si può annullare.", "Cancella"))
         {
             _catalog.Delete(recipe.Name);
             Refresh();
@@ -348,7 +348,7 @@ public sealed partial class RecipesViewModel : ObservableObject
         }
 
         var result = name.ToString().Trim('-');
-        return result.Length == 0 ? "ricetta" : result.Length > 60 ? result[..60].Trim('-') : result;
+        return result.Length == 0 ? "richiesta" : result.Length > 60 ? result[..60].Trim('-') : result;
     }
 
     partial void OnSelectedRecipeChanged(RecipeItemViewModel? value)

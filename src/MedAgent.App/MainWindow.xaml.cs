@@ -34,6 +34,7 @@ public sealed partial class MainWindow : Window
         RecipesPage.ViewModel = viewModel.Recipes;
         SettingsPage.Main = viewModel;
         SettingsPage.ViewModel = viewModel.Settings;
+        GuidePage.ViewModel = viewModel;
 
         if (configurationError is not null)
         {
@@ -41,7 +42,9 @@ public sealed partial class MainWindow : Window
             ConfigurationErrorBar.IsOpen = true;
         }
 
-        Navigation.SelectedItem = ChatItem;
+        // Al primo avvio la guida, poi la chat (FR-250).
+        viewModel.CurrentPage = viewModel.StartPage;
+        ShowPage(viewModel.CurrentPage);
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
 
         // Il medico può essere in un altro programma: la finestra lampeggia nella barra delle applicazioni.
@@ -102,6 +105,7 @@ public sealed partial class MainWindow : Window
         HistoryPage.Visibility = ToVisibility(page == AppPage.History);
         RecipesPage.Visibility = ToVisibility(page == AppPage.Recipes);
         SettingsPage.Visibility = ToVisibility(page == AppPage.Settings);
+        GuidePage.Visibility = ToVisibility(page == AppPage.Guide);
         object item = page switch
         {
             AppPage.Works => WorksItem,
@@ -110,6 +114,7 @@ public sealed partial class MainWindow : Window
             AppPage.History => HistoryItem,
             AppPage.Recipes => RecipesItem,
             AppPage.Settings => Navigation.SettingsItem,
+            AppPage.Guide => GuideItem,
             _ => ChatItem,
         };
         if (!ReferenceEquals(Navigation.SelectedItem, item))

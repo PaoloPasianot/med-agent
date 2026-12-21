@@ -57,6 +57,18 @@ public sealed class SettingsWriter
         Update(root => Section(root, "Tools")["DesktopControl"] = enabled);
     }
 
+    /// <summary>Ricorda che la guida è stata vista: dal prossimo avvio la finestra si apre sulla chat (FR-250).</summary>
+    public void SetGuideShown()
+    {
+        if (_options.Guide.Shown)
+        {
+            return;
+        }
+
+        _options.Guide.Shown = true;
+        Update(root => Section(root, "Guide")["Shown"] = true);
+    }
+
     /// <summary>Accende o spegne il browser (FR-320); vale dalla prossima conversazione.</summary>
     public void SetBrowser(bool enabled)
     {

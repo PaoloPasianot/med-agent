@@ -101,6 +101,8 @@ niente scritture in cartella clinica senza che il medico le veda.
 
 ## 5. Blocco D: le ricette
 
+Nella finestra le ricette si chiamano **richieste pronte** (FR-251).
+
 - **FR-230** Una ricetta si crea e si modifica dalla finestra: titolo, descrizione, istruzioni,
   messaggio, parametri. Il file scritto è lo stesso YAML di FR-060; gli errori di FR-062 compaiono
   accanto al campo.
@@ -156,6 +158,17 @@ e stanno in `dati/schede`; il documento originale non è mostrato dentro la pagi
 programma di Windows; non c'è il trascinamento; i tasti non si leggono da `MEDAGENT_TASTI`. Le due
 finestre sorvegliano la stessa cartella di arrivo: tenute aperte insieme, leggerebbero due volte lo
 stesso documento.
+
+## 6b. Blocco F: la guida e i nomi
+
+- **FR-250** La pagina *Guida* spiega in otto passi che cosa fa MedAgent e dove: chat, schede, lavori,
+  permessi, browser, richieste pronte, cronologia, che cosa resta sul PC. Ogni passo che ha una
+  pagina ha il pulsante per aprirla. Al primo avvio la finestra si apre sulla guida; da allora sulla
+  chat, e la guida resta in fondo al menu. Che sia stata vista è scritto in `impostazioni.json`, alla
+  voce `Guide`.
+- **FR-251** Nella finestra le ricette si chiamano *richieste pronte*: in un programma per medici
+  «ricetta» vuol dire prescrizione. Restano come sono il formato dei file, la cartella `ricette` e il
+  comando `medagent-agente ricetta`, perché ci sono già installazioni che li usano.
 
 ## 7. Fuori anche da questa funzione
 

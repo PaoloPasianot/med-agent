@@ -15,6 +15,8 @@ public sealed class MedAgentOptions
 
     public WorkOptions Works { get; set; } = new();
 
+    public GuideOptions Guide { get; set; } = new();
+
 #pragma warning disable CA2227 // le opzioni si legano dalla configurazione: serve il set
     public IList<ExtensionOptions> Extensions { get; set; } = [];
 #pragma warning restore CA2227
@@ -34,6 +36,13 @@ public sealed class TypingOptions
 }
 
 /// <summary>I lavori (funzione 003).</summary>
+/// <summary>La guida della finestra (FR-250).</summary>
+public sealed class GuideOptions
+{
+    /// <summary>Vero dopo il primo avvio: da allora la finestra si apre sulla chat.</summary>
+    public bool Shown { get; set; }
+}
+
 public sealed class WorkOptions
 {
     /// <summary>Il tasto globale che ferma subito il lavoro in corso (FR-314).</summary>

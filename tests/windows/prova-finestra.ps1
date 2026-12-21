@@ -25,12 +25,28 @@ if ($Port) {
     New-Item -ItemType Directory -Force -Path $env:MEDAGENT_HOME | Out-Null
     [System.IO.File]::WriteAllText((Join-Path $env:MEDAGENT_HOME 'impostazioni.json'), "{ ""Model"": { ""Port"": $Port } }")
 } else { $Port = 8000 }
+# La guida si apre da sola solo al primo avvio (FR-250): dopo, la prova la apre dal menu.
+$settingsFile = Join-Path $(if ($env:MEDAGENT_HOME) { $env:MEDAGENT_HOME } else { Join-Path $HOME 'medagent' }) 'impostazioni.json'
+$guideSeen = (Test-Path $settingsFile) -and (Get-Content -Raw $settingsFile).Contains('"Guide"')
 $app = Start-Process $Exe -PassThru
 try {
     Wait-For 'la finestra' { $app.MainWindowHandle -ne 0 } 60 | Out-Null
 
     # 1. All'avvio: navigazione, chat vuota, avviso del modello spento. I testi vengono dalle risorse.
-    foreach ($name in 'Chat', 'Lavori', 'Schede', 'Browser', 'Cronologia', 'Ricette', 'Impostazioni', 'Nuova chat', 'Riassumi', 'Rifai', 'Modifica', 'Allega', 'Invia', 'Come posso aiutarti?', 'Il modello è spento') {
+    # Al primo avvio la guida (FR-250): otto passi, e i pulsanti portano alle pagine.
+    if ($guideSeen) { Open-Page { $_.Name -eq 'Guida' } 'Guida' }
+    foreach ($name in 'Guida', '1. Fai una domanda', '8. Resta tutto su questo PC', 'Apri la chat', 'Apri le schede', 'Apri i lavori',
+        'Apri il browser', 'Apri le richieste pronte', 'Apri la cronologia', 'Apri le impostazioni') {
+        Wait-Name $name | Out-Null
+    }
+    Assert-Named 'la guida'
+    Save-Shot '0-guida'
+    Invoke-Element (Find-Named 'Button' 'Apri la chat')
+    Wait-Name 'Come posso aiutarti?' | Out-Null
+    if (Get-Tree | Where-Object { $_.Name -eq '1. Fai una domanda' }) { throw 'Dopo «Apri la chat» la guida è ancora aperta' }
+    if (-not (Get-Content -Raw $settingsFile).Contains('"Guide"')) { throw 'La guida vista non è stata salvata' }
+
+    foreach ($name in 'Chat', 'Lavori', 'Schede', 'Browser', 'Cronologia', 'Richieste pronte', 'Guida', 'Impostazioni', 'Nuova chat', 'Riassumi', 'Rifai', 'Modifica', 'Allega', 'Invia', 'Come posso aiutarti?', 'Il modello è spento') {
         Wait-Name $name 60 | Out-Null
     }
     $tree = @(Get-Tree)
@@ -68,7 +84,7 @@ try {
     Wait-For 'il documento nella coda delle schede' { Get-Tree | Where-Object { $_.Type -eq 'Text' -and $_.Name -eq 'prova-schede.txt' } | Select-Object -First 1 } 40 | Out-Null
     Wait-Name 'In attesa del modello' | Out-Null      # a modello spento il documento aspetta, non va in errore
     # Anche le voci del menu sono voci di elenco: quella del documento è l'altra.
-    $menu = 'Chat', 'Lavori', 'Schede', 'Browser', 'Cronologia', 'Ricette', 'Impostazioni', 'Settings'
+    $menu = 'Chat', 'Lavori', 'Schede', 'Browser', 'Cronologia', 'Richieste pronte', 'Guida', 'Impostazioni', 'Settings'
     $queued = Get-Tree | Where-Object { $_.Type -eq 'ListItem' -and $_.Name -notin $menu } | Select-Object -First 1
     if (-not $queued) { throw "Il documento è in coda ma l'elenco non ha voci per le tecnologie assistive. Nella finestra: $(Get-Visible)" }
     if ($queued.Name -ne 'prova-schede.txt: In attesa del modello') { throw "La voce dell'elenco si chiama '$($queued.Name)': una tecnologia assistiva deve leggere il nome del documento e a che punto è" }
@@ -145,10 +161,10 @@ try {
     if (Test-Path $document) { throw "Il documento doveva essere cancellato dalla cartella di arrivo: $document" }
     Stop-Process -Id $engine.Id -Force
     $engine = $null
-    Open-Page { $_.Name -eq 'Ricette' } 'Ricette'
-    Wait-For 'la pagina delle ricette' { Get-Tree | Where-Object { $_.Name -like 'Nessuna ricetta*' } | Select-Object -First 1 } | Out-Null
-    Wait-Name 'Nuova ricetta' | Out-Null
-    Save-Shot '4-ricette'
+    Open-Page { $_.Name -eq 'Richieste pronte' } 'Richieste pronte'
+    Wait-For 'la pagina delle richieste pronte' { Get-Tree | Where-Object { $_.Name -like 'Nessuna richiesta pronta*' } | Select-Object -First 1 } | Out-Null
+    Wait-Name 'Nuova richiesta pronta' | Out-Null
+    Save-Shot '4-richieste-pronte'
     Open-Page { $_.Id -eq 'SettingsItem' -or $_.Name -in 'Impostazioni', 'Settings' } 'Impostazioni'
     foreach ($name in 'Permessi', 'Scelte salvate', 'Strumenti', 'Leggi un documento', 'Esegui un comando', 'Il modello è spento.', 'Ferma', 'Controllo del desktop', 'Cose da fare', 'Skill', 'Nessuna skill installata.', 'Apri la cartella delle skill', 'Estensioni', 'Salva') { Wait-Name $name | Out-Null }
     Save-Shot '5-impostazioni'
