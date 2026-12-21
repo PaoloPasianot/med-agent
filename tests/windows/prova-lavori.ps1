@@ -59,6 +59,9 @@ $steps = @(
     (Click 'pulsante «Invia richiesta»')
     (Finish 'Bozza salvata e richiesta inviata per Rossi Mario.')
     (Finish 'Bozza salvata e richiesta inviata per Rossi Mario.')
+    # Nella chat: apre una pagina mentre il medico guarda il Browser, e il permesso arriva dalla barra.
+    $windows
+    @{ testo = 'Ho aperto la pagina delle finestre.' }
     # Terzo lavoro: parte da solo, e si ferma con il tasto globale mentre aspetta.
     (Use 'browser_open' @{ url = 'https://example.com' })
 )
@@ -132,21 +135,44 @@ try {
     Invoke-Element (Find-Named 'Button' 'Salva')
     Invoke-Element (Wait-For 'il pulsante Esegui adesso' { Get-Tree | Where-Object { $_.Type -eq 'Button' -and $_.Name -eq 'Esegui adesso' -and $_.Enabled } | Select-Object -First 1 })
     Open-Page { $_.Name -eq 'Chat' } 'Chat'
-    Wait-Name 'Un lavoro aspetta te' 90 | Out-Null
+    Wait-Name 'Un lavoro chiede il permesso di:' 90 | Out-Null
+    Wait-Like "l'azione da decidere, nella barra in alto" 'Clic su pulsante «Invia richiesta»*' | Out-Null
+    Find-Named 'Button' 'Vedi' | Out-Null
+    Assert-Named 'la barra del permesso'
     Save-Shot '5-aspetta'
     Assert-Diary 'Bozza salvata: Glicemia 104 mg/dL'
     if ((Read-Diary).Contains('Richiesta inviata')) { throw 'La richiesta è partita senza il medico' }
-    Invoke-Element (Find-Named 'Button' 'Vedi')
-    Wait-Like "l'azione da decidere" 'Clic su pulsante «Invia richiesta»*' | Out-Null
-    Save-Shot '6-conferma'
+    # Il permesso si dà dalla barra, restando nella chat.
     Invoke-Element (Find-Named 'Button' 'Consenti')
+    Wait-For 'la barra del permesso chiusa' { -not (Get-Tree | Where-Object { $_.Name -eq 'Un lavoro chiede il permesso di:' }) } | Out-Null
+    Wait-For 'la richiesta inviata' { (Read-Diary).Contains('Richiesta inviata: Glicemia 104 mg/dL') } 60 | Out-Null
+    Save-Shot '6-consentito'
+    Open-Page { $_.Name -eq 'Lavori' } 'Lavori'
     Wait-Name 'Bozza salvata e richiesta inviata per Rossi Mario.' | Out-Null
-    Assert-Diary 'Richiesta inviata: Glicemia 104 mg/dL'
     Open-Page { $_.Name -eq 'Browser' } 'Browser'
     $address = (Find-Named 'Edit' 'Indirizzo della pagina').Element.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
     if ($address -ne "$site/index.html") { throw "Nella pagina Browser c'è '$address' invece della pagina usata dal lavoro" }
     Assert-Named 'la pagina Browser'
     Save-Shot '7-browser'
+
+    # La chat chiede di aprire una pagina mentre il medico è nel Browser: consente dalla barra, senza tornare alla chat.
+    Open-Page { $_.Name -eq 'Chat' } 'Chat'
+    $edit = Wait-For 'la casella del messaggio' { Get-Tree | Where-Object { $_.Type -eq 'Edit' -and $_.Name -eq 'Messaggio' } | Select-Object -First 1 }
+    $edit.Element.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('Apri la pagina delle finestre.')
+    Invoke-Element (Wait-For 'il pulsante Invia attivo' { Get-Tree | Where-Object { $_.Type -eq 'Button' -and $_.Name -eq 'Invia' -and $_.Enabled } | Select-Object -First 1 })
+    Open-Page { $_.Name -eq 'Browser' } 'Browser'
+    Wait-Name 'La chat chiede il permesso di:' 60 | Out-Null
+    Wait-Like "l'azione della chat, nella barra in alto" "*$site/finestre.html*" | Out-Null
+    Assert-Named 'la barra del permesso della chat'
+    Save-Shot '7b-chat-chiede'
+    Invoke-Element (Find-Named 'Button' 'Consenti')
+    Wait-For 'la pagina aperta dalla chat' {
+        (Find-Named 'Edit' 'Indirizzo della pagina').Element.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value -eq "$site/finestre.html"
+    } | Out-Null
+    if (Get-Tree | Where-Object { $_.Name -eq 'La chat chiede il permesso di:' }) { throw 'La barra del permesso della chat è rimasta aperta' }
+    Save-Shot '7c-chat-consentito'
+    Open-Page { $_.Name -eq 'Chat' } 'Chat'
+    Wait-Like 'la risposta della chat' 'Ho aperto la pagina delle finestre.*' | Out-Null
 
     # Terzo lavoro: tutti i giorni, al prossimo minuto. Nessuno tocca niente.
     Open-Page { $_.Name -eq 'Lavori' } 'Lavori'

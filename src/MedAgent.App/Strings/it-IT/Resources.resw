@@ -622,9 +622,15 @@
     <value>Le pagine web che MedAgent può usare</value>
   </data>
   <data name="WorkWaitingBar.Title" xml:space="preserve">
-    <value>Un lavoro aspetta te</value>
+    <value>Un lavoro chiede il permesso di:</value>
   </data>
   <data name="ShowWorkButton.Content" xml:space="preserve">
+    <value>Vedi</value>
+  </data>
+  <data name="ChatWaitingBar.Title" xml:space="preserve">
+    <value>La chat chiede il permesso di:</value>
+  </data>
+  <data name="ShowChatButton.Content" xml:space="preserve">
     <value>Vedi</value>
   </data>
   <data name="WorkRunningBar.Title" xml:space="preserve">

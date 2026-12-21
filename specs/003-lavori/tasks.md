@@ -51,4 +51,8 @@ P = `Presentation.Tests`, D = `Desktop.Tests`, W = `tests/windows`.*
 - [x] **T63** Blocco senza il modello clinico. FR-317. `Core/Models/ModelCatalog.cs` (`HasClinical`),
   `Core/Works/WorkEngine.cs` (`CanWork`). C: `Usa_solo_il_modello_clinico`.
   P: `Esegue_un_lavoro_e_chiama_il_medico`. W: `prova-modello.ps1 -Model medgemma-2-e4b -Daily`.
+- [x] **T64** Il permesso dalla barra in alto, per i lavori e per la chat. FR-318. `App/MainWindow.xaml`,
+  `Presentation/ViewModels/MainViewModel.cs` (`ShowChatWaiting`).
+  P: `La_richiesta_della_chat_si_vede_da_ogni_pagina`, `Esegue_un_lavoro_e_chiama_il_medico`.
+  W: `prova-lavori.ps1` (consente dalla barra restando nella chat, poi nel Browser per la chat).
 - [ ] **T62** `prova-lavori.ps1` nel flusso di lavoro su GitHub: oggi si lancia a mano.

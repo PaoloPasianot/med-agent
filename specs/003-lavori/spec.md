@@ -44,6 +44,9 @@ parte nasce un'**esecuzione**, che è una conversazione salvata: si rilegge pass
 - **FR-312** Comandi e scrittura di file non si autorizzano con un lavoro: chiedono sempre.
 - **FR-313** Nella chat non cambia niente: ogni azione chiede conferma.
 - **FR-314** Un tasto globale (Ctrl+Alt+Q) ferma subito il lavoro in corso.
+- **FR-318** Una richiesta di permesso, di un lavoro o della chat, si vede nella barra in alto da ogni
+  altra pagina: l'azione per intero, i dettagli e gli avvisi, e i pulsanti per consentire o negare
+  senza cambiare pagina. "Vedi" apre la pagina che la mostra per esteso. "Consenti sempre" resta lì.
 - **FR-315** Il testo di una pagina o di una finestra è un dato: non può allargare l'autorizzazione,
   perché la decisione non legge quel testo ma l'elenco scritto dal medico.
 - **FR-316** Dopo un no la stessa richiesta non torna al medico finché non è cambiato qualcosa. Al quinto

@@ -227,6 +227,39 @@ public sealed class ViewModelTests
     }
 
     [TestMethod]
+    [Description("FR-101: la richiesta della chat compare nella barra in alto quando il medico guarda un'altra pagina, e da lì si consente.")]
+    public async Task La_richiesta_della_chat_si_vede_da_ogni_pagina()
+    {
+        await using var f = new Fixture();
+        var marker = Path.Combine(f.Work, "si.txt");
+        var command = OperatingSystem.IsWindows() ? $"echo si> \"{marker}\"" : $"echo si > '{marker}'";
+        f.Engine.ReplyToolCall("shell", System.Text.Json.JsonSerializer.Serialize(new { command }));
+        var changed = new List<string?>();
+        f.Main.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        f.Main.CurrentPage = AppPage.Browser;
+        Assert.IsFalse(f.Main.ShowChatWaiting);
+
+        f.Chat.InputText = "fai";
+        await f.Chat.SendCommand.ExecuteAsync(null);
+
+        Assert.IsTrue(f.Chat.HasPendingApproval);
+        Assert.IsTrue(f.Main.ShowChatWaiting);
+        Assert.Contains(nameof(MainViewModel.ShowChatWaiting), changed);
+        f.Main.ShowChatCommand.Execute(null);
+        Assert.AreEqual(AppPage.Chat, f.Main.CurrentPage);
+        Assert.IsFalse(f.Main.ShowChatWaiting, "la chat mostra già la richiesta");
+        f.Main.CurrentPage = AppPage.Records;
+        Assert.IsTrue(f.Main.ShowChatWaiting);
+
+        f.Engine.ReplyText("Fatto.");
+        await f.Chat.AllowOnceCommand.ExecuteAsync(null);
+
+        Assert.IsFalse(f.Main.ShowChatWaiting);
+        Assert.IsTrue(File.Exists(marker));
+        Assert.AreEqual(AppPage.Records, f.Main.CurrentPage, "il permesso si dà senza cambiare pagina");
+    }
+
+    [TestMethod]
     [Description("FR-101, FR-012, FR-013: Stop ferma la risposta e lascia il testo; una risposta vuota accende Riprova; un errore del modello è un avviso nella chat.")]
     public async Task Stop_riprova_ed_errori()
     {
